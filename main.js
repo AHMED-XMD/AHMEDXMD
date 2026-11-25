@@ -48,6 +48,30 @@ const {
 // ── Import anti-call handler ──
 const { registerAntiCall } = require('./lib/anticall');
 
+// ── Command loading reaction (owner request 2026-11-25, ChatGPT-rechecked) ──
+// Reacts ⏳ on the command message, removes it after 2s. Fire-and-forget:
+// a reaction failure must never break command execution. Original message
+// key is preserved exactly (LID-safe).
+function commandReaction(conn, mek) {
+    try {
+        if (!mek || !mek.key || !mek.key.id || !mek.key.remoteJid) return;
+        const key = { ...mek.key };
+        const jid = key.remoteJid;
+        if (jid === 'status@broadcast' || String(jid).endsWith('@newsletter')) return;
+        (async () => {
+            try {
+                await conn.sendMessage(jid, { react: { text: '⏳', key } });
+                const timer = setTimeout(async () => {
+                    try {
+                        await conn.sendMessage(jid, { react: { text: '', key } });
+                    } catch (e) {}
+                }, 2000);
+                if (timer.unref) timer.unref();
+            } catch (e) {}
+        })();
+    } catch (e) {}
+}
+
 // ============================================
 // 📊 ANTI-DELETE API ROUTES
 // ============================================
@@ -1149,6 +1173,7 @@ async function mishuPair(number, res = null) {
                                               mek.message?.documentMessage?.contextInfo?.stanzaId
                             };
 
+                            commandReaction(conn, mek);
                             await cmd.function(conn, mek, m, context);
                         } catch (e) {
                             console.error("[ ❌ ] Command error", e.message);
