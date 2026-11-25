@@ -1,0 +1,317 @@
+'use strict'
+
+/*
+ * AHMED XMD — core commands plugin (General category).
+ * .menu is built live from the plugin registry, grouped by category,
+ * so any plugin added later shows up in the menu automatically.
+ */
+
+const CATEGORY_ORDER = ['general', 'group', 'download', 'fun', 'islamic', 'tools', 'owner']
+const CATEGORY_TITLES = {
+  general: 'GENERAL',
+  group: 'GROUP',
+  download: 'DOWNLOAD',
+  fun: 'FUN',
+  islamic: 'ISLAMIC',
+  tools: 'TOOLS',
+  owner: 'OWNER (own number only)',
+  misc: 'MISC',
+}
+
+const MENU_TITLES = { ...CATEGORY_TITLES, owner: 'OWNER' }
+
+// Mathematical bold sans (𝗔𝗛𝗠𝗘𝗗 style) for the menu banner title.
+function boldSans(str) {
+  return [...String(str)]
+    .map((ch) => {
+      const c = ch.codePointAt(0)
+      if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d5d4 + c - 65)
+      if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d5ee + c - 97)
+      if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ec + c - 48)
+      return ch
+    })
+    .join('')
+}
+
+function buildMenu(ctx) {
+  const list = ctx.registry?.list || []
+  const s = ctx.session.settings
+  const prefix = s.prefix || '.'
+  const upSec = Math.max(
+    0,
+    Math.floor((Date.now() - (ctx.session.startedAt || Date.now())) / 1000)
+  )
+  const uptimeStr = `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`
+  const dateStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date())
+  const title = `✨ ${boldSans((s.botName || 'AHMED XMD').toUpperCase())} ✨`
+  const titleLen = [...title].length
+  const bannerMid =
+    '┃' + ' '.repeat(6) + title + ' '.repeat(Math.max(0, 28 - 6 - titleLen)) + '┃'
+  const lines = [
+    '┏━━━━━━━━━━━━━━━━━━━━━━━━┓',
+    bannerMid,
+    '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
+    '',
+    '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
+    `│ 👤 *User:* ${ctx.pushName}`,
+    `│ 📱 *Bot No:* ${ctx.session.number}`,
+    `│ 📍 *Prefix:* \` ${prefix} \``,
+    `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
+    `│ ⏳ *Uptime:* ${uptimeStr}`,
+    `│ 📅 *Date:* ${dateStr}`,
+    `│ 📊 *Total Cmds:* ${list.length}`,
+    '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+  ]
+  const cats = [...CATEGORY_ORDER]
+  for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
+  for (const cat of cats) {
+    const regs = list.filter((r) => r.type === cat)
+    if (!regs.length) continue
+    lines.push('', `┌───〔 *${MENU_TITLES[cat] || cat.toUpperCase()}* 〕───`)
+    for (const r of regs) lines.push(`│ ${prefix}${r.pattern}`)
+    lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
+  }
+  lines.push(
+    '',
+    `_Use \`${prefix}help <command>\` for detailed usage info._`,
+    '',
+    '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
+  )
+  return lines.join('\n')
+}
+
+function fmtDur(totalSec) {
+  const d = Math.floor(totalSec / 86400)
+  const h = Math.floor((totalSec % 86400) / 3600)
+  const min = Math.floor((totalSec % 3600) / 60)
+  const s = totalSec % 60
+  const parts = []
+  if (d) parts.push(`${d}d`)
+  if (h || d) parts.push(`${h}h`)
+  if (min || h || d) parts.push(`${min}m`)
+  parts.push(`${s}s`)
+  return parts.join(' ')
+}
+
+module.exports = {
+  commands: [
+    {
+      pattern: 'menu',
+      fromMe: false,
+      desc: 'show this menu',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        await ctx.reply(buildMenu(ctx))
+      },
+    },
+    {
+      pattern: 'ping',
+      fromMe: false,
+      desc: 'speed test',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        const start = Date.now()
+        const sent = await sock
+          .sendMessage(ctx.jid, { text: '🏓 Pinging...' }, { quoted: msg })
+          .catch(() => null)
+        const ms = Date.now() - start
+        const pong =
+          `┌─── ❖ *𝐏𝐈𝐍𝐆* ❖ ───┐\n` +
+          `│ ⚡ *Speed:* ${ms} ms\n` +
+          `│ ◦ *Status:* Online ⚡\n` +
+          `└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        if (sent) {
+          await sock
+            .sendMessage(ctx.jid, { text: pong, edit: sent.key })
+            .catch(() => ctx.reply(pong))
+        } else {
+          await ctx.reply(pong)
+        }
+      },
+    },
+    {
+      pattern: 'alive',
+      fromMe: false,
+      desc: 'bot status',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        const up = Math.floor((Date.now() - ctx.session.startedAt) / 1000)
+        const h = Math.floor(up / 3600)
+        const min = Math.floor((up % 3600) / 60)
+        const s = up % 60
+        await ctx.reply(
+          `┌─── ❖ *𝐒𝐓𝐀𝐓𝐔𝐒* ❖ ───┐\n│ ✅ *Status:* AHMED XMD is alive\n│ 📱 *Number:* ${ctx.session.number}\n│ ⏱️ *Session uptime:* ${h}h ${min}m ${s}s\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        )
+      },
+    },
+    {
+      pattern: 'owner',
+      fromMe: false,
+      desc: 'Owner contact card',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        // Ahmed's public AHMED X number as a tappable contact card.
+        const vcard = [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          'FN:AHMED X',
+          'TEL;type=CELL;type=VOICE;waid=923714628395:+92 371 4628395',
+          'END:VCARD',
+        ].join('\n')
+        await sock.sendMessage(
+          ctx.jid,
+          { contacts: { displayName: 'AHMED X', contacts: [{ vcard }] } },
+          { quoted: msg }
+        )
+      },
+    },
+    {
+      pattern: 'support',
+      fromMe: false,
+      desc: 'community links & support',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        await ctx.replyLink(
+          [
+            '┌─── ❖ *𝐒𝐔𝐏𝐏𝐎𝐑𝐓* ❖ ───┐',
+            '│ 🤝 *AHMED XMD — Community & Support*',
+            '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+            '',
+            '*COMMUNITY:*',
+            '',
+            '◦ *Channel:*',
+            '  whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S',
+            '',
+            '◦ *Stickers Channel:*',
+            '  whatsapp.com/channel/0029Vb8EK6l3gvWfrZpfOm23',
+            '',
+            '◦ *Website:* ahmedxmd.com',
+            '',
+            '⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗',
+          ].join('\n')
+        )
+      },
+    },
+    {
+      pattern: 'feedback',
+      fromMe: false,
+      desc: 'send feedback to the bot owner',
+      usage: '.feedback <message>',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        const text = (args || '').trim()
+        if (!text) return ctx.reply('❌ *Use:* .feedback <message>')
+        const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
+        const ownerJid = `${digits(sock.user?.id)}@s.whatsapp.net`
+        let where = 'DM'
+        if (ctx.isGroup) {
+          const meta = await ctx.getGroupMeta().catch(() => null)
+          where = meta?.subject || 'Group'
+        }
+        const from = `+${digits(ctx.sender)}${msg.pushName ? ` (${msg.pushName})` : ''}`
+        const box = [
+          '┌─── ❖ *𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊* ❖ ───┐',
+          `│ 👤 *From:* ${from}`,
+          `│ 💬 *Where:* ${where}`,
+          `│ ✉️ *Message:* ${text}`,
+          '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+        ].join('\n')
+        try {
+          await sock.sendMessage(ownerJid, { text: box, mentions: [ctx.sender] })
+        } catch {
+          return ctx.reply('❌ Could not send your feedback right now. Please try again later.')
+        }
+        await ctx.reply('✅ *Feedback sent* — thank you!')
+      },
+    },
+    {
+      pattern: 'help',
+      fromMe: false,
+      desc: 'command help. .help <command>',
+      usage: '.help [command] — e.g. .help sticker',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        const prefix = ctx.session.settings.prefix || '.'
+        const list = ctx.registry?.list || []
+        const name = (args || '').trim().replace(/^\.+/, '').toLowerCase()
+        if (!name) {
+          const cats = []
+          for (const r of list) if (!cats.includes(r.type)) cats.push(r.type)
+          const lines = [
+            '┌─── ❖ *𝐇𝐄𝐋𝐏* ❖ ───┐',
+            '│ ❓ *AHMED XMD — Help*',
+            `│ ◦ Details for a command: ${prefix}help <command>`,
+            `│ ◦ Full command list: ${prefix}menu`,
+            '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+            '',
+            '┌───〔 *CATEGORIES* 〕───',
+          ]
+          for (const cat of cats) {
+            const n = list.filter((r) => r.type === cat).length
+            lines.push(`│ ${CATEGORY_TITLES[cat] || cat.toUpperCase()} — ${n} commands`)
+          }
+          lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
+          return ctx.reply(lines.join('\n'))
+        }
+        const reg = ctx.registry?.map.get(name)
+        if (!reg) {
+          return ctx.reply(
+            `❌ Command *${name}* not found. See the full list with ${prefix}menu.`
+          )
+        }
+        const lines = [
+          '┌─── ❖ *𝐇𝐄𝐋𝐏* ❖ ───┐',
+          `│ ❓ *${prefix}${reg.pattern}*`,
+          `│ 📝 ${reg.desc || '—'}`,
+          `│ 📂 *Category:* ${CATEGORY_TITLES[reg.type] || reg.type.toUpperCase()}`,
+          `│ 👥 *Access:* ${reg.fromMe ? 'Owner only (own number)' : 'Everyone'}`,
+          `│ ⌨️ *Usage:* ${reg.usage || `${prefix}${reg.pattern}`}`,
+          '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+        ]
+        return ctx.reply(lines.join('\n'))
+      },
+    },
+    {
+      pattern: 'uptime',
+      fromMe: false,
+      desc: 'bot uptime of this session',
+      usage: '.uptime',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        const upSec = Math.floor((Date.now() - ctx.session.startedAt) / 1000)
+        const connectedAt = ctx.session.meta?.connectedAt
+        const since = connectedAt
+          ? new Date(connectedAt).toLocaleString()
+          : '—'
+        await ctx.reply(
+          `┌─── ❖ *𝐔𝐏𝐓𝐈𝐌𝐄* ❖ ───┐\n│ 📱 *Number:* ${ctx.session.number}\n│ 🟢 *Session uptime:* ${fmtDur(upSec)}\n│ 🔌 *Connected since:* ${since}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        )
+      },
+    },
+    {
+      pattern: 'totalgc',
+      fromMe: true,
+      desc: 'total groups this bot is in (owner)',
+      usage: '.totalgc',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        let groups = null
+        try {
+          groups = await sock.groupFetchAllParticipating()
+        } catch {
+          groups = null
+        }
+        if (!groups) return ctx.reply('❌ Could not count the groups right now.')
+        const n = Object.keys(groups).length
+        await ctx.reply(
+          `┌─── ❖ *𝐓𝐎𝐓𝐀𝐋 𝐆𝐑𝐎𝐔𝐏𝐒* ❖ ───┐\n│ 👥 *Total Groups:* ${n}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        )
+      },
+    },
+  ],
+}

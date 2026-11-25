@@ -1,0 +1,4 @@
+node_modules/
+session/
+session-store/
+.env

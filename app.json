@@ -1,0 +1,22 @@
+{
+  "name": "AHMED XMD",
+  "description": "SESSION ID GENERATOR FOR WHATSAPP BOTS",
+  "logo": "https://files.catbox.moe/prkkzj.png",
+  "repository": "https://github.com/AHMED-XMD/AHMEDXMD",
+  "keywords": [
+    "@AHMED XMD"
+  ],
+  "success_url": "/",
+  "buildpacks": [
+    {
+      "url": "https://github.com/heroku/heroku-buildpack-nodejs#latest"
+    }
+  ],
+  "env": {
+    "MESSAGE": {
+      "description": "Msg Attached With Session ID",
+      "value": "\ud83d\udd30 BY || AHMED XMD OFFICIAL \ud83d\udd30",
+      "required": false
+    }
+  }
+}
