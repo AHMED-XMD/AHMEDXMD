@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/anticall.js
+// ============================================================
 // ============================================
-// 🌸 AHMED XMD ANTI-CALL
+// AHMED XMD ANTI-CALL
 // 👑 Developer: AHMED X
 // 🔥 Enable/Disable auto call rejection
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 const { girlBox, girlHelp, girlSuccess, girlError } = require('../lib/style');
 
@@ -12,18 +15,18 @@ const { girlBox, girlHelp, girlSuccess, girlError } = require('../lib/style');
 // 📌 ANTI-CALL COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "anticall",
     react: "📵",
     alias: ["anti-call", "callblock", "rejectcall"],
-    desc: "🌸 Enable or disable auto call rejection",
+    desc: "Enable or disable auto call rejection",
     category: "owner",
     filename: __filename
-}, async (mishu, mek, m, { from, args, isOwner, isCreator, reply }) => {
+}, async (xmd, mek, m, { from, args, isOwner, isCreator, reply }) => {
     try {
         // ── Only Owner ──
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`⛔ Owner only command.`);
         }
 
         const status = args[0]?.toLowerCase();
@@ -36,7 +39,7 @@ mishu({
                 ['📌', 'To Enable', '.anticall on'],
                 ['📌', 'To Disable', '.anticall off'],
                 ['💡', 'Note', 'All incoming calls will be rejected'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]));
         }
 
@@ -83,17 +86,17 @@ mishu({
         // ── Invalid ──
         return reply(girlHelp('📵 Aɴᴛɪ-Cᴀʟʟ', [
             ['📌', 'Usage', '.anticall <on/off/status>'],
-            ['💖', 'Enable', '.anticall on'],
-            ['💖', 'Disable', '.anticall off'],
+            ['', 'Enable', '.anticall on'],
+            ['', 'Disable', '.anticall off'],
             ['📊', 'Status', '.anticall status'],
-            ['👑', 'By', 'Ahmed XMD Queen']
+            ['👑', 'By', 'AHMED XMD']
         ]));
 
     } catch (error) {
         console.error('[AntiCall] Error:', error.message);
         reply(girlError(error.message));
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
-console.log('🌸 ANTI-CALL command loaded! 💖');
+console.log('ANTI-CALL command loaded!');

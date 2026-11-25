@@ -1,23 +1,26 @@
+// ============================================================
+// AHMED XMD — plugins/get-pp.js
+// ============================================================
 // ============================================
-// 🌸 GET PP - AHMED XMD (FIXED)
+// GET PP - AHMED XMD (FIXED)
 // 👑 Developer: AHMED X
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // 🔥 Reply System Working
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
-mishu({
+xmd({
     pattern: "getpp",
     alias: ["dlpp", "profilepic", "getdp", "pp", "profile"],
-    desc: "🌸 Get user profile picture",
+    desc: "Get user profile picture",
     category: "general",
-    react: "🌸",
+    react: "",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text, isGroup, sender, args, pushname, isReply, quoted, repliedType }) => {
+async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isReply, quoted, repliedType }) => {
     try {
         let target = null;
         let displayName = 'Unknown';
@@ -67,7 +70,7 @@ async (mishu, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRe
                     target = `${input}@s.whatsapp.net`;
                     displayNumber = `+${input}`;
                 } else {
-                    return reply(`🌸 Invalid number. Use format: 923051234567 or +923051234567 💕`);
+                    return reply(`Invalid number. Use format: 923051234567 or +923051234567 💕`);
                 }
             }
         }
@@ -79,7 +82,7 @@ async (mishu, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRe
 
         // ── Get name ──
         try {
-            const name = await mishu.getName(target);
+            const name = await xmd.getName(target);
             if (name && !name.startsWith('+') && name !== 'Unknown') {
                 displayName = name;
             }
@@ -101,14 +104,14 @@ async (mishu, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRe
 
         let ppUrl = null;
         try {
-            ppUrl = await mishu.profilePictureUrl(target, 'image');
+            ppUrl = await xmd.profilePictureUrl(target, 'image');
         } catch (e) {
             // Try with participant format
             try {
                 const participantJid = target.includes('@') ? target : `${target}@s.whatsapp.net`;
-                ppUrl = await mishu.profilePictureUrl(participantJid, 'image');
+                ppUrl = await xmd.profilePictureUrl(participantJid, 'image');
             } catch (e2) {
-                return reply(`🌸 No profile picture found for *${displayName}* ${displayNumber ? `(${displayNumber})` : ''} 💕`);
+                return reply(`No profile picture found for *${displayName}* ${displayNumber ? `(${displayNumber})` : ''} 💕`);
             }
         }
 
@@ -118,17 +121,17 @@ async (mishu, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRe
 
         const caption = `
 ╭═══✿══════════════╗
-│  ✿ 𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗣𝗜𝗖𝗧𝗨𝗥𝗘 ✿
+│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗣𝗜𝗖𝗧𝗨𝗥𝗘 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-${displayName && displayName !== 'Unknown' ? `│  ✿ 👤 *Name:* ${displayName}` : ''}
-${displayNumber ? `│  ✿ 📱 *Number:* ${displayNumber}` : ''}
-│  ✿ 👑 Saved by Queen
+${displayName && displayName !== 'Unknown' ? `│  👤 *Name:* ${displayName}` : ''}
+${displayNumber ? `│  📱 *Number:* ${displayNumber}` : ''}
+│  👑 Saved by AHMED XMD
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
         // ── Send PP ──
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             image: { url: ppUrl },
             caption: caption,
             contextInfo: {
@@ -137,47 +140,47 @@ ${displayNumber ? `│  ✿ 📱 *Number:* ${displayNumber}` : ''}
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: '🌸 AHMED XMD 🌸',
+                    newsletterName: 'AHMED XMD ',
                     serverMessageId: 143
                 }
             }
         }, { quoted: fakevCard });
 
         // ── Reaction ──
-        await mishu.sendMessage(from, {
-            react: { text: '💖', key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: '', key: mek.key }
         });
 
     } catch (err) {
-        console.error('🌸 GetPP Error:', err);
-        reply(`🌸 Failed to fetch profile picture.\nError: ${err.message || 'Unknown error'} 💕`);
+        console.error('GetPP Error:', err);
+        reply(`Failed to fetch profile picture.\nError: ${err.message || 'Unknown error'} 💕`);
     }
 });
 
 // ============================================
 // 👑 GET ALL GROUP PPs (FIXED)
 // ============================================
-mishu({
+xmd({
     pattern: "allpp",
     alias: ["grouppp", "gpp", "allpic"],
-    desc: "🌸 Get all group members profile pictures",
+    desc: "Get all group members profile pictures",
     category: "general",
     react: "👑",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) => {
+async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) => {
     try {
         if (!isGroup) {
-            return reply(`🌸 This command only works in groups! 💕`);
+            return reply(`This command only works in groups! 💕`);
         }
 
         // ── Only owner can use ──
         if (!isOwner) {
-            return reply(`🌸 Only owner can use this command! 👑`);
+            return reply(`Only owner can use this command! 👑`);
         }
 
-        await mishu.sendMessage(from, {
-            react: { text: "🌸", key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: "", key: mek.key }
         });
 
         let ppList = '';
@@ -186,9 +189,9 @@ async (mishu, mek, m, { from, reply, isGroup, groupName, participants, isOwner }
 
         for (const participant of participants) {
             try {
-                const pp = await mishu.profilePictureUrl(participant, 'image');
+                const pp = await xmd.profilePictureUrl(participant, 'image');
                 if (pp) {
-                    const name = await mishu.getName(participant);
+                    const name = await xmd.getName(participant);
                     ppList += `👤 ${name || participant.split('@')[0]}\n📸 ${pp}\n\n`;
                     count++;
                 }
@@ -198,54 +201,54 @@ async (mishu, mek, m, { from, reply, isGroup, groupName, participants, isOwner }
         }
 
         if (count === 0) {
-            return reply(`🌸 No profile pictures found in this group! 💕`);
+            return reply(`No profile pictures found in this group! 💕`);
         }
 
         const caption = `
 ╭═══✿══════════════╗
-│  ✿ 𝗚𝗥𝗢𝗨𝗣 𝗣𝗥𝗢𝗙𝗜𝗟𝗘𝗦 ✿
+│  𝗚𝗥𝗢𝗨𝗣 𝗣𝗥𝗢𝗙𝗜𝗟𝗘𝗦 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👥 ${groupName || 'Group'}
-│  ✿ 📸 ${count}/${total} members
-│  ✿ 👑 Saved by Queen
+│  👥 ${groupName || 'Group'}
+│  📸 ${count}/${total} members
+│  👑 Saved by AHMED XMD
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
-        const ppText = `🌸 GROUP PPs - ${groupName || 'Group'}\n\n${ppList}`;
+        const ppText = `GROUP PPs - ${groupName || 'Group'}\n\n${ppList}`;
         
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             document: Buffer.from(ppText, 'utf-8'),
             mimetype: 'text/plain',
             fileName: `Group_PPs_${Date.now()}.txt`,
             caption: caption
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, {
-            react: { text: "💖", key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: "", key: mek.key }
         });
 
     } catch (err) {
-        console.error('🌸 AllPP Error:', err);
-        reply(`🌸 Error: ${err.message} 💕`);
+        console.error('AllPP Error:', err);
+        reply(`Error: ${err.message} 💕`);
     }
 });
 
 // ============================================
 // 🎀 SAVE PP COMMAND (FIXED)
 // ============================================
-mishu({
+xmd({
     pattern: "savepp",
     alias: ["savedp", "downloadpp"],
-    desc: "🌸 Save profile picture to gallery",
+    desc: "Save profile picture to gallery",
     category: "general",
     react: "💕",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, quoted }) => {
+async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, quoted }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`⛔ Owner only command.`);
         }
 
         let target = sender;
@@ -270,35 +273,35 @@ async (mishu, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, 
         // ── Get PP ──
         let ppUrl;
         try {
-            ppUrl = await mishu.profilePictureUrl(target, 'image');
+            ppUrl = await xmd.profilePictureUrl(target, 'image');
         } catch (e) {
-            return reply(`🌸 No profile picture found! 💕`);
+            return reply(`No profile picture found! 💕`);
         }
 
         const caption = `
 ╭═══✿══════════════╗
-│  ✿ 𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗦𝗔𝗩𝗘𝗗 ✿
+│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗦𝗔𝗩𝗘𝗗 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 💾 Saved to gallery
-│  ✿ 👤 ${displayName}
-│  ✿ 👑 By Ahmed XMD Queen
+│  💾 Saved to gallery
+│  👤 ${displayName}
+│  👑 By AHMED XMD
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             image: { url: ppUrl },
             caption: caption
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, {
-            react: { text: "💖", key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: "", key: mek.key }
         });
 
     } catch (err) {
-        console.error('🌸 SavePP Error:', err);
-        reply(`🌸 Error: ${err.message} 💕`);
+        console.error('SavePP Error:', err);
+        reply(`Error: ${err.message} 💕`);
     }
 });
 
-console.log('🌸 GET PP Plugin Loaded! 💖');
+console.log('GET PP Plugin Loaded!');

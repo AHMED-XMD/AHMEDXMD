@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/msginspect.js
+// ============================================================
 // ============================================
-// 🌸 MSG INSPECT - AHMED XMD
+// MSG INSPECT - AHMED XMD
 // 👑 Developer: AHMED X
 // 🔍 Inspect quoted message structure
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 
 // ============================================
@@ -13,11 +16,11 @@ const config = require('../settings');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -30,14 +33,14 @@ ${body}
 // 🔍 MSG INSPECT COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "inspect",
     alias: ["msginspect", "evalmsg", "msgstruct", "debugmsg"],
     desc: "🔍 Inspect quoted message structure",
     category: "owner",
     react: "🔍",
     filename: __filename
-}, async (mishu, mek, m, { 
+}, async (xmd, mek, m, { 
     from, 
     reply, 
     isOwner, 
@@ -51,22 +54,22 @@ mishu({
     try {
         // 👑 Only Owner can use
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`⛔ Owner only command.`);
         }
 
         // ── Check if replying ──
         if (!isReply || !quoted) {
             return reply(girlBox('🔍 MSG INSPECT HELP', [
                 ['📌', 'Usage', '.inspect (reply to message)'],
-                ['💖', 'Example', 'Reply to any message with .inspect'],
+                ['', 'Example', 'Reply to any message with .inspect'],
                 ['📋', 'Shows', 'Message structure, type, sender'],
                 ['🔍', 'Use', 'Debugging message objects'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]));
         }
 
         // ── Loading ──
-        await mishu.sendMessage(from, { react: { text: '🔍', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '🔍', key: mek.key } });
 
         // ── Get quoted message data ──
         const quotedMsg = quoted.msg || quoted;
@@ -148,20 +151,20 @@ mishu({
         if (isOwner || isCreator) {
             const execCode = `// ── Message Structure ──\nconst msg = ${prettyStructure};\n\n// ── Send similar message ──\nawait conn.relayMessage(m.chat, msg, { messageId: "INSPECT-" + Date.now() });`;
 
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 document: Buffer.from(execCode, 'utf-8'),
                 mimetype: 'text/javascript',
                 fileName: `inspect_${Date.now()}.js`,
-                caption: `📋 *Inspect Code*\n💖 Copy and use in your code`
+                caption: `📋 *Inspect Code*\n Copy and use in your code`
             }, { quoted: mek });
         }
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 Inspect Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        console.error('Inspect Error:', error);
+        reply(`Error: ${error.message} 💕`);
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
@@ -169,14 +172,14 @@ mishu({
 // 📊 MSG INSPECT SHORT
 // ============================================
 
-mishu({
+xmd({
     pattern: "msgtype",
     alias: ["type", "msgtype"],
     desc: "🔍 Show message type only",
     category: "owner",
     react: "📋",
     filename: __filename
-}, async (mishu, mek, m, { 
+}, async (xmd, mek, m, { 
     from, 
     reply, 
     isOwner, 
@@ -188,11 +191,11 @@ mishu({
 }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`⛔ Owner only command.`);
         }
 
         if (!isReply || !quoted) {
-            return reply(`🌸 Reply to a message with .msgtype 💕`);
+            return reply(`Reply to a message with .msgtype 💕`);
         }
 
         const quotedMsg = quoted.msg || quoted;
@@ -235,9 +238,9 @@ mishu({
         await reply(response);
 
     } catch (error) {
-        console.error('🌸 MsgType Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error('MsgType Error:', error);
+        reply(`Error: ${error.message} 💕`);
     }
 });
 
-console.log('🌸 MSG INSPECT plugin loaded! 💖');
+console.log('MSG INSPECT plugin loaded!');

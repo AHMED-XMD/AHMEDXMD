@@ -1,7 +1,10 @@
-const { mishu } = require('../mishu');
+// ============================================================
+// AHMED XMD — plugins/ai.js
+// ============================================================
+const { xmd } = require('../xmd');
 const axios = require('axios');
 
-mishu({
+xmd({
     pattern: "ai",
     alias: ["bot", "dj", "gpt", "gpt4", "bing"],
     desc: "Chat with an AI model",
@@ -9,7 +12,7 @@ mishu({
     react: "🤖",
     filename: __filename
 },
-async (mishu, mek, m, { from, args, q, reply, react }) => {
+async (xmd, mek, m, { from, args, q, reply, react }) => {
     try {
         if (!q) return reply("Please provide a message for the AI.\nExample: `.ai Hello`");
 
@@ -30,7 +33,7 @@ async (mishu, mek, m, { from, args, q, reply, react }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "openai",
     alias: ["chatgpt", "gpt3", "open-gpt"],
     desc: "Chat with OpenAI",
@@ -38,7 +41,7 @@ mishu({
     react: "🧠",
     filename: __filename
 },
-async (mishu, mek, m, { from, args, q, reply, react }) => {
+async (xmd, mek, m, { from, args, q, reply, react }) => {
     try {
         if (!q) return reply("Please provide a message for OpenAI.\nExample: `.openai Hello`");
 
@@ -59,7 +62,7 @@ async (mishu, mek, m, { from, args, q, reply, react }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "deepseek",
     alias: ["deep", "seekai"],
     desc: "Chat with DeepSeek AI",
@@ -67,7 +70,7 @@ mishu({
     react: "🧠",
     filename: __filename
 },
-async (mishu, mek, m, { from, args, q, reply, react }) => {
+async (xmd, mek, m, { from, args, q, reply, react }) => {
     try {
         if (!q) return reply("Please provide a message for DeepSeek AI.\nExample: `.deepseek Hello`");
 

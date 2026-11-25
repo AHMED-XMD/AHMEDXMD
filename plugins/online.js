@@ -1,7 +1,10 @@
-const { mishu } = require('../mishu');
+// ============================================================
+// AHMED XMD — plugins/online.js
+// ============================================================
+const { xmd } = require('../xmd');
 const { girlBoxAlt } = require('../lib/style');
 
-mishu({
+xmd({
     pattern: "online",
     alias: ["whosonline", "onlinemembers"],
     desc: "Check who's online in the group (Admins & Owner only)",

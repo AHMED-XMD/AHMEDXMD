@@ -1,11 +1,14 @@
+// ============================================================
+// AHMED XMD — plugins/main-runtime.js
+// ============================================================
 // ============================================
 // 🕐 AHMED XMD - RUNTIME WITH BUTTONS
 // 👑 Developer: AHMED X
 // 🔥 EXACT SAME STYLE AS MENU
-// 💖 Interactive Buttons + Single Select
+// Interactive Buttons + Single Select
 // ============================================
 
-const { mishu, commands } = require('../mishu');
+const { xmd, commands } = require('../xmd');
 const { sendInteractiveMessage } = require('gifted-btns');
 const moment = require('moment-timezone');
 const config = require('../config');
@@ -34,19 +37,19 @@ function getGreeting() {
 // ============================================
 // 🕐 RUNTIME COMMAND - WITH GIFTED-BTNS
 // ============================================
-mishu({
+xmd({
     pattern: "runtime",
     alias: ["uptime", "alive", "status", "botinfo", "ping"],
     desc: "🕐 Check bot runtime and status with buttons",
     category: "main",
     react: "🕐",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, pushname }) => {
+}, async (xmd, mek, m, { from, reply, pushname }) => {
     try {
         // ── Reactions ──────────────────────────────────────────
         const reactions = ['⏳', '🔄', '✅'];
         for (const emoji of reactions) {
-            await mishu.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
+            await xmd.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
             await new Promise(resolve => setTimeout(resolve, 200));
         }
 
@@ -78,7 +81,7 @@ mishu({
 │ ❦ 🌟 ${greeting}
 ╰────────────────────○
 
-💖 *Tap a button below for quick actions*
+ *Tap a button below for quick actions*
         `.trim();
 
         // ── Context Info ───────────────────────────────────────
@@ -94,9 +97,9 @@ mishu({
         };
 
         // ── SEND WITH GIFTED-BTNS ─────────────────────────────
-        await sendInteractiveMessage(mishu, from, {
+        await sendInteractiveMessage(xmd, from, {
             text: text,
-            footer: `💖 ${botName} | ${uptime}`,
+            footer: ` ${botName} | ${uptime}`,
             interactiveButtons: [
                 {
                     name: 'single_select',
@@ -163,7 +166,7 @@ mishu({
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
-                        display_text: '💖 🄶🅁🄾🅄🄿 ✌︎㋡',
+                        display_text: ' 🄶🅁🄾🅄🄿 ✌︎㋡',
                         url: config.GROUP_LINK || 'https://chat.whatsapp.com/IVh7TBHhueX64Gz4TAOdVM'
                     })
                 },
@@ -198,35 +201,35 @@ mishu({
 
             if (!selectedId) return;
 
-            mishu.ev.off("messages.upsert", menuHandler);
+            xmd.ev.off("messages.upsert", menuHandler);
 
             if (selectedId === 'menu') {
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     text: `📜 *Opening Menu...*\n\nType \`${prefix}menu\` to see full menu.`
                 }, { quoted: incoming });
             } else if (selectedId === 'runtime') {
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     text: `🕐 *Refreshing...*\n\n⏳ Uptime: ${uptime}\n🕰️ Time: ${pakTime}\n📅 Date: ${pakDate}`
                 }, { quoted: incoming });
             } else if (selectedId === 'owner') {
-                await mishu.sendMessage(from, {
-                    text: `👑 *Owner Info*\n\n📱 Number: 923714628395\n💖 Name: AHMED X`
+                await xmd.sendMessage(from, {
+                    text: `👑 *Owner Info*\n\n📱 Number: 923714628395\n Name: AHMED X`
                 }, { quoted: incoming });
             } else if (selectedId === 'ping') {
                 const start = Date.now();
-                await mishu.sendMessage(from, { text: '🏓 Pinging...' }, { quoted: incoming });
+                await xmd.sendMessage(from, { text: '🏓 Pinging...' }, { quoted: incoming });
                 const latency = Date.now() - start;
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     text: `🏓 *Pong!*\n\n⚡ Latency: ${latency}ms\n⏱️ Uptime: ${uptime}`
                 }, { quoted: incoming });
             }
         };
 
-        mishu.ev.on("messages.upsert", menuHandler);
-        setTimeout(() => mishu.ev.off("messages.upsert", menuHandler), 60000);
+        xmd.ev.on("messages.upsert", menuHandler);
+        setTimeout(() => xmd.ev.off("messages.upsert", menuHandler), 60000);
 
         // ── Reaction ───────────────────────────────────────────
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('🕐 Runtime Error:', error);
@@ -235,16 +238,16 @@ mishu({
         try {
             const uptime = formatUptime(process.uptime());
             const pakTime = moment().tz('Asia/Karachi').format('hh:mm:ss A');
-            const botName = config.BOT_NAME || "🌸 AHMED XMD 🌸";
+            const botName = config.BOT_NAME || "AHMED XMD ";
             
             const fallbackText = `
 ╭────────────────────◇
 │ AHMED XMD
 │  ㋡━━━━━━━━━━━━━━━㋡
-│  ✿ ⏳ Uptime: ${uptime}
-│  ✿ 🕰️ Time: ${pakTime}
-│  ✿ 📊 Commands: ${commands ? commands.length : 0}
-│  ✿ 📌 Prefix: ${config.PREFIX || '.'}
+│  ⏳ Uptime: ${uptime}
+│  🕰️ Time: ${pakTime}
+│  📊 Commands: ${commands ? commands.length : 0}
+│  📌 Prefix: ${config.PREFIX || '.'}
 ╰────────────────────○
 
 > 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`;
@@ -255,4 +258,4 @@ mishu({
     }
 });
 
-console.log('🕐 AHMED XMD - Runtime with Gifted Buttons Loaded! 💖');
+console.log('🕐 AHMED XMD - Runtime with Gifted Buttons Loaded!');

@@ -1,3 +1,6 @@
+// ============================================================
+// AHMED XMD — data/audioeditor.js
+// ============================================================
 const fs = require('fs');
 const path = require('path');
 const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;

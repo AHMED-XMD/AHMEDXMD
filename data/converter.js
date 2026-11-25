@@ -1,3 +1,6 @@
+// ============================================================
+// AHMED XMD — data/converter.js
+// ============================================================
 const fs = require('fs');
 const path = require('path');
 const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;

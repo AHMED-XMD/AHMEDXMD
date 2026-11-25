@@ -1,18 +1,21 @@
+// ============================================================
+// AHMED XMD — plugins/channel-jid.js
+// ============================================================
 // ============================================
-// 🌸 CHANNEL COMMANDS - AHMED XMD
+// CHANNEL COMMANDS - AHMED XMD
 // 👑 Developer: AHMED X
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -33,26 +36,26 @@ const stylizedChars = {
 };
 
 // Channel React
-mishu({
+xmd({
     pattern: "chreact",
     alias: ["channelreact"],
-    desc: "🌸 React to channel message with stylized text",
+    desc: "React to channel message with stylized text",
     category: "owner",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, q, isOwner, isCreator, reply }) => {
+}, async (xmd, mek, m, { from, q, isOwner, isCreator, reply }) => {
     try {
-        if (!isOwner && !isCreator) return reply(`🌸 Only my Queen can use this! 👸💖`);
+        if (!isOwner && !isCreator) return reply(`⛔ Owner only command.`);
 
-        if (!q) return reply(`🌸 Usage: .chr https://whatsapp.com/channel/xxxxx/yyyy hello 💕`);
+        if (!q) return reply(`Usage: .chr https://whatsapp.com/channel/xxxxx/yyyy hello 💕`);
 
         const [link, ...textParts] = q.split(' ');
         if (!link.includes("whatsapp.com/channel/")) {
-            return reply("🌸 Invalid channel link! 💕");
+            return reply("Invalid channel link! 💕");
         }
 
         const inputText = textParts.join(' ').toLowerCase();
-        if (!inputText) return reply("🌸 Please provide text to convert! 💕");
+        if (!inputText) return reply("Please provide text to convert! 💕");
 
         const emoji = inputText
             .split('')
@@ -61,10 +64,10 @@ mishu({
 
         const channelId = link.split('/')[4];
         const messageId = link.split('/')[5];
-        if (!channelId || !messageId) return reply("🌸 Invalid link - missing IDs! 💕");
+        if (!channelId || !messageId) return reply("Invalid link - missing IDs! 💕");
 
-        const channelMeta = await mishu.newsletterMetadata("invite", channelId);
-        await mishu.newsletterReactMessage(channelMeta.id, messageId, emoji);
+        const channelMeta = await xmd.newsletterMetadata("invite", channelId);
+        await xmd.newsletterReactMessage(channelMeta.id, messageId, emoji);
 
         reply(girlBox('🔤 CHANNEL REACTION', [
             ['✅', 'Status', 'Reaction sent'],
@@ -74,29 +77,29 @@ mishu({
 
     } catch (e) {
         console.error(e);
-        reply(`🌸 Error: ${e.message || "Failed to send reaction"} 💕`);
+        reply(`Error: ${e.message || "Failed to send reaction"} 💕`);
     }
 });
 
 // Channel ID
-mishu({
+xmd({
     pattern: "cid",
     alias: ["channelid", "cinfo"],
-    desc: "🌸 Get channel info from link",
+    desc: "Get channel info from link",
     category: "utility",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, q, reply }) => {
+}, async (xmd, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply(`🌸 Provide channel link!\nExample: .cid https://whatsapp.com/channel/xxxxx 💕`);
+        if (!q) return reply(`Provide channel link!\nExample: .cid https://whatsapp.com/channel/xxxxx 💕`);
 
         const match = q.match(/whatsapp\.com\/channel\/([\w-]+)/);
-        if (!match) return reply("🌸 Invalid channel link! 💕");
+        if (!match) return reply("Invalid channel link! 💕");
 
         const inviteId = match[1];
-        const metadata = await mishu.newsletterMetadata("invite", inviteId);
+        const metadata = await xmd.newsletterMetadata("invite", inviteId);
 
-        if (!metadata || !metadata.id) return reply("🌸 Channel not found! 💕");
+        if (!metadata || !metadata.id) return reply("Channel not found! 💕");
 
         reply(girlBox('📢 CHANNEL INFO', [
             ['🆔', 'ID', metadata.id],
@@ -106,9 +109,9 @@ mishu({
         ]));
 
     } catch (error) {
-        console.error("🌸 Channel ID Error:", error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error("Channel ID Error:", error);
+        reply(`Error: ${error.message} 💕`);
     }
 });
 
-console.log('🌸 AHMED XMD - Channel plugins loaded! 💖');
+console.log('AHMED XMD - Channel plugins loaded!');

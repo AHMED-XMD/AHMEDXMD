@@ -1,5 +1,8 @@
+// ============================================================
+// AHMED XMD — plugins/group-status.js
+// ============================================================
 // ============================================
-// 🌸 GROUP STATUS - AHMED XMD
+// GROUP STATUS - AHMED XMD
 // 👑 Developer: AHMED X
 // 🔥 Post status updates to group story
 // ============================================
@@ -10,7 +13,7 @@ const ffmpegStatic = require("ffmpeg-static");
 const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 const fs = require('fs');
 const path = require('path');
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 
 ffmpeg.setFfmpegPath(ffmpegStatic);
@@ -32,11 +35,11 @@ const PURPLE_COLOR = "#9C27B0";
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -166,14 +169,14 @@ async function generateWaveform(buffer, bars = 64) {
 // 📌 GROUP STATUS COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "groupstatus",
     alias: ["gcstatus", "gs", "gstatus", "gstory"],
-    desc: "🌸 Post a status update to the group story",
+    desc: "Post a status update to the group story",
     category: "group",
     react: "📝",
     filename: __filename
-}, async (mishu, mek, m, {
+}, async (xmd, mek, m, {
     from,
     reply,
     text,
@@ -192,17 +195,17 @@ mishu({
     try {
         // ── Group only ──
         if (!isGroup) {
-            return reply(`🌸 This command only works in groups! 💕`);
+            return reply(`This command only works in groups! 💕`);
         }
 
         // ── Admin only ──
         if (!isAdmins && !isOwner && !isCreator) {
-            return reply(`🌸 Only admins and Queen can use this! 👸💖`);
+            return reply(`⛔ Admins only.`);
         }
 
         // ── Bot must be admin ──
         if (!isBotAdmins) {
-            return reply(`🌸 Please make me admin first! 💕`);
+            return reply(`Please make me admin first! 💕`);
         }
 
         const caption = text || '';
@@ -214,20 +217,20 @@ mishu({
                 return reply(girlBox('📝 GROUP STATUS USAGE', [
                     ['📌', 'Reply to media', '.groupstatus [caption]'],
                     ['📌', 'Text status', '.groupstatus Your text here'],
-                    ['💖', 'Supported', 'Image, Video, Audio, Sticker'],
-                    ['👑', 'By', 'Ahmed XMD Queen']
+                    ['', 'Supported', 'Image, Video, Audio, Sticker'],
+                    ['👑', 'By', 'AHMED XMD']
                 ]));
             }
 
             await reply('⏳ Posting text group status...');
 
             try {
-                await postGroupStatus(mishu, from, {
+                await postGroupStatus(xmd, from, {
                     text: caption,
                     backgroundColor: PURPLE_COLOR
                 });
                 
-                await mishu.sendMessage(from, { react: { text: '✅', key: mek.key } });
+                await xmd.sendMessage(from, { react: { text: '✅', key: mek.key } });
                 return reply('✅ Text group story posted successfully.');
             } catch (error) {
                 console.error('[GroupStatus] text error:', error);
@@ -253,24 +256,24 @@ mishu({
             if (mediaType === "audio") {
                 const voiceNote = await convertToVoiceNote(buffer);
                 const waveform = await generateWaveform(buffer).catch(() => undefined);
-                await postGroupStatus(mishu, from, {
+                await postGroupStatus(xmd, from, {
                     audio: voiceNote,
                     mimetype: "audio/ogg; codecs=opus",
                     ptt: true,
                     waveform
                 });
             } else if (mediaType === "sticker") {
-                await postGroupStatus(mishu, from, {
+                await postGroupStatus(xmd, from, {
                     sticker: buffer
                 });
             } else {
-                await postGroupStatus(mishu, from, {
+                await postGroupStatus(xmd, from, {
                     [mediaType]: buffer,
                     caption: caption || ''
                 });
             }
 
-            await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+            await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
             return reply(`✅ ${mediaType[0].toUpperCase() + mediaType.slice(1)} group story posted successfully.`);
 
         } catch (error) {
@@ -279,10 +282,10 @@ mishu({
         }
 
     } catch (error) {
-        console.error('🌸 GroupStatus Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        console.error('GroupStatus Error:', error);
+        reply(`Error: ${error.message} 💕`);
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
-console.log('🌸 GROUP STATUS plugin loaded! 💖');
+console.log('GROUP STATUS plugin loaded!');

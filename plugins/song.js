@@ -1,12 +1,15 @@
+// ============================================================
+// AHMED XMD — plugins/song.js
+// ============================================================
 const axios = require('axios');
 const yts = require('yt-search');
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
 
 // API Base URL
 const BASE = 'https://apis.davidcyriltech.my.id';
 
-mishu({
+xmd({
     pattern: "audio",
     alias: ["mp3", "song", "gana", "play", "ytmp3", "ytaudio", "playaudio", "music", "melody"],
     desc: "Download YouTube Audio as MP3",
@@ -14,7 +17,7 @@ mishu({
     react: "🎵",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text, pushname }) => {
+async (xmd, mek, m, { from, reply, text, pushname }) => {
     try {
         if (!text) {
             return reply("Example:\n.audio pasoori\n.audio https://youtu.be/xxx");
@@ -78,7 +81,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
         `;
 
         // Send ONLY the thumbnail with caption - NO buttons, NO extra messages
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             image: { url: thumbnail || 'https://files.catbox.moe/6a48t4.png' },
             caption: caption
         }, { quoted: fakevCard });
@@ -99,7 +102,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
         }
 
         // ✅ STEP 3: Send ONLY Audio (NO caption, NO extra message)
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             audio: { url: downloadUrl },
             mimetype: 'audio/mpeg',
             ptt: false

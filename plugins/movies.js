@@ -1,11 +1,14 @@
+// ============================================================
+// AHMED XMD — plugins/movies.js
+// ============================================================
 // ============================================
 // 🎬 MP4MOVIEZ - TAP TO SELECT WITH INTERACTIVE BUTTONS
 // 👑 Developer: AHMED X
 // 🔥 FIXED: LIST RESPONSE HANDLER
-// 💖 Search → Single Select → Details → Download
+// Search → Single Select → Details → Download
 // ============================================
 
-const { mishu, commands } = require('../mishu');
+const { xmd, commands } = require('../xmd');
 const { sendInteractiveMessage } = require('gifted-btns');
 const axios = require("axios");
 const cheerio = require("cheerio");
@@ -35,14 +38,14 @@ async function getThumbnailBuffer(url) {
 // ============================================
 // 🎬 MAIN COMMAND - WITH INTERACTIVE BUTTONS
 // ============================================
-mishu({
+xmd({
     pattern: "movie",
     alias: ["mp4moviez", "film", "moviez", "mp4m", "searchmovie", "movies"],
     desc: "🎬 Search and download movies from Mp4Moviez",
     category: "download",
     react: "🎬",
     filename: __filename
-}, async (mishu, mek, m, { from, args, reply, text, pushname }) => {
+}, async (xmd, mek, m, { from, args, reply, text, pushname }) => {
     const query = text.trim();
     if (!query) return reply("🔎 *Please provide a movie name!*\n\nExample: .movie Animal");
 
@@ -50,7 +53,7 @@ mishu({
         // ── Reactions ──────────────────────────────────────────
         const reactions = ['⏳', '🔄', '🔍'];
         for (const emoji of reactions) {
-            await mishu.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
+            await xmd.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
             await new Promise(resolve => setTimeout(resolve, 200));
         }
 
@@ -77,7 +80,7 @@ mishu({
         });
 
         if (!results.length) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+            await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
             return reply("❌ No movies found. Please try different keywords.");
         }
 
@@ -97,11 +100,11 @@ mishu({
         }
 
         // ── 3. SEND SEARCH AS SINGLE SELECT ──
-        const searchText = `🎬 *MP4MOVIEZ SEARCH*\n\n🔎 *Results for:* ${query.toUpperCase()}\n📌 *Found:* ${results.length} movies\n\n💖 *Tap to select a movie from the list*`;
+        const searchText = `🎬 *MP4MOVIEZ SEARCH*\n\n🔎 *Results for:* ${query.toUpperCase()}\n📌 *Found:* ${results.length} movies\n\n *Tap to select a movie from the list*`;
 
-        await sendInteractiveMessage(mishu, from, {
+        await sendInteractiveMessage(xmd, from, {
             text: searchText,
-            footer: `🎬 ${results.length} movies found | 💖 AHMED XMD`,
+            footer: `🎬 ${results.length} movies found | AHMED XMD`,
             interactiveButtons: [
                 {
                     name: 'single_select',
@@ -127,7 +130,7 @@ mishu({
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
-                        display_text: '💖 GROUP',
+                        display_text: ' GROUP',
                         url: config.GROUP_LINK || 'https://chat.whatsapp.com/IVh7TBHhueX64Gz4TAOdVM'
                     })
                 },
@@ -181,9 +184,9 @@ mishu({
                 }
 
                 // Stop listener
-                mishu.ev.off("messages.upsert", movieHandler);
+                xmd.ev.off("messages.upsert", movieHandler);
 
-                await mishu.sendMessage(from, { react: { text: "📑", key: incoming.key } });
+                await xmd.sendMessage(from, { react: { text: "📑", key: incoming.key } });
 
                 // ── 5. GET MOVIE DETAILS ──
                 const selected = results[selectedIndex];
@@ -234,7 +237,7 @@ mishu({
                 }
 
                 if (!downloads.length) {
-                    await mishu.sendMessage(from, { react: { text: '❌', key: incoming.key } });
+                    await xmd.sendMessage(from, { react: { text: '❌', key: incoming.key } });
                     return reply("❌ No download links found for this movie.");
                 }
 
@@ -252,7 +255,7 @@ mishu({
                 const infoCap = `🎬 *${movie.title.toUpperCase()}*\n━━━━━━━━━━━━━━━━━━\n⭐ *Rating:* ${movie.rating || "N/A"}\n🎭 *Genre:* ${movie.genre || "N/A"}\n📅 *Release:* ${movie.releaseDate || "N/A"}\n\n📥 *Tap to select quality from the list*`;
 
                 // ── 9. SEND MOVIE DETAILS WITH POSTER ──
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     image: { url: movie.poster || "https://files.catbox.moe/bzgjf6.jpg" },
                     caption: infoCap,
                     contextInfo: {
@@ -263,9 +266,9 @@ mishu({
                 }, { quoted: incoming });
 
                 // ── 10. SEND DOWNLOAD AS SINGLE SELECT ──
-                await sendInteractiveMessage(mishu, from, {
+                await sendInteractiveMessage(xmd, from, {
                     text: `🎬 *${movie.title}*\n\n📥 *Select quality to download:*`,
-                    footer: `💖 ${downloads.length} qualities available`,
+                    footer: ` ${downloads.length} qualities available`,
                     interactiveButtons: [
                         {
                             name: 'single_select',
@@ -291,7 +294,7 @@ mishu({
                         {
                             name: 'cta_url',
                             buttonParamsJson: JSON.stringify({
-                                display_text: '💖 GROUP',
+                                display_text: ' GROUP',
                                 url: config.GROUP_LINK || 'https://chat.whatsapp.com/IVh7TBHhueX64Gz4TAOdVM'
                             })
                         },
@@ -312,7 +315,7 @@ mishu({
                         if (!dlIncoming?.message || dlIncoming.key.remoteJid !== from) return;
 
                         if (isDownloading) {
-                            await mishu.sendMessage(from, { 
+                            await xmd.sendMessage(from, { 
                                 text: "⏳ Please wait, another download is active..."
                             }, { quoted: dlIncoming });
                             return;
@@ -349,21 +352,21 @@ mishu({
                             return;
                         }
 
-                        mishu.ev.off("messages.upsert", dlHandler);
+                        xmd.ev.off("messages.upsert", dlHandler);
                         isDownloading = true;
 
-                        await mishu.sendMessage(from, { react: { text: "📥", key: dlIncoming.key } });
+                        await xmd.sendMessage(from, { react: { text: "📥", key: dlIncoming.key } });
 
                         try {
                             const target = downloads[dlIndex];
                             const thumbnail = await getThumbnailBuffer(movie.poster);
 
-                            await mishu.sendMessage(from, {
+                            await xmd.sendMessage(from, {
                                 document: { url: target.link },
                                 mimetype: "video/mp4",
                                 fileName: `${movie.title || 'movie'}.mp4`,
                                 jpegThumbnail: thumbnail,
-                                caption: `✅ *${movie.title || 'Movie'}*\n📦 Size: ${target.size || 'Unknown'}\n\n💖 Powered by AHMED XMD`,
+                                caption: `✅ *${movie.title || 'Movie'}*\n📦 Size: ${target.size || 'Unknown'}\n\n Powered by AHMED XMD`,
                                 contextInfo: {
                                     mentionedJid: [m.sender],
                                     forwardingScore: 999,
@@ -371,11 +374,11 @@ mishu({
                                 }
                             }, { quoted: dlIncoming });
 
-                            await mishu.sendMessage(from, { react: { text: "✅", key: dlIncoming.key } });
+                            await xmd.sendMessage(from, { react: { text: "✅", key: dlIncoming.key } });
 
                         } catch (e) {
-                            console.error('🌸 Download Error:', e);
-                            await mishu.sendMessage(from, {
+                            console.error('Download Error:', e);
+                            await xmd.sendMessage(from, {
                                 text: `❌ Download failed. Please try again.\n\nError: ${e.message}`
                             }, { quoted: dlIncoming });
                         } finally {
@@ -386,25 +389,25 @@ mishu({
                     }
                 };
 
-                mishu.ev.on("messages.upsert", dlHandler);
-                setTimeout(() => mishu.ev.off("messages.upsert", dlHandler), 600000);
+                xmd.ev.on("messages.upsert", dlHandler);
+                setTimeout(() => xmd.ev.off("messages.upsert", dlHandler), 600000);
 
             } catch (e) {
                 console.error('[Movies] Movie Handler Error:', e);
             }
         };
 
-        mishu.ev.on("messages.upsert", movieHandler);
-        setTimeout(() => mishu.ev.off("messages.upsert", movieHandler), 300000);
+        xmd.ev.on("messages.upsert", movieHandler);
+        setTimeout(() => xmd.ev.off("messages.upsert", movieHandler), 300000);
 
         // ── Final Reaction ──
-        await mishu.sendMessage(from, { react: { text: "💖", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "", key: mek.key } });
 
     } catch (err) {
-        console.error('🌸 MP4Moviez Error:', err);
-        await mishu.sendMessage(from, { react: { text: "❌", key: mek.key } });
+        console.error('MP4Moviez Error:', err);
+        await xmd.sendMessage(from, { react: { text: "❌", key: mek.key } });
         reply(`❌ Error processing movie search.\n\n${err.message}`);
     }
 });
 
-console.log('🎬 AHMED XMD - MP4Moviez Interactive Plugin Loaded! 💖');
+console.log('🎬 AHMED XMD - MP4Moviez Interactive Plugin Loaded!');

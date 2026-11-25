@@ -1,8 +1,11 @@
-const { mishu } = require("../mishu");
+// ============================================================
+// AHMED XMD — plugins/fun.js
+// ============================================================
+const { xmd } = require("../xmd");
 const config = require('../config');
 
 // Ahmed XMD style formatter
-function mishuStyle(title, value, status) {
+function xmdStyle(title, value, status) {
     return `
 *╭─────AHMED XMD──────◇*
 *│❀ 🎮 ${title}:* ${value}
@@ -14,27 +17,27 @@ function mishuStyle(title, value, status) {
 }
 
 // ============================================
-// 💖 COMPATIBILITY CHECKER
+// COMPATIBILITY CHECKER
 // ============================================
-mishu({
+xmd({
     pattern: "compatibility",
     alias: ["friend", "fcheck", "lovecheck"],
     desc: "Calculate the compatibility score between two users",
     category: "fun",
-    react: "💖",
+    react: "",
     filename: __filename,
     use: "@tag1 @tag2",
 }, async (conn, mek, m, { from, args, reply }) => {
     try {
         if (args.length < 2) {
-            return reply(mishuStyle('Compatibility', 'Please mention two users\nUsage: .compatibility @user1 @user2', '❌'));
+            return reply(xmdStyle('Compatibility', 'Please mention two users\nUsage: .compatibility @user1 @user2', '❌'));
         }
 
         let user1 = m.mentionedJid[0];
         let user2 = m.mentionedJid[1];
 
         if (!user1 || !user2) {
-            return reply(mishuStyle('Compatibility', 'Invalid mentions', '❌'));
+            return reply(xmdStyle('Compatibility', 'Invalid mentions', '❌'));
         }
 
         const specialNumber = config.DEV ? `${config.DEV}@s.whatsapp.net` : null;
@@ -46,14 +49,14 @@ mishu({
         if (user1 === specialNumber || user2 === specialNumber) {
             compatibilityScore = 1000; // Special case for DEV number
             return await conn.sendMessage(from, {
-                text: `💖 *Compatibility*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${compatibilityScore}+/1000*\n\n> This is all for fun, don't take it seriously!`,
+                text: ` *Compatibility*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${compatibilityScore}+/1000*\n\n> This is all for fun, don't take it seriously!`,
                 mentions: [user1, user2]
             }, { quoted: mek });
         }
 
         // Send the compatibility message
         await conn.sendMessage(from, {
-            text: `💖 *Compatibility*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${compatibilityScore}/1000*\n\n> This is all for fun, don't take it seriously!`,
+            text: ` *Compatibility*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${compatibilityScore}/1000*\n\n> This is all for fun, don't take it seriously!`,
             mentions: [user1, user2]
         }, { quoted: mek });
 
@@ -63,14 +66,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Compatibility', error.message, '❌'));
+        reply(xmdStyle('Compatibility', error.message, '❌'));
     }
 });
 
 // ============================================
 // 💀 AURA CALCULATOR
 // ============================================
-mishu({
+xmd({
     pattern: "aura",
     alias: ["auracheck", "aurauser"],
     desc: "Calculate aura score of a user",
@@ -81,13 +84,13 @@ mishu({
 }, async (conn, mek, m, { from, args, reply }) => {
     try {
         if (args.length < 1) {
-            return reply(mishuStyle('Aura', 'Please mention a user\nUsage: .aura @user', '❌'));
+            return reply(xmdStyle('Aura', 'Please mention a user\nUsage: .aura @user', '❌'));
         }
 
         let user = m.mentionedJid[0];
 
         if (!user) {
-            return reply(mishuStyle('Aura', 'Invalid mention', '❌'));
+            return reply(xmdStyle('Aura', 'Invalid mention', '❌'));
         }
 
         const specialNumber = config.DEV ? `${config.DEV}@s.whatsapp.net` : null;
@@ -116,14 +119,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Aura', error.message, '❌'));
+        reply(xmdStyle('Aura', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🔥 ROAST GENERATOR
 // ============================================
-mishu({
+xmd({
     pattern: "roast",
     alias: ["roastuser", "gaali"],
     desc: "Roast someone in Hindi",
@@ -207,7 +210,7 @@ mishu({
         let mentionedUser = m.mentionedJid[0] || (mek.quoted && mek.quoted.sender);
 
         if (!mentionedUser) {
-            return reply(mishuStyle('Roast', 'Please tag someone to roast!\nUsage: .roast @user', '❌'));
+            return reply(xmdStyle('Roast', 'Please tag someone to roast!\nUsage: .roast @user', '❌'));
         }
 
         let target = `@${mentionedUser.split("@")[0]}`;
@@ -225,14 +228,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Roast', error.message, '❌'));
+        reply(xmdStyle('Roast', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🎱 MAGIC 8-BALL
 // ============================================
-mishu({
+xmd({
     pattern: "8ball",
     alias: ["magicball", "ask"],
     desc: "Magic 8-Ball gives answers to your questions",
@@ -242,7 +245,7 @@ mishu({
 }, async (conn, mek, m, { from, q, reply }) => {
     try {
         if (!q) {
-            return reply(mishuStyle('8-Ball', 'Ask a yes/no question!\nExample: .8ball Will I be rich?', '❌'));
+            return reply(xmdStyle('8-Ball', 'Ask a yes/no question!\nExample: .8ball Will I be rich?', '❌'));
         }
 
         let responses = [
@@ -271,7 +274,7 @@ mishu({
 
         let answer = responses[Math.floor(Math.random() * responses.length)];
 
-        await reply(mishuStyle('8-Ball', `${q}\n\n🎱 *Answer:* ${answer}`, '✅'));
+        await reply(xmdStyle('8-Ball', `${q}\n\n🎱 *Answer:* ${answer}`, '✅'));
 
         await conn.sendMessage(from, {
             react: { text: "🎱", key: mek.key }
@@ -279,14 +282,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('8-Ball', error.message, '❌'));
+        reply(xmdStyle('8-Ball', error.message, '❌'));
     }
 });
 
 // ============================================
 // 😊 COMPLIMENT GENERATOR
 // ============================================
-mishu({
+xmd({
     pattern: "compliment",
     alias: ["compli", "nice"],
     desc: "Give a nice compliment to someone",
@@ -297,7 +300,7 @@ mishu({
 }, async (conn, mek, m, { from, args, reply }) => {
     try {
         let compliments = [
-            "You're amazing just the way you are! 💖",
+            "You're amazing just the way you are!",
             "You light up every room you walk into! 🌟",
             "Your smile is contagious! 😊",
             "You're a genius in your own way! 🧠",
@@ -339,14 +342,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Compliment', error.message, '❌'));
+        reply(xmdStyle('Compliment', error.message, '❌'));
     }
 });
 
 // ============================================
 // ❤️ LOVE TEST
 // ============================================
-mishu({
+xmd({
     pattern: "lovetest",
     alias: ["lovecheck", "lovescore"],
     desc: "Check love compatibility between two users",
@@ -357,7 +360,7 @@ mishu({
 }, async (conn, mek, m, { from, args, reply }) => {
     try {
         if (args.length < 2) {
-            return reply(mishuStyle('Love Test', 'Tag two users!\nExample: .lovetest @user1 @user2', '❌'));
+            return reply(xmdStyle('Love Test', 'Tag two users!\nExample: .lovetest @user1 @user2', '❌'));
         }
 
         let user1 = args[0].replace("@", "") + "@s.whatsapp.net";
@@ -366,7 +369,7 @@ mishu({
         let lovePercent = Math.floor(Math.random() * 100) + 1;
 
         let messages = [
-            { range: [90, 100], text: "💖 *A match made in heaven!* True love exists!" },
+            { range: [90, 100], text: " *A match made in heaven!* True love exists!" },
             { range: [75, 89], text: "😍 *Strong connection!* This love is deep and meaningful." },
             { range: [50, 74], text: "😊 *Good compatibility!* You both can make it work." },
             { range: [30, 49], text: "🤔 *It's complicated!* Needs effort, but possible!" },
@@ -389,14 +392,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Love Test', error.message, '❌'));
+        reply(xmdStyle('Love Test', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🙂 EMOJI CONVERTER
 // ============================================
-mishu({
+xmd({
     pattern: "emoji",
     alias: ["emojify", "emojitext"],
     desc: "Convert text into emoji form",
@@ -410,7 +413,7 @@ mishu({
         let text = args.join(" ");
 
         if (!text) {
-            return reply(mishuStyle('Emoji', 'Please provide text to convert!\nExample: .emoji hello', '❌'));
+            return reply(xmdStyle('Emoji', 'Please provide text to convert!\nExample: .emoji hello', '❌'));
         }
 
         // Map text to corresponding emoji characters
@@ -469,14 +472,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Emoji', error.message, '❌'));
+        reply(xmdStyle('Emoji', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🎮 FUN FACTS
 // ============================================
-mishu({
+xmd({
     pattern: "fact",
     alias: ["funfact", "facts"],
     desc: "Get a random fun fact",
@@ -510,7 +513,7 @@ mishu({
 
         let randomFact = facts[Math.floor(Math.random() * facts.length)];
 
-        await reply(mishuStyle('Fun Fact', randomFact, '🤓'));
+        await reply(xmdStyle('Fun Fact', randomFact, '🤓'));
 
         await conn.sendMessage(from, {
             react: { text: "✅", key: mek.key }
@@ -518,14 +521,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Fact', error.message, '❌'));
+        reply(xmdStyle('Fact', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🔮 RANDOM JOKE
 // ============================================
-mishu({
+xmd({
     pattern: "joke",
     alias: ["jokes", "laugh"],
     desc: "Get a random joke",
@@ -559,7 +562,7 @@ mishu({
 
         let randomJoke = jokes[Math.floor(Math.random() * jokes.length)];
 
-        await reply(mishuStyle('Joke', randomJoke, '😂'));
+        await reply(xmdStyle('Joke', randomJoke, '😂'));
 
         await conn.sendMessage(from, {
             react: { text: "✅", key: mek.key }
@@ -567,14 +570,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Joke', error.message, '❌'));
+        reply(xmdStyle('Joke', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🎰 RANDOM NUMBER
 // ============================================
-mishu({
+xmd({
     pattern: "random",
     alias: ["rand", "randomnumber"],
     desc: "Generate a random number",
@@ -588,16 +591,16 @@ mishu({
         let max = args[1] ? parseInt(args[1]) : 100;
 
         if (isNaN(min) || isNaN(max)) {
-            return reply(mishuStyle('Random', 'Please provide valid numbers!\nExample: .random 1 100', '❌'));
+            return reply(xmdStyle('Random', 'Please provide valid numbers!\nExample: .random 1 100', '❌'));
         }
 
         if (min >= max) {
-            return reply(mishuStyle('Random', 'Min must be less than max!', '❌'));
+            return reply(xmdStyle('Random', 'Min must be less than max!', '❌'));
         }
 
         let randomNum = Math.floor(Math.random() * (max - min + 1)) + min;
 
-        await reply(mishuStyle('Random Number', `Between ${min} and ${max}\n\n🎲 Result: *${randomNum}*`, '🎰'));
+        await reply(xmdStyle('Random Number', `Between ${min} and ${max}\n\n🎲 Result: *${randomNum}*`, '🎰'));
 
         await conn.sendMessage(from, {
             react: { text: "✅", key: mek.key }
@@ -605,14 +608,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Random', error.message, '❌'));
+        reply(xmdStyle('Random', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🪙 COIN FLIP
 // ============================================
-mishu({
+xmd({
     pattern: "coinflip",
     alias: ["coin", "flip"],
     desc: "Flip a coin (Heads or Tails)",
@@ -624,7 +627,7 @@ mishu({
         let result = Math.random() < 0.5 ? "Heads" : "Tails";
         let emoji = result === "Heads" ? "🪙 Heads" : "🪙 Tails";
 
-        await reply(mishuStyle('Coin Flip', `Result: *${emoji}*`, '🎲'));
+        await reply(xmdStyle('Coin Flip', `Result: *${emoji}*`, '🎲'));
 
         await conn.sendMessage(from, {
             react: { text: "✅", key: mek.key }
@@ -632,14 +635,14 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Coin Flip', error.message, '❌'));
+        reply(xmdStyle('Coin Flip', error.message, '❌'));
     }
 });
 
 // ============================================
 // 🎲 DICE ROLL
 // ============================================
-mishu({
+xmd({
     pattern: "dice",
     alias: ["rolldice", "roll"],
     desc: "Roll a dice (1-6)",
@@ -651,7 +654,7 @@ mishu({
         let result = Math.floor(Math.random() * 6) + 1;
         let diceEmoji = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"][result - 1];
 
-        await reply(mishuStyle('Dice Roll', `Result: *${result}* ${diceEmoji}`, '🎲'));
+        await reply(xmdStyle('Dice Roll', `Result: *${result}* ${diceEmoji}`, '🎲'));
 
         await conn.sendMessage(from, {
             react: { text: "✅", key: mek.key }
@@ -659,6 +662,6 @@ mishu({
 
     } catch (error) {
         console.log(error);
-        reply(mishuStyle('Dice Roll', error.message, '❌'));
+        reply(xmdStyle('Dice Roll', error.message, '❌'));
     }
 });

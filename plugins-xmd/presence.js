@@ -1,3 +1,6 @@
+// ============================================================
+// AHMED XMD — plugins-xmd/presence.js
+// ============================================================
 'use strict'
 // Presence toggles (owner batch 2026-11-26). All default OFF except
 // always-online, which already lives in ownerx.js (.alwaysonline).

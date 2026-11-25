@@ -1,8 +1,11 @@
+// ============================================================
+// AHMED XMD — plugins/tag-admins.js
+// ============================================================
 const config = require('../config')
-const { mishu, commands } = require('../mishu')
+const { xmd, commands } = require('../xmd')
 const { getBuffer, getGroupAdmins, getRandom, h2k, isUrl, Json, runtime, sleep, fetchJson} = require('../lib/functions')
 
-mishu({
+xmd({
     pattern: "tagadmins",
     react: "👑",
     alias: ["gc_tagadmins"],

@@ -1,11 +1,14 @@
+// ============================================================
+// AHMED XMD — plugins/main-menu2.js
+// ============================================================
 // ============================================
-// 🌸 AHMED XMD FULL MENU
+// AHMED XMD FULL MENU
 // 👑 Developer: AHMED X
 // 🔥 Gifted-btns + Whisky Baileys Carousel
-// 💖 Public - Everyone Can Use
+// Public - Everyone Can Use
 // ============================================
 
-const { mishu, commands } = require('../mishu');
+const { xmd, commands } = require('../xmd');
 const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require('@whiskeysockets/baileys');
 const { sendInteractiveMessage } = require('gifted-btns');
 const config = require('../settings');
@@ -135,7 +138,7 @@ function getEmoji(category) {
     const emojis = {
         audio: '🎵', media: '🖼️', utility: '🛠️', group: '👥',
         owner: '👑', ai: '🤖', download: '📥', security: '🛡️',
-        general: '📋', main: '🌸', menu: '📜', info: 'ℹ️',
+        general: '📋', main: '', menu: '📜', info: 'ℹ️',
         tools: '🔧', fun: '🎮', game: '🎯', nsfw: '🔞',
         settings: '⚙️', channel: '📢', sticker: '🎨', converter: '🔄',
         chatbot: '💬', image: '🖼️', video: '🎬', audio: '🎵'
@@ -148,15 +151,15 @@ function getCategoryIcon(category) {
 }
 
 // ============================================
-// 🌸 FULL MENU (Public)
+// FULL MENU (Public)
 // ============================================
 
-mishu({
+xmd({
     pattern: "menu2",
     alias: ["help2", "cmds2", "commands2", "allmenu3", "m2"],
-    desc: "🌸 Show full menu with tap to select + carousel",
+    desc: "Show full menu with tap to select + carousel",
     category: "main",
-    react: "🌸",
+    react: "",
     filename: __filename
 }, async (sock, mek, m, { from, reply, pushname, isGroup }) => {
     try {
@@ -168,7 +171,7 @@ mishu({
         const uptime = process.uptime();
         const memory = process.memoryUsage();
         const prefix = config.PREFIX || '.';
-        const botName = config.BOT_NAME || '🌸AHMED XMD🌸';
+        const botName = config.BOT_NAME || 'AHMED XMD';
         const ownerName = config.OWNER_NAME || 'AHMED X';
         const pakTime = moment().tz('Asia/Karachi').format('hh:mm:ss A');
         const pakDate = moment().tz('Asia/Karachi').format('DD/MM/YYYY');
@@ -197,7 +200,7 @@ mishu({
 
         // ── Card 1: Bot Info ──
         cardsData.push({
-            body: `🌸 *${botName}*\n\n👤 User: ${pushname || 'Guest'}\n👑 Owner: ${ownerName}\n📊 Commands: ${totalCommands}\n⏳ Uptime: ${formatTime(uptime)}\n💾 Memory: ${formatBytes(memory.heapUsed)}\n📌 Prefix: ${prefix}\n🕐 Time: ${pakTime}\n📅 Date: ${pakDate}`,
+            body: `*${botName}*\n\n👤 User: ${pushname || 'Guest'}\n👑 Owner: ${ownerName}\n📊 Commands: ${totalCommands}\n⏳ Uptime: ${formatTime(uptime)}\n💾 Memory: ${formatBytes(memory.heapUsed)}\n📌 Prefix: ${prefix}\n🕐 Time: ${pakTime}\n📅 Date: ${pakDate}`,
             imageBuffer: (bannerBuf || await downloadBuffer(imageUrl)),
             buttons: [
                 { text: '📜 Menu', id: `${prefix}menu` },
@@ -215,7 +218,7 @@ mishu({
             const more = cmds.length > 6 ? `\n• ... and ${cmds.length - 6} more` : '';
 
             cardsData.push({
-                body: `${emoji} *${category.toUpperCase()}*\n\n📋 *Commands:*\n${cmdList}${more}\n\n💖 Total: ${cmds.length} commands\n📌 Prefix: ${prefix}`,
+                body: `${emoji} *${category.toUpperCase()}*\n\n📋 *Commands:*\n${cmdList}${more}\n\n Total: ${cmds.length} commands\n📌 Prefix: ${prefix}`,
                 imageBuffer: (bannerBuf || await downloadBuffer(imageUrl)),
                 buttons: [
                     { text: `📌 ${category}`, id: `${prefix}${category}` },
@@ -226,7 +229,7 @@ mishu({
         }
 
         // ── Header Text ──
-        const headerText = `🌸 *${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Total: ${totalCommands} commands\n📌 Prefix: ${prefix}\n🕐 ${pakTime}\n\n💖 *Swipe & Tap!*`;
+        const headerText = `*${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Total: ${totalCommands} commands\n📌 Prefix: ${prefix}\n🕐 ${pakTime}\n\n *Swipe & Tap!*`;
 
         // ── Try Carousel First ──
         const deps = {
@@ -272,8 +275,8 @@ mishu({
 
         // ── Send Interactive Message ──
         await sendInteractiveMessage(sock, from, {
-            text: `🌸 *${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Commands: ${totalCommands}\n📌 Prefix: ${prefix}\n🕐 ${pakTime}\n\n💖 Select a category or tap a button:`,
-            footer: `💖 ${ownerName}`,
+            text: `*${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Commands: ${totalCommands}\n📌 Prefix: ${prefix}\n🕐 ${pakTime}\n\n Select a category or tap a button:`,
+            footer: ` ${ownerName}`,
             interactiveButtons: [
                 ...categoryButtons,
                 ...quickButtons.map(b => ({
@@ -286,16 +289,16 @@ mishu({
             ]
         });
 
-        await sock.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await sock.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 Menu Error:', error);
+        console.error('Menu Error:', error);
 
         // ── Fallback 2: Simple Text Menu ──
         try {
             const totalCommands = commands ? commands.length : 0;
             const prefix = config.PREFIX || '.';
-            const botName = config.BOT_NAME || '🌸AHMED XMD🌸';
+            const botName = config.BOT_NAME || 'AHMED XMD';
             const ownerName = config.OWNER_NAME || 'AHMED X';
 
             // ── Get categories ──
@@ -308,7 +311,7 @@ mishu({
                 categoryMap.get(cat).push(cmd);
             }
 
-            let menuText = `🌸 *${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Commands: ${totalCommands}\n📌 Prefix: ${prefix}\n\n💖 *Categories:*\n\n`;
+            let menuText = `*${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Commands: ${totalCommands}\n📌 Prefix: ${prefix}\n\n *Categories:*\n\n`;
 
             for (const [category, cmds] of categoryMap) {
                 const emoji = getCategoryIcon(category);
@@ -317,11 +320,11 @@ mishu({
                 menuText += `${cmdList}\n${cmds.length > 5 ? `  • ... and ${cmds.length - 5} more\n` : ''}\n`;
             }
 
-            menuText += `\n💖 *Powered by ${ownerName}*`;
+            menuText += `\n *Powered by ${ownerName}*`;
 
             await reply(menuText);
         } catch (fallbackError) {
-            await reply(`🌸 Error loading menu: ${error.message} 💕`);
+            await reply(`Error loading menu: ${error.message} 💕`);
         }
 
         await sock.sendMessage(from, { react: { text: '❌', key: mek.key } });
@@ -332,18 +335,18 @@ mishu({
 // 📌 QUICK MENU (Without Carousel)
 // ============================================
 
-mishu({
+xmd({
     pattern: "qmenu",
     alias: ["quickmenu", "q"],
-    desc: "🌸 Quick menu with tap to select buttons",
+    desc: "Quick menu with tap to select buttons",
     category: "menu",
-    react: "🌸",
+    react: "",
     filename: __filename
 }, async (sock, mek, m, { from, reply, pushname }) => {
     try {
         const totalCommands = commands ? commands.length : 0;
         const prefix = config.PREFIX || '.';
-        const botName = config.BOT_NAME || '🌸AHMED XMD🌸';
+        const botName = config.BOT_NAME || 'AHMED XMD';
         const ownerName = config.OWNER_NAME || 'AHMED X';
 
         // ── Get categories ──
@@ -400,16 +403,16 @@ mishu({
         }
 
         await sendInteractiveMessage(sock, from, {
-            text: `🌸 *${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Commands: ${totalCommands}\n📌 Prefix: ${prefix}\n\n💖 Select a category or tap a button:`,
-            footer: `💖 ${ownerName}`,
+            text: `*${botName}*\n\n👋 Hello ${pushname || 'User'}!\n📊 Commands: ${totalCommands}\n📌 Prefix: ${prefix}\n\n Select a category or tap a button:`,
+            footer: ` ${ownerName}`,
             interactiveButtons: buttons
         });
 
-        await sock.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await sock.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 Quick Menu Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error('Quick Menu Error:', error);
+        reply(`Error: ${error.message} 💕`);
     }
 });
 
@@ -430,17 +433,17 @@ for (const cmd of commands) {
 for (const [category, cmds] of categoryMap) {
     const emoji = getCategoryIcon(category);
     const prefix = config.PREFIX || '.';
-    const botName = config.BOT_NAME || '🌸AHMED XMD🌸';
+    const botName = config.BOT_NAME || 'AHMED XMD';
 
     // ── Skip if already has pattern ──
     const existing = commands.find(c => c.pattern === category);
     if (existing) continue;
 
     // ── Register category command ──
-    mishu({
+    xmd({
         pattern: category,
         alias: [`${category}menu`, `${category}cmd`],
-        desc: `🌸 Show ${category} commands`,
+        desc: `Show ${category} commands`,
         category: "menu",
         react: emoji,
         filename: __filename
@@ -448,17 +451,17 @@ for (const [category, cmds] of categoryMap) {
         try {
             const cmdList = cmds.map(c => `• ${prefix}${c.pattern} — ${c.desc || 'No description'}`).join('\n');
 
-            const text = `${emoji} *${category.toUpperCase()} COMMANDS*\n\n📋 *Total: ${cmds.length} commands*\n\n${cmdList}\n\n💖 *Powered by ${botName}*`;
+            const text = `${emoji} *${category.toUpperCase()} COMMANDS*\n\n📋 *Total: ${cmds.length} commands*\n\n${cmdList}\n\n *Powered by ${botName}*`;
 
             await reply(text);
             await sock.sendMessage(from, { react: { text: emoji, key: mek.key } });
         } catch (error) {
-            console.error(`🌸 ${category} Error:`, error);
-            reply(`🌸 Error: ${error.message} 💕`);
+            console.error(`${category} Error:`, error);
+            reply(`Error: ${error.message} 💕`);
         }
     });
 }
 
-console.log('🌸 FULL MENU plugin loaded! 💖');
+console.log('FULL MENU plugin loaded!');
 console.log(`📌 Categories: ${categoryMap.size}`);
 console.log(`📊 Total Commands: ${commands.length}`);

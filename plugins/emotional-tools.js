@@ -1,15 +1,18 @@
-const { mishu } = require('../mishu');
+// ============================================================
+// AHMED XMD — plugins/emotional-tools.js
+// ============================================================
+const { xmd } = require('../xmd');
 
-mishu({
+xmd({
     pattern: "happy",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "🤭",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '😂' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '😂' });
         const emojiMessages = [
             "😃", "😄", "😁", "😊", "😎", "🥳",
             "😸", "😹", "🌞", "🌈", "😃", "😄",
@@ -19,7 +22,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -39,18 +42,18 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "heart",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "❤️",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '🖤' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '🖤' });
         const emojiMessages = [
-            "💖", "💗", "💕", "🩷", "💛", "💚",
+            "", "💗", "💕", "🩷", "💛", "💚",
             "🩵", "💙", "💜", "🖤", "🩶", "🤍",
             "🤎", "❤️‍🔥", "💞", "💓", "💘", "💝",
             "♥️", "💟", "❤️‍🩹", "❤️"
@@ -58,7 +61,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -78,16 +81,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "angry",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "🤡",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '👽' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '👽' });
         const emojiMessages = [
             "😡", "😠", "🤬", "😤", "😾", "😡",
             "😠", "🤬", "😤", "😾"
@@ -95,7 +98,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -115,16 +118,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "sad",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "😶",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '😔' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '😔' });
         const emojiMessages = [
             "🥺", "😟", "😕", "😖", "😫", "🙁",
             "😩", "😥", "😓", "😪", "😢", "😔",
@@ -133,7 +136,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -153,16 +156,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "shy",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "🧐",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '🧐' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '🧐' });
         const emojiMessages = [
             "😳", "😊", "😶", "🙈", "🙊",
             "😳", "😊", "😶", "🙈", "🙊"
@@ -170,7 +173,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -190,16 +193,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "moon",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "🌚",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '🌝' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '🌝' });
         const emojiMessages = [
             "🌗", "🌘", "🌑", "🌒", "🌓", "🌔",
             "🌕", "🌖", "🌗", "🌘", "🌑", "🌒",
@@ -211,7 +214,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -231,16 +234,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "confused",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "🤔",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '🤔' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '🤔' });
         const emojiMessages = [
             "😕", "😟", "😵", "🤔", "😖", 
             "😲", "😦", "🤷", "🤷‍♂️", "🤷‍♀️"
@@ -248,7 +251,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -268,16 +271,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "hot",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "💋",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: '💋' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '💋' });
         const emojiMessages = [
             "🥵", "❤️", "💋", "😫", "🤤", 
             "😋", "🥵", "🥶", "🙊", "😻", 
@@ -287,7 +290,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const line of emojiMessages) {
             await new Promise(resolve => setTimeout(resolve, 1000));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {
@@ -307,16 +310,16 @@ async (mishu, mek, m, { from, reply }) => {
     }
 });
 
-mishu({
+xmd({
     pattern: "nikal",
     desc: "Displays a dynamic edit msg for fun.",
     category: "tools",
     react: "🗿",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply }) => {
+async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await mishu.sendMessage(from, { text: 'REDZONE-MD🗿' });
+        const loadingMessage = await xmd.sendMessage(from, { text: 'REDZONE-MD🗿' });
         
         const asciiMessages = [
             "⠀⠀⠀⣠⣶⡾⠏⠉⠙⠳⢦⡀⠀⠀⠀⢠⠞⠉⠙⠲⡀⠀\n ⠀⣴⠿⠏⠀⠀⠀⠀⠀     ⢳⡀⠀⡏⠀⠀⠀   ⠀  ⢷\n⢠⣟⣋⡀⢀⣀⣀⡀⠀⣀⡀   ⣧⠀⢸⠀⠀⠀  ⠀    ⡇\n⢸⣯⡭⠁⠸⣛⣟⠆⡴⣻⡲     ⣿  ⣸   Nikal   ⡇\n ⣟⣿⡭⠀⠀⠀⠀⠀⢱⠀⠀      ⣿  ⢹⠀          ⡇\n  ⠙⢿⣯⠄⠀⠀⠀__⠀   ⠀   ⡿ ⠀⡇⠀⠀⠀⠀    ⡼\n⠀⠀⠀⠹⣶⠆⠀⠀⠀⠀⠀⡴⠃⠀   ⠘⠤⣄⣠⠞⠀\n⠀⠀⠀⠀⢸⣷⡦⢤⡤⢤⣞⣁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⢀⣤⣴⣿⣏⠁⠀⠀⠸⣏⢯⣷⣖⣦⡀⠀⠀⠀⠀⠀⠀\n⢀⣾⣽⣿⣿⣿⣿⠛⢲⣶⣾⢉⡷⣿⣿⠵⣿⠀⠀⠀⠀⠀⠀\n⣼⣿⠍⠉⣿⡭⠉⠙⢺⣇⣼⡏⠀⠀ ⠀⣄⢸⠀⠀⠀⠀⠀⠀", 
@@ -329,7 +332,7 @@ async (mishu, mek, m, { from, reply }) => {
 
         for (const asciiMessage of asciiMessages) {
             await new Promise(resolve => setTimeout(resolve, 500));
-            await mishu.relayMessage(
+            await xmd.relayMessage(
                 from,
                 {
                     protocolMessage: {

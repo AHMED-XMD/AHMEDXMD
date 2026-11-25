@@ -1,5 +1,8 @@
+// ============================================================
+// AHMED XMD — data/antidel.js
+// ============================================================
 // ============================================
-// 🌸 ANTI-DELETE DATA HANDLER - AHMED XMD
+// ANTI-DELETE DATA HANDLER - AHMED XMD
 // 👑 Developer: AHMED X
 // ============================================
 
@@ -22,7 +25,7 @@ function loadAntiStatus() {
         }
         return false;
     } catch (error) {
-        console.error('🌸 Error loading anti-delete status:', error);
+        console.error('Error loading anti-delete status:', error);
         return false;
     }
 }
@@ -35,7 +38,7 @@ function saveAntiStatus(status) {
         antiDeleteStatus = status;
         return true;
     } catch (error) {
-        console.error('🌸 Error saving anti-delete status:', error);
+        console.error('Error saving anti-delete status:', error);
         return false;
     }
 }

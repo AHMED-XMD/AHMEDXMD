@@ -1,11 +1,14 @@
+// ============================================================
+// AHMED XMD — plugins/videos.js
+// ============================================================
 // ============================================
 // AHMED XMD - VIDEO DOWNLOADER
 // 👑 Developer: AHMED X
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // 📌 Multi-API video downloader with trim support
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../config');
 const axios = require('axios');
 const yts = require('yt-search');
@@ -27,11 +30,11 @@ if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 // ============================================
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -42,7 +45,7 @@ ${body}
 
 // ============ APIs (MULTIPLE FALLBACKS) ============
 const APIS = {
-    arslan: async (url, type) => {
+    ahmedx: async (url, type) => {
         try {
             const endpoint = type === 'video' ? 'ytmp4' : 'ytmp3';
             const response = await axios.get(`https://arslan-apis-v2.vercel.app/download/${endpoint}`, {
@@ -127,27 +130,27 @@ async function trimVideo(inputPath, outputPath, start, duration) {
 // ============================================
 // 🎬 MAIN VIDEO COMMAND
 // ============================================
-mishu({
+xmd({
     pattern: "video",
     alias: ["ytv", "video3", "video2", "video4"],
     desc: "Download YouTube video",
     category: "download",
     react: "📥",
     filename: __filename
-}, async (mishu, mek, m, { from, args, reply }) => {
+}, async (xmd, mek, m, { from, args, reply }) => {
     try {
         if (!args.length) {
             const helpMsg = `
 ╭═══✿══════════════╗
-│  ✿ 🎬 𝗩𝗜𝗗𝗘𝗢 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗥 ✿
+│  🎬 𝗩𝗜𝗗𝗘𝗢 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗥 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 📝 Usage: .video <name or link>
-│  ✿ 🎬 Example: .video jutt gang
-│  ✿ 🔗 By Link: .video https://youtu.be/xxxxx
-│  ✿ ✂️ Trim: .video <link> trim 00:00:10 00:00:30
+│  📝 Usage: .video <name or link>
+│  🎬 Example: .video jutt gang
+│  🔗 By Link: .video https://youtu.be/xxxxx
+│  ✂️ Trim: .video <link> trim 00:00:10 00:00:30
 ╰═══✿══════════════╝
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
             `;
             return reply(helpMsg);
         }
@@ -166,7 +169,7 @@ mishu({
             }
         }
 
-        await mishu.sendMessage(from, { react: { text: "📥", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "📥", key: mek.key } });
 
         // Get video URL and info
         let videoUrl, videoTitle, videoThumb, videoDuration, videoViews;
@@ -204,7 +207,7 @@ mishu({
                 ['👁️', 'Views', videoViews || 'N/A'],
                 ['⏳', 'Status', 'Processing...']
             ]);
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 image: { url: videoThumb },
                 caption: thumbnailCaption
             }, { quoted: fakevCard });
@@ -230,7 +233,7 @@ mishu({
         
         // If trim requested, download and process with ffmpeg
         if (trimStart && trimDuration) {
-            await mishu.sendMessage(from, { react: { text: "✂️", key: mek.key } });
+            await xmd.sendMessage(from, { react: { text: "✂️", key: mek.key } });
             
             const tempInput = path.join(tempDir, `input_${Date.now()}.mp4`);
             const tempOutput = path.join(tempDir, `output_${Date.now()}.mp4`);
@@ -254,7 +257,7 @@ mishu({
                 ['✅', 'Status', 'Done!']
             ]);
 
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 video: { url: tempOutput },
                 mimetype: 'video/mp4',
                 caption: caption
@@ -272,14 +275,14 @@ mishu({
                 ['✅', 'Status', 'Downloaded!']
             ]);
 
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 video: { url: finalVideoUrl },
                 mimetype: 'video/mp4',
                 caption: caption
             }, { quoted: fakevCard });
         }
 
-        await mishu.sendMessage(from, { react: { text: "💖", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "", key: mek.key } });
 
     } catch (err) {
         console.error('Video Error:', err);
@@ -288,28 +291,28 @@ mishu({
             ['🔄', 'Status', 'Please try again']
         ]);
         reply(errorMsg);
-        await mishu.sendMessage(from, { react: { text: "❌", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "❌", key: mek.key } });
     }
 });
 
 // ============================================
 // 📄 VIDEO AS DOCUMENT
 // ============================================
-mishu({
+xmd({
     pattern: "videodoc",
     alias: ["vdoc", "docvideo"],
     desc: "Download video as document file",
     category: "download",
     react: "📥",
     filename: __filename
-}, async (mishu, mek, m, { from, args, reply }) => {
+}, async (xmd, mek, m, { from, args, reply }) => {
     try {
         if (!args.length) {
             return reply(`Provide song name or link!\nExample: .vdoc Imagine Dragons Believer`);
         }
         
         let query = args.join(" ");
-        await mishu.sendMessage(from, { react: { text: "📥", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "📥", key: mek.key } });
 
         let videoUrl, videoTitle;
         if (query.includes('youtube.com') || query.includes('youtu.be')) {
@@ -341,14 +344,14 @@ mishu({
             ['✅', 'Status', 'Downloaded!']
         ]);
         
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             document: Buffer.from(videoBuffer),
             mimetype: 'video/mp4',
             fileName: `${safeFileName}.mp4`,
             caption: caption
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, { react: { text: "💖", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "", key: mek.key } });
 
     } catch (err) {
         console.error('Video Doc Error:', err);
@@ -357,8 +360,8 @@ mishu({
             ['🔄', 'Status', 'Please try again']
         ]);
         reply(errorMsg);
-        await mishu.sendMessage(from, { react: { text: "❌", key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: "❌", key: mek.key } });
     }
 });
 
-console.log('AHMED XMD - Video plugin loaded! 💖');
+console.log('AHMED XMD - Video plugin loaded!');

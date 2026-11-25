@@ -1,5 +1,8 @@
+// ============================================================
+// AHMED XMD — plugins/main-ping.js
+// ============================================================
 const config = require('../config');
-const { mishu, commands } = require('../mishu');
+const { xmd, commands } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
 const axios = require('axios');
 const fs = require('fs');
@@ -15,18 +18,18 @@ const getRandomImage = () => {
         
         return girlyImages[Math.floor(Math.random() * girlyImages.length)];
     } catch (e) {
-        console.log('🌸 Error getting image:', e);
+        console.log('Error getting image:', e);
         return 'https://files.catbox.moe/bzgjf6.jpg';
     }
 };
 
-mishu({
+xmd({
   pattern: "ping",
   alias: ["speed", "pong", "test", "latency", "check"],
   use: '.ping',
-  desc: "🌸 Real-time ping test with image",
+  desc: "Real-time ping test with image",
   category: "main",
-  react: "🌸",
+  react: "",
   filename: __filename
 }, async (conn, mek, m, { from, pushname }) => {
   try {
@@ -34,15 +37,15 @@ mishu({
     let isRunning = true;
     const imageUrl = getRandomImage();
     
-    // 🌸 SEND INITIAL MESSAGE WITH IMAGE
+    // SEND INITIAL MESSAGE WITH IMAGE
     const initialMsg = await conn.sendMessage(from, { 
       image: { url: imageUrl },
       caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⏳ ᴛɪᴍᴇ: 0s
-│  ✿ ⚡ ᴍꜱ: 0ms
-│  ✿ 🔁 ᴛᴇꜱᴛɪɴɢ...
+│  ⏳ ᴛɪᴍᴇ: 0s
+│  ⚡ ᴍꜱ: 0ms
+│  🔁 ᴛᴇꜱᴛɪɴɢ...
 ╰────────────────────○
 
 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐` 
@@ -58,8 +61,8 @@ mishu({
       
       // 🎀 CREATE UPDATED CAPTION - GIRL STYLE
       const statusEmojis = [
-        "🌸 ᴛᴇꜱᴛɪɴɢ...",
-        "💖 ᴍᴇᴀꜱᴜʀɪɴɢ...",
+        "ᴛᴇꜱᴛɪɴɢ...",
+        " ᴍᴇᴀꜱᴜʀɪɴɢ...",
         "✨ ᴄᴀʟᴄᴜʟᴀᴛɪɴɢ...",
         "🎀 ᴀɴᴀʟʏᴢɪɴɢ...",
         "💕 ᴘʀᴏᴄᴇꜱꜱɪɴɢ..."
@@ -71,12 +74,12 @@ mishu({
       const updatedCaption = `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⏳ ᴛɪᴍᴇ: ${elapsedTime}s
-│  ✿ ⚡ ᴍꜱ: ${currentPing}ms
-│  ✿ ${statusText}
+│  ⏳ ᴛɪᴍᴇ: ${elapsedTime}s
+│  ⚡ ᴍꜱ: ${currentPing}ms
+│  ${statusText}
 ╰────────────────────○
 
-🌸 ${elapsedTime < 10 ? "💖 𝗚𝗶𝘃𝗲 𝗺𝗲 𝗮 𝗺𝗼𝗺𝗲𝗻𝘁... ✨" : 
+${elapsedTime < 10 ? " 𝗚𝗶𝘃𝗲 𝗺𝗲 𝗮 𝗺𝗼𝗺𝗲𝗻𝘁... ✨" : 
    elapsedTime < 20 ? "✨ 𝗔𝗹𝗺𝗼𝘀𝘁 𝘁𝗵𝗲𝗿𝗲... 💕" : 
    "🌟 𝗝𝘂𝘀𝘁 𝗮 𝗳𝗲𝘄 𝘀𝗲𝗰𝗼𝗻𝗱𝘀... 🎀"}
 
@@ -90,7 +93,7 @@ mishu({
           edit: initialMsg.key
         });
       } catch (error) {
-        console.log("🌸 Edit failed:", error.message);
+        console.log("Edit failed:", error.message);
         isRunning = false;
         clearInterval(updateInterval);
       }
@@ -114,10 +117,10 @@ mishu({
         performanceText = "𝗨𝗟𝗧𝗥𝗔 𝗙𝗔𝗦𝗧 ✨";
       } else if (avgPing < 200) {
         performanceEmoji = "⚡";
-        performanceText = "𝗘𝗫𝗖𝗘𝗟𝗟𝗘𝗡𝗧 💖";
+        performanceText = "𝗘𝗫𝗖𝗘𝗟𝗟𝗘𝗡𝗧";
       } else if (avgPing < 500) {
         performanceEmoji = "🔄";
-        performanceText = "𝗚𝗢𝗢𝗗 🌸";
+        performanceText = "𝗚𝗢𝗢𝗗 ";
       } else {
         performanceEmoji = "📶";
         performanceText = "𝗔𝗩𝗘𝗥𝗔𝗚𝗘 💕";
@@ -126,13 +129,13 @@ mishu({
       const finalCaption = `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⏳ ᴛᴏᴛᴀʟ ᴛɪᴍᴇ: 30ꜱ
-│  ✿ ⚡ ꜰɪɴᴀʟ ᴍꜱ: ${finalPing}ms
-│  ✿ 📊 αѵɠ ɱร: ${avgPing}ms
-│  ✿ ${performanceEmoji} ${performanceText}
+│  ⏳ ᴛᴏᴛᴀʟ ᴛɪᴍᴇ: 30ꜱ
+│  ⚡ ꜰɪɴᴀʟ ᴍꜱ: ${finalPing}ms
+│  📊 αѵɠ ɱร: ${avgPing}ms
+│  ${performanceEmoji} ${performanceText}
 ╰────────────────────○
 
-🌸 𝗕𝗼𝘁 𝗶𝘀 ${performanceText} 💖
+𝗕𝗼𝘁 𝗶𝘀 ${performanceText}
 🎀 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂 𝗳𝗼𝗿 𝘁𝗲𝘀𝘁𝗶𝗻𝗴! ✨
 
 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
@@ -161,46 +164,46 @@ mishu({
     });
 
   } catch (e) {
-    console.error("🌸 Ping error:", e);
+    console.error("Ping error:", e);
     await conn.sendMessage(from, { 
-      text: `🌸 Error: ${e.message} 💕` 
+      text: `Error: ${e.message} 💕` 
     }, { quoted: fakevCard });
   }
 });
 
 // 🎀 SIMPLE VERSION WITH IMAGE - 10 SECONDS
-mishu({
+xmd({
   pattern: "ping2",
   alias: ["test2", "speed2", "check2"],
-  desc: "🌸 Simple 10 second ping test with image",
+  desc: "Simple 10 second ping test with image",
   category: "main",
-  react: "💖",
+  react: "",
   filename: __filename
 }, async (conn, mek, m, { from, pushname }) => {
   try {
     const startTime = Date.now();
     const imageUrl = getRandomImage();
     
-    // 🌸 INITIAL WITH IMAGE
+    // INITIAL WITH IMAGE
     const msg = await conn.sendMessage(from, { 
       image: { url: imageUrl },
       caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⏳ ᴛɪᴍᴇ: 0s
-│  ✿ ⚡ ᴍꜱ: 0ms
+│  ⏳ ᴛɪᴍᴇ: 0s
+│  ⚡ ᴍꜱ: 0ms
 ╰────────────────────○
 
-🌸 𝗧𝗲𝘀𝘁𝗶𝗻𝗴... 💖` 
+𝗧𝗲𝘀𝘁𝗶𝗻𝗴...` 
     }, { quoted: m });
     
-    // 💖 UPDATE FOR 10 SECONDS
+    // UPDATE FOR 10 SECONDS
     const statusMsgs = [
-      "🌸 𝗚𝗲𝘁𝘁𝗶𝗻𝗴 𝗿𝗲𝗮𝗱𝘆... 💕",
-      "💖 𝗠𝗲𝗮𝘀𝘂𝗿𝗶𝗻𝗴... ✨",
+      "𝗚𝗲𝘁𝘁𝗶𝗻𝗴 𝗿𝗲𝗮𝗱𝘆... 💕",
+      " 𝗠𝗲𝗮𝘀𝘂𝗿𝗶𝗻𝗴... ✨",
       "✨ 𝗖𝗮𝗹𝗰𝘂𝗹𝗮𝘁𝗶𝗻𝗴... 🎀",
-      "🎀 𝗔𝗻𝗮𝗹𝘆𝘇𝗶𝗻𝗴... 💖",
-      "💕 𝗔𝗹𝗺𝗼𝘀𝘁 𝘁𝗵𝗲𝗿𝗲... 🌸"
+      "🎀 𝗔𝗻𝗮𝗹𝘆𝘇𝗶𝗻𝗴...",
+      "💕 𝗔𝗹𝗺𝗼𝘀𝘁 𝘁𝗵𝗲𝗿𝗲... "
     ];
     
     for (let i = 1; i <= 10; i++) {
@@ -213,12 +216,12 @@ mishu({
         caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⏳ ᴛɪᴍᴇ: ${i}s
-│  ✿ ⚡ ᴍꜱ: ${ping}ms
-│  ✿ ${statusMsgs[statusIndex]}
+│  ⏳ ᴛɪᴍᴇ: ${i}s
+│  ⚡ ᴍꜱ: ${ping}ms
+│  ${statusMsgs[statusIndex]}
 ╰────────────────────○
 
-🌸 ᴘᴏᴡᴇʀᴇᴅ ʙʏ AHMED X 💖`,
+ᴘᴏᴡᴇʀᴇᴅ ʙʏ AHMED X`,
         edit: msg.key
       });
     }
@@ -232,15 +235,15 @@ mishu({
       caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ! ✨
-│  ✿ ⚡ ꜰɪɴᴀʟ: ${finalPing}ms
-│  ✿ 📊 αѵɠ: ${avgPing}ms
-│  ✿ ${avgPing < 100 ? "🚀 𝗨𝗟𝗧𝗥𝗔 𝗙𝗔𝗦𝗧 ✨" : 
-       avgPing < 200 ? "⚡ 𝗘𝗫𝗖𝗘𝗟𝗟𝗘𝗡𝗧 💖" : 
-       "🌸 𝗚𝗢𝗢𝗗 💕"}
+│  ✅ ᴄᴏᴍᴘʟᴇᴛᴇ! ✨
+│  ⚡ ꜰɪɴᴀʟ: ${finalPing}ms
+│  📊 αѵɠ: ${avgPing}ms
+│  ${avgPing < 100 ? "🚀 𝗨𝗟𝗧𝗥𝗔 𝗙𝗔𝗦𝗧 ✨" : 
+       avgPing < 200 ? "⚡ 𝗘𝗫𝗖𝗘𝗟𝗟𝗘𝗡𝗧" : 
+       "𝗚𝗢𝗢𝗗 💕"}
 ╰────────────────────○
 
-💖 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂 𝗳𝗼𝗿 𝘁𝗲𝘀𝘁𝗶𝗻𝗴! 🌸
+ 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂 𝗳𝗼𝗿 𝘁𝗲𝘀𝘁𝗶𝗻𝗴! 
 
 📍 ᴜꜱᴇ .ᴍᴇɴᴜ ꜰᴏʀ ᴄᴏᴍᴍᴀɴᴅꜱ 💕`,
       edit: msg.key
@@ -248,16 +251,16 @@ mishu({
     
   } catch (e) {
     await conn.sendMessage(from, { 
-      text: `🌸 Error: ${e.message} 💕` 
+      text: `Error: ${e.message} 💕` 
     }, { quoted: fakevCard });
   }
 });
 
-// 🌸 ULTRA FAST WITH IMAGE - 3 SECONDS
-mishu({
+// ULTRA FAST WITH IMAGE - 3 SECONDS
+xmd({
   pattern: "ping3",
   alias: ["fast", "speed3", "quick"],
-  desc: "🌸 Ultra fast 3 second ping test with image",
+  desc: "Ultra fast 3 second ping test with image",
   category: "main",
   react: "⚡",
   filename: __filename
@@ -266,16 +269,16 @@ mishu({
     const startTime = Date.now();
     const imageUrl = getRandomImage();
     
-    // 🌸 INITIAL WITH IMAGE
+    // INITIAL WITH IMAGE
     const msg = await conn.sendMessage(from, { 
       image: { url: imageUrl },
       caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⚡ ᴛᴇꜱᴛɪɴɢ...
+│  ⚡ ᴛᴇꜱᴛɪɴɢ...
 ╰────────────────────○
 
-🌸 𝗖𝗵𝗲𝗰𝗸𝗶𝗻𝗴 𝘀𝗽𝗲𝗲𝗱... 💖` 
+𝗖𝗵𝗲𝗰𝗸𝗶𝗻𝗴 𝘀𝗽𝗲𝗲𝗱...` 
     }, { quoted: m });
     
     // 🔄 UPDATE 3 TIMES
@@ -288,14 +291,14 @@ mishu({
         caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ⏳ ${i}/3
-│  ✿ ⚡ ${ping}ms
-│  ✿ ${i === 1 ? "🌸 𝗧𝗲𝘀𝘁𝗶𝗻𝗴..." : 
-       i === 2 ? "💖 𝗔𝗹𝗺𝗼𝘀𝘁... ✨" : 
+│  ⏳ ${i}/3
+│  ⚡ ${ping}ms
+│  ${i === 1 ? "𝗧𝗲𝘀𝘁𝗶𝗻𝗴..." : 
+       i === 2 ? " 𝗔𝗹𝗺𝗼𝘀𝘁... ✨" : 
        "🎀 𝗗𝗼𝗻𝗲! 💕"}
 ╰────────────────────○
 
-🌸 ᴘᴏᴡᴇʀᴇᴅ ʙʏ AHMED X 💖`,
+ᴘᴏᴡᴇʀᴇᴅ ʙʏ AHMED X`,
         edit: msg.key
       });
     }
@@ -308,20 +311,20 @@ mishu({
       caption: `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ! ✨
-│  ✿ ⚡ ${finalPing}ms
-│  ✿ ${finalPing < 200 ? "🚀 𝗨𝗟𝗧𝗥𝗔 𝗙𝗔𝗦𝗧 ✨" : 
-       finalPing < 500 ? "⚡ 𝗘𝗫𝗖𝗘𝗟𝗟𝗘𝗡𝗧 💖" : 
-       "🌸 𝗚𝗢𝗢𝗗 💕"}
+│  ✅ ᴄᴏᴍᴘʟᴇᴛᴇ! ✨
+│  ⚡ ${finalPing}ms
+│  ${finalPing < 200 ? "🚀 𝗨𝗟𝗧𝗥𝗔 𝗙𝗔𝗦𝗧 ✨" : 
+       finalPing < 500 ? "⚡ 𝗘𝗫𝗖𝗘𝗟𝗟𝗘𝗡𝗧" : 
+       "𝗚𝗢𝗢𝗗 💕"}
 ╰────────────────────○
 
-💖 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂! 🌸`,
+ 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂! `,
       edit: msg.key
     });
     
   } catch (e) {
     await conn.sendMessage(from, { 
-      text: `🌸 Error: ${e.message} 💕` 
+      text: `Error: ${e.message} 💕` 
     }, { quoted: fakevCard });
   }
 });

@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/antilink.js
+// ============================================================
 // ============================================
-// 🌸 ANTI-LINK - AHMED XMD (FIXED)
+// ANTI-LINK - AHMED XMD (FIXED)
 // 👑 Developer: AHMED X
 // 🔥 Delete Links Only - No Remove
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 
 // ════════════════════════════════════════════════════════════
@@ -66,16 +69,16 @@ function girlMessage(title, value, status) {
 // ============================================
 // 👑 ANTI-LINK ON/OFF COMMAND
 // ============================================
-mishu({
+xmd({
     pattern: "antilink",
     alias: ["al", "linkprotect", "nolink"],
-    desc: "🌸 Enable/disable antilink (delete links + warn)",
+    desc: "Enable/disable antilink (delete links + warn)",
     category: "group",
-    react: "🌸",
+    react: "",
     use: ".antilink on/off",
     filename: __filename
 },
-async (mishu, mek, m, { from, args, isGroup, isOwner, isCreator, isAdmins, isBotAdmins, reply }) => {
+async (xmd, mek, m, { from, args, isGroup, isOwner, isCreator, isAdmins, isBotAdmins, reply }) => {
     try {
         if (!isGroup) return reply(girlMessage('ANTI-LINK', 'Groups only', '❌'));
         if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('ANTI-LINK', 'Admin/Owner only', '❌'));
@@ -102,7 +105,7 @@ async (mishu, mek, m, { from, args, isGroup, isOwner, isCreator, isAdmins, isBot
         }
 
     } catch (e) {
-        console.error('🌸 Anti-Link cmd error:', e);
+        console.error('Anti-Link cmd error:', e);
         reply(girlMessage('ANTI-LINK', 'Error occurred', '❌'));
     }
 });
@@ -110,10 +113,10 @@ async (mishu, mek, m, { from, args, isGroup, isOwner, isCreator, isAdmins, isBot
 // ============================================
 // 🛡️ ANTI-LINK DETECTOR (Delete Only - No Remove)
 // ============================================
-mishu({
+xmd({
     on: "body"
 },
-async (mishu, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, reply, isOwner }) => {
+async (xmd, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, reply, isOwner }) => {
     try {
         // ── Skip if not group ──
         if (!isGroup) return;
@@ -153,7 +156,7 @@ async (mishu, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, repl
 
         // ── Delete the message ──
         try { 
-            await mishu.sendMessage(from, { delete: mek.key }); 
+            await xmd.sendMessage(from, { delete: mek.key }); 
             console.log(`[AntiLink] Deleted link from ${senderJid.split('@')[0]}`);
         } catch (e) {
             console.error('[AntiLink] Delete error:', e.message);
@@ -173,16 +176,16 @@ async (mishu, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, repl
             warningText = `⚠️⚠️⚠️ Warning ${userWarnings + 1}/3 (Final Warning!)`;
         }
 
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             text: `╭────────────────────◇
-│  ✿ ⚠️ 𝗟𝗜𝗡𝗞 𝗗𝗘𝗧𝗘𝗖𝗧𝗘𝗗 ✿
+│  ⚠️ 𝗟𝗜𝗡𝗞 𝗗𝗘𝗧𝗘𝗖𝗧𝗘𝗗 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👤 @${senderJid.split('@')[0]}
-│  ✿ 🔗 Links are not allowed!
-│  ✿ 🗑️ Message deleted
-│  ✿ ${warningText}
-│  ✿ ━━━━━━━━━━━━━━━✿
-│  ✿ 💡 Please avoid sending links
+│  👤 @${senderJid.split('@')[0]}
+│  🔗 Links are not allowed!
+│  🗑️ Message deleted
+│  ${warningText}
+│  ━━━━━━━━━━━━━━━✿
+│  💡 Please avoid sending links
 ╰────────────────────○
 
 > 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`,
@@ -190,22 +193,22 @@ async (mishu, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, repl
         });
 
     } catch (e) {
-        console.error('🌸 Anti-Link detect error:', e);
+        console.error('Anti-Link detect error:', e);
     }
 });
 
 // ============================================
 // 🔄 RESET WARNINGS COMMAND
 // ============================================
-mishu({
+xmd({
     pattern: "resetwarnings",
     alias: ["resetwarn", "clearwarn", "rw"],
-    desc: "🌸 Reset user warnings in group",
+    desc: "Reset user warnings in group",
     category: "group",
     react: "🔄",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender, isReply, quoted }) => {
+async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender, isReply, quoted }) => {
     try {
         if (!isGroup) return reply(girlMessage('RESET WARNINGS', 'Groups only', '❌'));
         if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('RESET WARNINGS', 'Admin/Owner only', '❌'));
@@ -231,42 +234,42 @@ async (mishu, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, send
         const warnKey = `${from}:${targetUser}`;
         if (antilinkWarnings.has(warnKey)) {
             antilinkWarnings.delete(warnKey);
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 text: `╭────────────────────◇
-│  ✿ 🔄 𝗪𝗔𝗥𝗡𝗜𝗡𝗚𝗦 𝗥𝗘𝗦𝗘𝗧 ✿
+│  🔄 𝗪𝗔𝗥𝗡𝗜𝗡𝗚𝗦 𝗥𝗘𝗦𝗘𝗧 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👤 @${targetUser.split('@')[0]}
-│  ✿ ✅ Warnings cleared
+│  👤 @${targetUser.split('@')[0]}
+│  ✅ Warnings cleared
 ╰────────────────────○
 
 > 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`,
                 mentions: [targetUser]
             });
         } else {
-            await mishu.sendMessage(from, {
-                text: `🌸 @${targetUser.split('@')[0]} has no warnings! 💕`,
+            await xmd.sendMessage(from, {
+                text: `@${targetUser.split('@')[0]} has no warnings! 💕`,
                 mentions: [targetUser]
             });
         }
 
     } catch (error) {
-        console.error("🌸 Reset Warnings Error:", error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error("Reset Warnings Error:", error);
+        reply(`Error: ${error.message} 💕`);
     }
 });
 
 // ============================================
 // 📊 ANTI-LINK STATUS COMMAND
 // ============================================
-mishu({
+xmd({
     pattern: "antilinkstatus",
     alias: ["alstatus", "alcheck"],
-    desc: "🌸 Check antilink status in group",
+    desc: "Check antilink status in group",
     category: "group",
     react: "📊",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) => {
+async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) => {
     try {
         if (!isGroup) return reply(girlMessage('ANTI-LINK STATUS', 'Groups only', '❌'));
         if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('ANTI-LINK STATUS', 'Admin/Owner only', '❌'));
@@ -282,18 +285,18 @@ async (mishu, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) =>
         reply(`╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ ${status}
-│  ✿ ⚠️ Active Warnings: ${warnCount}
-│  ✿ 🔗 Links: Blocked & Deleted
-│  ✿ 🚫 Remove: DISABLED (Only Warnings)
+│  ${status}
+│  ⚠️ Active Warnings: ${warnCount}
+│  🔗 Links: Blocked & Deleted
+│  🚫 Remove: DISABLED (Only Warnings)
 ╰────────────────────○
 
 > 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`);
 
     } catch (error) {
-        console.error("🌸 Anti-Link Status Error:", error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error("Anti-Link Status Error:", error);
+        reply(`Error: ${error.message} 💕`);
     }
 });
 
-console.log('🌸 ANTI-LINK plugin loaded! (Delete Only - No Remove) 💖');
+console.log('ANTI-LINK plugin loaded! (Delete Only - No Remove)');

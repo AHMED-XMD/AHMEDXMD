@@ -1,18 +1,21 @@
+// ============================================================
+// AHMED XMD — plugins/view-once.js
+// ============================================================
 // ============================================
-// 🌸 VIEW ONCE PLUGIN - AHMED XMD (FINAL)
+// VIEW ONCE PLUGIN - AHMED XMD (FINAL)
 // 👑 Developer: AHMED X
 // 🔥 Fixed: Unsupported media type error
 // ============================================
 
 const { fakevCard } = require('../lib/fakevCard');
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 
 // ============================================
 // 🎀 GIRL THEME KEYWORDS
 // ============================================
 const positiveKeywords = [
-  "🌸", "💖", "✨", "🎀", "💕", "💝", "🌺", "🦋", "👸", "💗",
+  "", "", "✨", "🎀", "💕", "💝", "🌺", "🦋", "", "💗",
   "nice", "good", "cute", "beautiful", "gorgeous", "lovely",
   "wow", "super", "amazing", "queen", "princess", "😍", "🥰",
   "🌝", "🥵", "💋", "👍", "🌚", "😩"
@@ -45,7 +48,7 @@ async function handleViewOnce(client, mek, m, context) {
                           mek?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
 
         if (!quotedMsg) {
-            return reply(`🌸 Please reply to a *view once* image/video/audio message.\n\n*Use:* .vv [reply]`);
+            return reply(`Please reply to a *view once* image/video/audio message.\n\n*Use:* .vv [reply]`);
         }
 
         // ── Check if view once ──
@@ -70,7 +73,7 @@ async function handleViewOnce(client, mek, m, context) {
         }
 
         if (!isViewOnce || !viewOnceContent) {
-            return reply(`🌸 Please reply to a *view once* image/video/audio message! 💕`);
+            return reply(`Please reply to a *view once* image/video/audio message! 💕`);
         }
 
         // ── Get caption ──
@@ -101,7 +104,7 @@ async function handleViewOnce(client, mek, m, context) {
 
         // ── If still no mtype ──
         if (!mtype) {
-            return reply(`🌸 Unsupported media type! Please reply to image/video/audio view once. 💕`);
+            return reply(`Unsupported media type! Please reply to image/video/audio view once. 💕`);
         }
 
         // ── Download ──
@@ -144,12 +147,12 @@ async function handleViewOnce(client, mek, m, context) {
         }
 
         // ── Send processing reaction ──
-        await client.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await client.sendMessage(from, { react: { text: '', key: mek.key } });
 
-        const DESCRIPTION = config.DESCRIPTION || "🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖";
+        const DESCRIPTION = config.DESCRIPTION || "𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡";
 
         // ── Build caption ──
-        let captionText = `🌸 *View Once Retrieved*\n\n`;
+        let captionText = `*View Once Retrieved*\n\n`;
 
         if (originalCaption) {
             captionText += `📝 *Caption:* ${originalCaption}\n`;
@@ -171,7 +174,7 @@ async function handleViewOnce(client, mek, m, context) {
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
@@ -186,7 +189,7 @@ async function handleViewOnce(client, mek, m, context) {
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
@@ -198,13 +201,13 @@ async function handleViewOnce(client, mek, m, context) {
                 ptt: ptt
             };
         } else {
-            return reply(`🌸 Unsupported media type: ${mtype} 💕`);
+            return reply(`Unsupported media type: ${mtype} 💕`);
         }
 
         // ── Send to DM ──
         await client.sendMessage(sender, messageContent, { quoted: fakevCard });
 
-        await client.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await client.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('[ViewOnce] Error:', error);
@@ -222,9 +225,9 @@ function formatBytes(bytes) {
 }
 
 // ============================================
-// 🌸 AUTO VIEW ONCE (Without Prefix)
+// AUTO VIEW ONCE (Without Prefix)
 // ============================================
-mishu({
+xmd({
   'on': "body"
 }, async (client, mek, m, {
   from,
@@ -253,18 +256,18 @@ mishu({
     });
 
   } catch (error) {
-    console.error("🌸 View Once Auto Error:", error);
+    console.error("View Once Auto Error:", error);
   }
 });
 
 // ============================================
 // 👑 VV COMMAND
 // ============================================
-mishu({
+xmd({
   pattern: "vv",
   alias: ["vv3", "viewonce", "getvv", "savemedia"],
   react: "👑",
-  desc: "🌸 Retrieve view once messages (Owner Only)",
+  desc: "Retrieve view once messages (Owner Only)",
   category: "owner",
   filename: __filename
 }, async (client, mek, m, {
@@ -280,23 +283,23 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`⛔ Owner only command.`);
     }
 
     if (!isReply) {
       const helpMsg = `
 ╭═══✿══════════════╗
-│  ✿ 𝗩𝗜𝗘𝗪 𝗢𝗡𝗖𝗘 𝗛𝗘𝗟𝗣 ✿
+│  𝗩𝗜𝗘𝗪 𝗢𝗡𝗖𝗘 𝗛𝗘𝗟𝗣 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👑 Reply to a view once
-│  ✿ 📸 Image, Video, Audio
-│  ✿ 💖 Auto-save to DM
+│  👑 Reply to a view once
+│  📸 Image, Video, Audio
+│  Auto-save to DM
 ╰═══✿══════════════╝
 
-🌸 Example:
+Example:
 .vv (reply to view once)
 
-💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 🌸
+ 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 
       `;
       return reply(helpMsg);
     }
@@ -306,19 +309,19 @@ mishu({
     });
 
   } catch (error) {
-    console.error("🌸 VV Error:", error);
-    reply(`🌸 Error: ${error.message} 💕`);
+    console.error("VV Error:", error);
+    reply(`Error: ${error.message} 💕`);
   }
 });
 
 // ============================================
 // 🎀 VV2 - SEND TO DM
 // ============================================
-mishu({
+xmd({
   pattern: "vv2",
   alias: ["sendvv", "dmvv", "saveto"],
   react: "💕",
-  desc: "🌸 Send view once to DM (Owner Only)",
+  desc: "Send view once to DM (Owner Only)",
   category: "owner",
   filename: __filename
 }, async (client, mek, m, {
@@ -334,11 +337,11 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`⛔ Owner only command.`);
     }
 
     if (!isReply) {
-      return reply(`🌸 Reply to a view once message to send to DM! 💕`);
+      return reply(`Reply to a view once message to send to DM! 💕`);
     }
 
     await handleViewOnce(client, mek, m, { 
@@ -346,22 +349,22 @@ mishu({
     });
 
   } catch (error) {
-    console.error("🌸 VV2 Error:", error);
-    reply(`🌸 Error: ${error.message} 💕`);
+    console.error("VV2 Error:", error);
+    reply(`Error: ${error.message} 💕`);
   }
 });
 
 // ============================================
 // 👑 VV KEYWORDS LIST
 // ============================================
-mishu({
+xmd({
   pattern: "vvkeywords",
   alias: ["vvlist", "viewkeywords"],
   react: "📋",
-  desc: "🌸 Show view once keywords (Owner Only)",
+  desc: "Show view once keywords (Owner Only)",
   category: "owner",
   filename: __filename
-}, async (mishu, mek, m, {
+}, async (xmd, mek, m, {
   from,
   isOwner,
   isCreator,
@@ -369,21 +372,21 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`⛔ Owner only command.`);
     }
 
     const keywordsList = positiveKeywords.join(', ');
 
     const msg = `
 ╭═══✿══════════════╗
-│  ✿ 𝗩𝗜𝗘𝗪 𝗢𝗡𝗖𝗘 𝗞𝗘𝗬𝗪𝗢𝗥𝗗𝗦 ✿
+│  𝗩𝗜𝗘𝗪 𝗢𝗡𝗖𝗘 𝗞𝗘𝗬𝗪𝗢𝗥𝗗𝗦 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 📋 Total: ${positiveKeywords.length} keywords
-│  ✿ ━━━━━━━━━━━━━━━✿
-│  ✿ ${keywordsList}
+│  📋 Total: ${positiveKeywords.length} keywords
+│  ━━━━━━━━━━━━━━━✿
+│  ${keywordsList}
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
 
 📌 Usage:
 • Reply to view once with keyword
@@ -394,22 +397,22 @@ mishu({
     reply(msg);
 
   } catch (error) {
-    console.error("🌸 VV Keywords Error:", error);
-    reply(`🌸 Error: ${error.message} 💕`);
+    console.error("VV Keywords Error:", error);
+    reply(`Error: ${error.message} 💕`);
   }
 });
 
 // ============================================
-// 🌸 ADD KEYWORD
+// ADD KEYWORD
 // ============================================
-mishu({
+xmd({
   pattern: "addkeyword",
   alias: ["addvv", "newkeyword"],
   react: "➕",
-  desc: "🌸 Add new view once keyword (Owner Only)",
+  desc: "Add new view once keyword (Owner Only)",
   category: "owner",
   filename: __filename
-}, async (mishu, mek, m, {
+}, async (xmd, mek, m, {
   from,
   isOwner,
   isCreator,
@@ -418,17 +421,17 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`⛔ Owner only command.`);
     }
 
     if (!text) {
-      return reply(`🌸 Please provide a keyword to add!\nExample: .addkeyword beautiful 💕`);
+      return reply(`Please provide a keyword to add!\nExample: .addkeyword beautiful 💕`);
     }
 
     const newKeyword = text.trim().toLowerCase();
     
     if (positiveKeywords.includes(newKeyword)) {
-      return reply(`🌸 Keyword "${newKeyword}" already exists! 💕`);
+      return reply(`Keyword "${newKeyword}" already exists! 💕`);
     }
 
     positiveKeywords.push(newKeyword);
@@ -436,22 +439,22 @@ mishu({
     reply(`✅ "${newKeyword}" added! Total: ${positiveKeywords.length} keywords`);
 
   } catch (error) {
-    console.error("🌸 Add Keyword Error:", error);
-    reply(`🌸 Error: ${error.message} 💕`);
+    console.error("Add Keyword Error:", error);
+    reply(`Error: ${error.message} 💕`);
   }
 });
 
 // ============================================
 // 🎀 REMOVE KEYWORD
 // ============================================
-mishu({
+xmd({
   pattern: "removekeyword",
   alias: ["removevv", "delvv", "deletekeyword"],
   react: "➖",
-  desc: "🌸 Remove view once keyword (Owner Only)",
+  desc: "Remove view once keyword (Owner Only)",
   category: "owner",
   filename: __filename
-}, async (mishu, mek, m, {
+}, async (xmd, mek, m, {
   from,
   isOwner,
   isCreator,
@@ -460,18 +463,18 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`⛔ Owner only command.`);
     }
 
     if (!text) {
-      return reply(`🌸 Please provide a keyword to remove!\nExample: .removekeyword beautiful 💕`);
+      return reply(`Please provide a keyword to remove!\nExample: .removekeyword beautiful 💕`);
     }
 
     const keywordToRemove = text.trim().toLowerCase();
     const index = positiveKeywords.indexOf(keywordToRemove);
     
     if (index === -1) {
-      return reply(`🌸 Keyword "${keywordToRemove}" not found! 💕`);
+      return reply(`Keyword "${keywordToRemove}" not found! 💕`);
     }
 
     positiveKeywords.splice(index, 1);
@@ -479,9 +482,9 @@ mishu({
     reply(`❌ "${keywordToRemove}" removed! Total: ${positiveKeywords.length} keywords`);
 
   } catch (error) {
-    console.error("🌸 Remove Keyword Error:", error);
-    reply(`🌸 Error: ${error.message} 💕`);
+    console.error("Remove Keyword Error:", error);
+    reply(`Error: ${error.message} 💕`);
   }
 });
 
-console.log('🌸 AHMED XMD - View Once plugin loaded! 💖');
+console.log('AHMED XMD - View Once plugin loaded!');

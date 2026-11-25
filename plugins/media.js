@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/media.js
+// ============================================================
 // ============================================
 // MEDIA COMMANDS - AHMED XMD (FIXED)
 // 👑 Developer: AHMED X
 // 🔥 Reply System Fixed - Audio Editor Style
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const converter = require('../data/converter');
 const stickerConverter = require('../data/sticker-converter');
 const { fakevCard } = require('../lib/fakevCard');
@@ -15,11 +18,11 @@ const { fakevCard } = require('../lib/fakevCard');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -32,14 +35,14 @@ ${body}
 // 🖼️ STICKER TO IMAGE (FIXED)
 // ============================================
 
-mishu({
+xmd({
     pattern: 'photo',
     alias: ['sticker2img', 'stoimg', 'stickertoimage', 's2i'],
     desc: 'Convert stickers to images',
     category: 'media',
     react: '',
     filename: __filename
-}, async (mishu, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
+}, async (xmd, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
     try {
         // ── FIXED: Check reply using isReply ──
         if (!isReply || !quoted) {
@@ -59,7 +62,7 @@ mishu({
         }
 
         // ── Show processing ──
-        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         // ── Download sticker ──
         let stickerBuffer = null;
@@ -82,7 +85,7 @@ mishu({
         }
 
         // ── Send image ──
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             image: imageBuffer,
             caption: girlBox('🖼️ STICKER CONVERTED', [
                 ['✅', 'Status', 'Converted successfully'],
@@ -91,12 +94,12 @@ mishu({
             mimetype: 'image/png'
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('Sticker conversion error:', error);
         reply(`Failed to convert sticker: ${error.message}`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
@@ -104,14 +107,14 @@ mishu({
 // 🎵 TO MP3 (FIXED)
 // ============================================
 
-mishu({
+xmd({
     pattern: 'tomp3',
     alias: ['mp3', 'toaudio'],
     desc: 'Convert media to audio (MP3)',
     category: 'media',
     react: '',
     filename: __filename
-}, async (mishu, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
+}, async (xmd, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
     try {
         // ── FIXED: Check reply using isReply ──
         if (!isReply || !quoted) {
@@ -142,7 +145,7 @@ mishu({
         }
 
         // ── Show processing ──
-        await mishu.sendMessage(from, { react: { text: '🎵', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '🎵', key: mek.key } });
 
         // ── Download media ──
         let buffer = null;
@@ -166,7 +169,7 @@ mishu({
         }
 
         // ── Send audio ──
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             audio: audio,
             mimetype: 'audio/mpeg',
             caption: girlBox('🎵 AUDIO CONVERTED', [
@@ -176,12 +179,12 @@ mishu({
             ])
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('MP3 Error:', error);
         reply(`Failed to convert audio: ${error.message}`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
@@ -189,14 +192,14 @@ mishu({
 // 🎙️ TO PTT (Voice Message) (FIXED)
 // ============================================
 
-mishu({
+xmd({
     pattern: 'toptt',
     alias: ['voice', 'ptt', 'tovoice'],
     desc: 'Convert media to voice message',
     category: 'media',
     react: '',
     filename: __filename
-}, async (mishu, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
+}, async (xmd, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
     try {
         // ── FIXED: Check reply using isReply ──
         if (!isReply || !quoted) {
@@ -227,7 +230,7 @@ mishu({
         }
 
         // ── Show processing ──
-        await mishu.sendMessage(from, { react: { text: '🎙️', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '🎙️', key: mek.key } });
 
         // ── Download media ──
         let buffer = null;
@@ -251,7 +254,7 @@ mishu({
         }
 
         // ── Send voice message ──
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             audio: ptt,
             mimetype: 'audio/ogg; codecs=opus',
             ptt: true,
@@ -262,13 +265,13 @@ mishu({
             ])
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('PTT Error:', error);
         reply(`Failed to create voice message: ${error.message}`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
-console.log('AHMED XMD - Media plugins loaded! 💖');
+console.log('AHMED XMD - Media plugins loaded!');

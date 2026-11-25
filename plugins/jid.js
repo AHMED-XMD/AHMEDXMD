@@ -1,22 +1,25 @@
+// ============================================================
+// AHMED XMD — plugins/jid.js
+// ============================================================
 // ============================================
-// 🌸 JID - AHMED XMD
+// JID - AHMED XMD
 // 👑 Developer: AHMED X
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 
-mishu({
+xmd({
     pattern: "jid",
     alias: ["id", "chatid", "gjid"],
-    desc: "🌸 Get full JID of current chat (Queen Only)",
+    desc: "Get full JID of current chat (Owner Only)",
     category: "owner",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, isGroup, isOwner, isCreator, reply, sender }) => {
+}, async (xmd, mek, m, { from, isGroup, isOwner, isCreator, reply, sender }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`⛔ Owner only command.`);
         }
 
         if (isGroup) {
@@ -26,9 +29,9 @@ mishu({
         }
 
     } catch (e) {
-        console.error("🌸 JID Error:", e);
+        console.error("JID Error:", e);
         reply(`⚠️ Error: ${e.message}`);
     }
 });
 
-console.log('🌸 AHMED XMD - JID plugin loaded! 💖');
+console.log('AHMED XMD - JID plugin loaded!');

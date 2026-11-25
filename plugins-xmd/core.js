@@ -39,7 +39,22 @@ function boldSans(str) {
 }
 
 function buildMenu(ctx) {
-  const list = ctx.registry?.list || []
+  const list = [...(ctx.registry?.list || [])]
+  // Also list the base engine's plugin commands (owner order 2026-11-26:
+  // his plugins must show in the menu too). Ours win name collisions;
+  // 'pair' stays hidden — it points at a dead external API and our
+  // .connect replaces it (no fake listings).
+  const seen = new Set(list.map((r) => r.pattern))
+  try {
+    const all = require('../xmd').commands || []
+    const SKIP = new Set(['menu', 'pair'])
+    for (const c of all) {
+      const p = String(c.pattern || '').toLowerCase()
+      if (!p || seen.has(p) || SKIP.has(p) || c.dontAddCommandList) continue
+      seen.add(p)
+      list.push({ pattern: p, type: c.category || 'misc' })
+    }
+  } catch (e) {}
   const s = ctx.session.settings
   const prefix = s.prefix || '.'
   const upSec = Math.max(

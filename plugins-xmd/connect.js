@@ -1,3 +1,6 @@
+// ============================================================
+// AHMED XMD — plugins-xmd/connect.js
+// ============================================================
 'use strict'
 // .connect — pair a WhatsApp number from inside a chat (owner batch
 // 2026-11-26, replaces the old .pair which called a dead external
@@ -37,7 +40,7 @@ module.exports = {
         }
         lastAttempt.set(senderDigits, now)
 
-        const pair = global.__xmdMishuPair
+        const pair = global.__xmdPair
         if (typeof pair !== 'function') {
           return ctx.reply('❌ Pairing is not available right now. Please use the pair page instead.')
         }

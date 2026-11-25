@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/anti-bad.js
+// ============================================================
 // ============================================
-// 🌸 ANTI-BAD WORD - AHMED XMD (FIXED)
+// ANTI-BAD WORD - AHMED XMD (FIXED)
 // 👑 Developer: AHMED X
 // 🔥 Simple Detection - No userConfig
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 
 // ========== BAD WORDS LIST ==========
@@ -27,11 +30,11 @@ const COOLDOWN_MS = 30000;
 // ========== GIRL BOX HELPER ==========
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -44,9 +47,9 @@ ${body}
 // 🛡️ BAD WORD DETECTOR (Simple & Working)
 // ============================================
 
-mishu({
+xmd({
     on: "body"
-}, async (mishu, mek, m, {
+}, async (xmd, mek, m, {
     from, body, isGroup, isAdmins, isBotAdmins, sender, senderNumber
 }) => {
     try {
@@ -86,7 +89,7 @@ mishu({
 
         // ── Delete the message ──
         try {
-            await mishu.sendMessage(from, { delete: mek.key });
+            await xmd.sendMessage(from, { delete: mek.key });
             console.log(`[AntiBad] Deleted message from ${senderNumber || senderJid} (word: ${found})`);
         } catch (e) {
             console.error('[AntiBad] Delete error:', e.message);
@@ -105,7 +108,7 @@ mishu({
 
         // ── Send warning ──
         try {
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 text: girlBox('🚫 ANTI-BAD WORD', [
                     ['🚫', 'Action', 'Bad Word Detected & Deleted'],
                     ['👤', 'User', `@${senderJid.split('@')[0]}`],
@@ -119,7 +122,7 @@ mishu({
         }
 
     } catch (err) {
-        console.error('🌸 Anti-Bad Error:', err.message);
+        console.error('Anti-Bad Error:', err.message);
     }
 });
 
@@ -127,17 +130,17 @@ mishu({
 // 👑 ANTI-BAD COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "antibad",
     alias: ["antibadword", "setantibad", "antib"],
-    desc: "🌸 Toggle anti-bad word filter for this group",
+    desc: "Toggle anti-bad word filter for this group",
     category: "group",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, args, reply, isAdmins, isOwner, isCreator }) => {
+}, async (xmd, mek, m, { from, args, reply, isAdmins, isOwner, isCreator }) => {
     try {
         if (!isAdmins && !isOwner && !isCreator) {
-            return reply(`🌸 Only admins and Queen can use this! 👸💖`);
+            return reply(`⛔ Admins only.`);
         }
 
         const sub = (args[0] || '').toLowerCase();
@@ -145,7 +148,7 @@ mishu({
         // ── ON ──
         if (sub === 'on') {
             antibadGroups.set(from, true);
-            return reply(girlBox('🌸 ANTI-BAD WORD', [
+            return reply(girlBox('ANTI-BAD WORD', [
                 ['✅', 'Status', 'ENABLED'],
                 ['💡', 'Tip', 'Bad words will be deleted']
             ]));
@@ -158,7 +161,7 @@ mishu({
             for (const key of warnCooldown.keys()) {
                 if (key.startsWith(from + ':')) warnCooldown.delete(key);
             }
-            return reply(girlBox('🌸 ANTI-BAD WORD', [
+            return reply(girlBox('ANTI-BAD WORD', [
                 ['❌', 'Status', 'DISABLED'],
                 ['💡', 'Tip', 'Bad word filter is now OFF']
             ]));
@@ -167,10 +170,10 @@ mishu({
         // ── ADD WORD ──
         if (sub === 'add') {
             const word = args[1]?.toLowerCase();
-            if (!word) return reply('🌸 Usage: .antibad add <word> 💕');
-            if (BAD_WORDS.includes(word)) return reply(`🌸 "${word}" already in list! 💕`);
+            if (!word) return reply('Usage: .antibad add <word> 💕');
+            if (BAD_WORDS.includes(word)) return reply(`"${word}" already in list! 💕`);
             BAD_WORDS.push(word);
-            return reply(girlBox('🌸 WORD ADDED', [
+            return reply(girlBox('WORD ADDED', [
                 ['✅', 'Word', `*${word}*`],
                 ['📋', 'Total', `${BAD_WORDS.length} bad words`]
             ]));
@@ -179,11 +182,11 @@ mishu({
         // ── REMOVE WORD ──
         if (sub === 'remove' || sub === 'del') {
             const word = args[1]?.toLowerCase();
-            if (!word) return reply('🌸 Usage: .antibad remove <word> 💕');
+            if (!word) return reply('Usage: .antibad remove <word> 💕');
             const idx = BAD_WORDS.indexOf(word);
-            if (idx === -1) return reply(`🌸 "${word}" not in list! 💕`);
+            if (idx === -1) return reply(`"${word}" not in list! 💕`);
             BAD_WORDS.splice(idx, 1);
-            return reply(girlBox('🌸 WORD REMOVED', [
+            return reply(girlBox('WORD REMOVED', [
                 ['❌', 'Word', `*${word}*`],
                 ['📋', 'Total', `${BAD_WORDS.length} words remain`]
             ]));
@@ -192,7 +195,7 @@ mishu({
         // ── LIST WORDS ──
         if (sub === 'list') {
             const list = BAD_WORDS.map((w, i) => `${i + 1}. ${w}`).join('\n');
-            return reply(girlBox('🌸 BAD WORDS LIST', [
+            return reply(girlBox('BAD WORDS LIST', [
                 ['📋', 'Total', `${BAD_WORDS.length} words`],
                 ['📝', 'List', `\n${list}`]
             ]));
@@ -200,7 +203,7 @@ mishu({
 
         // ── DEFAULT: SHOW STATUS ──
         const isEnabled = antibadGroups.get(from) || false;
-        return reply(girlBox('🌸 ANTI-BAD WORD', [
+        return reply(girlBox('ANTI-BAD WORD', [
             ['📊', 'Status', isEnabled ? 'ENABLED' : 'DISABLED'],
             ['⏱️', 'Cooldown', '30 seconds per user'],
             ['📋', 'Words', `${BAD_WORDS.length} bad words`],
@@ -212,9 +215,9 @@ mishu({
         ]));
 
     } catch (err) {
-        console.error('🌸 Anti-Bad Cmd Error:', err.message);
-        reply(`🌸 Error: ${err.message || 'Unknown'} 💕`);
+        console.error('Anti-Bad Cmd Error:', err.message);
+        reply(`Error: ${err.message || 'Unknown'} 💕`);
     }
 });
 
-console.log('🌸 ANTI-BAD plugin loaded! 💖');
+console.log('ANTI-BAD plugin loaded!');

@@ -1,21 +1,24 @@
+// ============================================================
+// AHMED XMD — plugins/auto-react.js
+// ============================================================
 // ============================================
-// 🌸 AUTO REACT - AHMED XMD
+// AUTO REACT - AHMED XMD
 // 👑 Developer: AHMED X
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../config');
 const fs = require('fs');
 const path = require('path');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -25,7 +28,7 @@ ${body}
 }
 
 const autoReactPath = path.join(__dirname, '../data/autoreact.json');
-const defaultConfig = { enabled: false, emojis: ['🌸', '💖', '✨', '🎀', '💕'] };
+const defaultConfig = { enabled: false, emojis: ['', '', '✨', '🎀', '💕'] };
 
 function loadConfig() {
     try {
@@ -43,16 +46,16 @@ function saveConfig(config) {
     } catch { return false; }
 }
 
-mishu({
+xmd({
     pattern: "autoreact",
     alias: ["ar", "reactauto"],
-    desc: "🌸 Toggle auto react",
+    desc: "Toggle auto react",
     category: "settings",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, args, isOwner, isCreator, reply }) => {
+}, async (xmd, mek, m, { from, args, isOwner, isCreator, reply }) => {
     try {
-        if (!isOwner && !isCreator) return reply(`🌸 Only my Queen can use this! 👸💖`);
+        if (!isOwner && !isCreator) return reply(`⛔ Owner only command.`);
 
         const config = loadConfig();
         const action = (args[0] || '').toLowerCase();
@@ -60,7 +63,7 @@ mishu({
         if (action === 'on') {
             config.enabled = true;
             saveConfig(config);
-            return reply(girlBox('🌸 AUTO REACT', [
+            return reply(girlBox('AUTO REACT', [
                 ['✅', 'Status', 'ENABLED'],
                 ['🎭', 'Emojis', config.emojis.join(', ')]
             ]));
@@ -69,28 +72,28 @@ mishu({
         if (action === 'off') {
             config.enabled = false;
             saveConfig(config);
-            return reply(girlBox('🌸 AUTO REACT', [
+            return reply(girlBox('AUTO REACT', [
                 ['❌', 'Status', 'DISABLED']
             ]));
         }
 
         const status = config.enabled ? '🟢 ENABLED' : '🔴 DISABLED';
-        reply(girlBox('🌸 AUTO REACT STATUS', [
+        reply(girlBox('AUTO REACT STATUS', [
             ['📊', 'Status', status],
             ['🎭', 'Emojis', config.emojis.join(', ')],
             ['📌', 'Usage', '.autoreact on/off']
         ]));
 
     } catch (e) {
-        console.error("🌸 Auto React Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
+        console.error("Auto React Error:", e);
+        reply(`Error: ${e.message} 💕`);
     }
 });
 
 // Auto React Detector
-mishu({
+xmd({
     on: "body"
-}, async (mishu, mek, m, { from }) => {
+}, async (xmd, mek, m, { from }) => {
     try {
         const config = loadConfig();
         if (!config.enabled) return;
@@ -99,7 +102,7 @@ mishu({
         const emojis = config.emojis || defaultConfig.emojis;
         const randomEmoji = emojis[Math.floor(Math.random() * emojis.length)];
 
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             react: { text: randomEmoji, key: mek.key }
         });
 
@@ -108,4 +111,4 @@ mishu({
     }
 });
 
-console.log('🌸 AHMED XMD - Auto React plugin loaded! 💖');
+console.log('AHMED XMD - Auto React plugin loaded!');

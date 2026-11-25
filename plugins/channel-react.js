@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/channel-react.js
+// ============================================================
 // ============================================
-// 🌸 AHMED XMD - CHANNEL REACTS PLUGIN
+// AHMED XMD - CHANNEL REACTS PLUGIN
 // 👑 Developer: AHMED X
 // 🔥 Channel React + Auto React + API
 // ============================================
 
-const { mishu, commands } = require('../mishu');
+const { xmd, commands } = require('../xmd');
 const axios = require('axios');
 const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 
@@ -128,14 +131,14 @@ function registerAutoReact(conn) {
 // 🎯 COMMAND: .react (Manual React)
 // ============================================
 
-mishu({
+xmd({
     pattern: "react",
     alias: ["channelreact", "creact"],
-    desc: "🌸 React to channel post",
+    desc: "React to channel post",
     category: "channel",
     react: "❤️",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args, sender, isOwner }) => {
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         // ── Check args ──
         if (args.length < 2) {
@@ -171,12 +174,12 @@ mishu({
 
         // ── Follow channel first ──
         try {
-            await mishu.sendMessage(channelJid, { follow: {} });
+            await xmd.sendMessage(channelJid, { follow: {} });
             await new Promise(resolve => setTimeout(resolve, 2000));
         } catch (e) {}
 
         // ── React ──
-        const success = await reactToChannelPost(mishu, channelJid, postId, emoji);
+        const success = await reactToChannelPost(xmd, channelJid, postId, emoji);
 
         if (success) {
             await reply(`✅ Reacted ${emoji} to post ${postId}`);
@@ -194,14 +197,14 @@ mishu({
 // 🎯 COMMAND: .addchannel (Add Channel for Auto React)
 // ============================================
 
-mishu({
+xmd({
     pattern: "addchannel",
     alias: ["addchan"],
-    desc: "🌸 Add channel for auto react",
+    desc: "Add channel for auto react",
     category: "owner",
     react: "📢",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args, sender, isOwner }) => {
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -228,14 +231,14 @@ mishu({
 // 🎯 COMMAND: .listchannels (List All Channels)
 // ============================================
 
-mishu({
+xmd({
     pattern: "listchannels",
     alias: ["channels", "chanlist"],
-    desc: "🌸 List all channels for auto react",
+    desc: "List all channels for auto react",
     category: "info",
     react: "📋",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args, sender, isOwner }) => {
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         let text = `📋 *Channel List*\n\n`;
         text += `Total: ${CHANNEL_JIDS.length}\n\n`;
@@ -256,14 +259,14 @@ mishu({
 // 🎯 COMMAND: .removechannel (Remove Channel)
 // ============================================
 
-mishu({
+xmd({
     pattern: "removechannel",
     alias: ["remchan", "delchannel"],
-    desc: "🌸 Remove channel from auto react",
+    desc: "Remove channel from auto react",
     category: "owner",
     react: "🗑️",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args, sender, isOwner }) => {
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -291,14 +294,14 @@ mishu({
 // 🎯 COMMAND: .updatechannels (Force Update from Gist)
 // ============================================
 
-mishu({
+xmd({
     pattern: "updatechannels",
     alias: ["upchan", "refreshchannels"],
-    desc: "🌸 Force update channels from Gist",
+    desc: "Force update channels from Gist",
     category: "owner",
     react: "🔄",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args, sender, isOwner }) => {
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -317,14 +320,14 @@ mishu({
 // 🎯 COMMAND: .reactall (React with All Users)
 // ============================================
 
-mishu({
+xmd({
     pattern: "reactall",
     alias: ["allreact"],
-    desc: "🌸 React to channel post with all users",
+    desc: "React to channel post with all users",
     category: "channel",
     react: "🔥",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args, sender, isOwner, botNumber, activeSockets }) => {
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner, botNumber, activeSockets }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -395,7 +398,7 @@ mishu({
 // ============================================
 
 // ── Auto register react system ──
-console.log(`🌸 Channel Reacts Plugin Loaded!`);
+console.log(`Channel Reacts Plugin Loaded!`);
 
 module.exports = {
     reactToChannelPost,

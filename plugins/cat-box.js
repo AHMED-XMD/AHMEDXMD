@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/cat-box.js
+// ============================================================
 // ============================================
-// 🌸 CATBOX UPLOADER - AHMED XMD
+// CATBOX UPLOADER - AHMED XMD
 // 👑 Developer: AHMED X
 // 🔥 Upload media to Catbox.moe
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const { sendInteractiveMessage } = require('gifted-btns');
 const axios = require('axios');
 const fs = require('fs');
@@ -23,11 +26,11 @@ const API_BASE = 'https://apis.davidcyriltech.my.id/uploader/catbox';
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -39,14 +42,14 @@ ${body}
 // 📤 UPLOAD TO CATBOX COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "upload",
     alias: ["catbox", "url", "uploadfile", "uploadmedia", "tohost"],
-    desc: "🌸 Upload media to Catbox.moe",
+    desc: "Upload media to Catbox.moe",
     category: "utility",
     react: "📤",
     filename: __filename
-}, async (mishu, mek, m, { 
+}, async (xmd, mek, m, { 
     from, 
     reply, 
     isReply, 
@@ -61,9 +64,9 @@ mishu({
             return reply(girlBox('📤 CATBOX UPLOADER', [
                 ['📌', 'Usage', '.upload (reply to media)'],
                 ['📌', 'With Name', '.upload filename.jpg'],
-                ['💖', 'Supports', 'Images, Videos, Audio, Documents'],
+                ['', 'Supports', 'Images, Videos, Audio, Documents'],
                 ['📤', 'Host', 'catbox.moe'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]));
         }
 
@@ -92,7 +95,7 @@ mishu({
                           quotedMsg?.stickerMessage;
 
         if (!isImage && !isVideo && !isAudio && !isDocument && !isSticker) {
-            return reply(`🌸 Please reply to an image, video, audio, document, or sticker! 💕`);
+            return reply(`Please reply to an image, video, audio, document, or sticker! 💕`);
         }
 
         // ── Get filename ──
@@ -107,7 +110,7 @@ mishu({
         }
 
         // ── Loading Reaction ──
-        await mishu.sendMessage(from, { react: { text: '⏳', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '⏳', key: mek.key } });
 
         // ── Download media ──
         let buffer = null;
@@ -137,11 +140,11 @@ mishu({
 
         } catch (e) {
             console.error('[Upload] Download error:', e.message);
-            return reply(`🌸 Failed to download media: ${e.message} 💕`);
+            return reply(`Failed to download media: ${e.message} 💕`);
         }
 
         if (!buffer || buffer.length === 0) {
-            return reply(`🌸 Failed to download media! 💕`);
+            return reply(`Failed to download media! 💕`);
         }
 
         // ── Send waiting message ──
@@ -171,7 +174,7 @@ mishu({
             const data = response.data;
 
             if (!data.success || !data.url) {
-                return reply(`🌸 Upload failed: ${data.message || 'Unknown error'} 💕`);
+                return reply(`Upload failed: ${data.message || 'Unknown error'} 💕`);
             }
 
             const uploadUrl = data.url;
@@ -185,9 +188,9 @@ mishu({
                 ['🔗', 'URL', uploadUrl]
             ]);
 
-            await sendInteractiveMessage(mishu, from, {
+            await sendInteractiveMessage(xmd, from, {
                 text: caption,
-                footer: `💖 ${config.BOT_NAME || 'AHMED XMD'}`,
+                footer: ` ${config.BOT_NAME || 'AHMED XMD'}`,
                 interactiveButtons: [
                     {
                         name: 'cta_copy',
@@ -215,7 +218,7 @@ mishu({
 
             // ── Update wait message ──
             try {
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     text: girlBox('📤 UPLOAD COMPLETE', [
                         ['✅', 'Status', 'Done!'],
                         ['🔗', 'URL', uploadUrl.length > 30 ? uploadUrl.substring(0, 30) + '...' : uploadUrl],
@@ -225,24 +228,24 @@ mishu({
                 });
             } catch (e) {}
 
-            await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+            await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
         } catch (uploadError) {
             console.error('[Upload] Upload error:', uploadError.message);
             
             if (uploadError.response?.status === 413) {
-                return reply(`🌸 File too large! Max size limit exceeded. 💕`);
+                return reply(`File too large! Max size limit exceeded. 💕`);
             } else if (uploadError.code === 'ECONNABORTED') {
-                return reply(`🌸 Upload timeout! Please try again. 💕`);
+                return reply(`Upload timeout! Please try again. 💕`);
             } else {
-                return reply(`🌸 Upload failed: ${uploadError.message} 💕`);
+                return reply(`Upload failed: ${uploadError.message} 💕`);
             }
         }
 
     } catch (error) {
-        console.error('🌸 Upload Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        console.error('Upload Error:', error);
+        reply(`Error: ${error.message} 💕`);
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
@@ -250,20 +253,20 @@ mishu({
 // 📤 UPLOAD BY URL COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "uploadurl",
     alias: ["uploadfromurl", "urlupload", "uploadlink"],
-    desc: "🌸 Upload file from URL to Catbox",
+    desc: "Upload file from URL to Catbox",
     category: "utility",
     react: "🔗",
     filename: __filename
-}, async (mishu, mek, m, { from, text, reply, sender }) => {
+}, async (xmd, mek, m, { from, text, reply, sender }) => {
     try {
         if (!text) {
             return reply(girlBox('🔗 UPLOAD FROM URL', [
                 ['📌', 'Usage', '.uploadurl <file_url>'],
-                ['💖', 'Example', '.uploadurl https://example.com/image.jpg'],
-                ['💖', 'Example 2', '.uploadurl https://example.com/video.mp4'],
+                ['', 'Example', '.uploadurl https://example.com/image.jpg'],
+                ['', 'Example 2', '.uploadurl https://example.com/video.mp4'],
                 ['📤', 'Host', 'catbox.moe']
             ]));
         }
@@ -271,11 +274,11 @@ mishu({
         // ── Validate URL ──
         const url = text.trim();
         if (!url.match(/^https?:\/\/.+/i)) {
-            return reply(`🌸 Invalid URL! Please provide a valid file URL. 💕`);
+            return reply(`Invalid URL! Please provide a valid file URL. 💕`);
         }
 
         // ── Loading ──
-        await mishu.sendMessage(from, { react: { text: '⏳', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '⏳', key: mek.key } });
 
         // ── Download file from URL ──
         const fileResponse = await axios({
@@ -314,19 +317,19 @@ mishu({
         const data = response.data;
 
         if (!data.success || !data.url) {
-            return reply(`🌸 Upload failed: ${data.message || 'Unknown error'} 💕`);
+            return reply(`Upload failed: ${data.message || 'Unknown error'} 💕`);
         }
 
         const uploadUrl = data.url;
 
         // ── Send success ──
-        await sendInteractiveMessage(mishu, from, {
+        await sendInteractiveMessage(xmd, from, {
             text: girlBox('📤 UPLOAD SUCCESSFUL', [
                 ['✅', 'Status', 'Uploaded successfully'],
                 ['🔗', 'URL', uploadUrl],
                 ['📤', 'Host', data.provider || 'catbox.moe']
             ]),
-            footer: `💖 ${config.BOT_NAME || 'AHMED XMD'}`,
+            footer: ` ${config.BOT_NAME || 'AHMED XMD'}`,
             interactiveButtons: [
                 {
                     name: 'cta_copy',
@@ -345,21 +348,21 @@ mishu({
             ]
         });
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 UploadURL Error:', error);
+        console.error('UploadURL Error:', error);
         
         if (error.code === 'ECONNABORTED') {
-            reply(`🌸 Download timeout! Please try again. 💕`);
+            reply(`Download timeout! Please try again. 💕`);
         } else if (error.response?.status === 404) {
-            reply(`🌸 File not found at the provided URL! 💕`);
+            reply(`File not found at the provided URL! 💕`);
         } else {
-            reply(`🌸 Error: ${error.message} 💕`);
+            reply(`Error: ${error.message} 💕`);
         }
         
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
-console.log('🌸 CATBOX UPLOADER plugin loaded! 💖');
+console.log('CATBOX UPLOADER plugin loaded!');

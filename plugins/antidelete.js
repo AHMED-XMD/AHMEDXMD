@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/antidelete.js
+// ============================================================
 // ============================================
-// 🌸 ANTI-DELETE - AHMED XMD (FULLY FIXED)
+// ANTI-DELETE - AHMED XMD (FULLY FIXED)
 // 👑 Developer: AHMED X
 // 🔥 Complete Working with Main.js Integration
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 const fs = require('fs-extra');
 const path = require('path');
@@ -66,11 +69,11 @@ loadDeletedFromFile();
 // ============================================
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -215,12 +218,12 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
 ╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👤 Sender: ${senderName}
-│  ✿ 📝 Content: ${content.substring(0, 100)}${content.length > 100 ? '...' : ''}
-│  ✿ 📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
-│  ✿ 👥 Group: ${isGroup ? groupName : 'Private Chat'}
-│  ✿ 🕐 Time: ${new Date().toLocaleString()}
-│  ✿ ━━━━━━━━━━━━━━━✿
+│  👤 Sender: ${senderName}
+│  📝 Content: ${content.substring(0, 100)}${content.length > 100 ? '...' : ''}
+│  📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
+│  👥 Group: ${isGroup ? groupName : 'Private Chat'}
+│  🕐 Time: ${new Date().toLocaleString()}
+│  ━━━━━━━━━━━━━━━✿
 │🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙
 ╰────────────────────○`;
                             
@@ -242,13 +245,13 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
                                 const ownerMsg = `╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👤 Sender: ${senderName}
-│  ✿ 📝 Content: ${content}
-│  ✿ 📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
-│  ✿ 👥 Group: ${isGroup ? groupName : 'Private Chat'}
-│  ✿ 🆔 ID: ${deletedMsgId}
-│  ✿ 🕐 Time: ${new Date().toLocaleString()}
-│  ✿ ━━━━━━━━━━━━━━━✿
+│  👤 Sender: ${senderName}
+│  📝 Content: ${content}
+│  📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
+│  👥 Group: ${isGroup ? groupName : 'Private Chat'}
+│  🆔 ID: ${deletedMsgId}
+│  🕐 Time: ${new Date().toLocaleString()}
+│  ━━━━━━━━━━━━━━━✿
 │🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙
 ╰────────────────────○`;
                                 
@@ -292,19 +295,19 @@ async function clearDeletedMessages() {
 // 👑 ANTI-DELETE COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "antidelete",
     alias: ['antidel', 'ad', 'adel'],
-    react: "🌸",
-    desc: "🌸 Toggle anti-delete feature",
+    react: "",
+    desc: "Toggle anti-delete feature",
     category: "security",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
+async (xmd, mek, m, { from, reply, text, isOwner, isCreator }) => {
     try {
-        // 👑 Only Queen/Owner can use
+        // 👑 Only the owner can use
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`⛔ Owner only command.`);
         }
         
         const action = (text || '').toLowerCase().trim();
@@ -318,7 +321,7 @@ async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
                 [statusEmoji, 'Status', statusText],
                 ['🛡️', 'Protection', antiDeleteEnabled ? 'Active' : 'Inactive'],
                 ['💾', 'Deleted Msgs', `${deletedMessages.size} saved`],
-                ['👑', 'Managed by', 'Queen']
+                ['👑', 'Managed by', 'AHMED XMD']
             ]));
         }
         
@@ -329,7 +332,7 @@ async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
                 ['✅', 'Status', 'Protection Activated'],
                 ['🛡️', 'Action', 'Deleted messages will be saved'],
                 ['💾', 'Delivery', 'Sent to owner DM'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]));
         } 
         
@@ -339,14 +342,14 @@ async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
             return reply(girlBox('𝗔𝗡𝗧𝗜-𝗗𝗘𝗟𝗘𝗧𝗘 𝗗𝗜𝗦𝗔𝗕𝗟𝗘𝗗', [
                 ['❌', 'Status', 'Protection Deactivated'],
                 ['🛡️', 'Action', 'Deleted messages will NOT be saved'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]));
         } 
         
         // 📋 VIEW DELETED MESSAGES
         if (action === 'list' || action === 'view') {
             if (deletedMessages.size === 0) {
-                return reply(`🌸 No deleted messages saved yet! 💕`);
+                return reply(`No deleted messages saved yet! 💕`);
             }
             
             let list = `📋 *Deleted Messages* (${deletedMessages.size})\n\n`;
@@ -364,7 +367,7 @@ async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
         // 🗑️ CLEAR DELETED MESSAGES
         if (action === 'clear') {
             await clearDeletedMessages();
-            return reply(`🌸 All deleted messages cleared! 💖`);
+            return reply(`All deleted messages cleared!`);
         }
         
         // ❓ HELP
@@ -378,8 +381,8 @@ async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
         ]));
         
     } catch (error) {
-        console.error("🌸 Anti-Delete Error:", error);
-        return reply(`🌸 Error: ${error.message} 💕`);
+        console.error("Anti-Delete Error:", error);
+        return reply(`Error: ${error.message} 💕`);
     }
 });
 
@@ -442,4 +445,4 @@ module.exports = {
     deletedMessages
 };
 
-console.log('🌸 ANTI-DELETE plugin loaded successfully! 💖');
+console.log('ANTI-DELETE plugin loaded successfully!');

@@ -1,3 +1,6 @@
+// ============================================================
+// AHMED XMD — plugins/imgdb-url.js
+// ============================================================
 // ============================================
 // 📁 plugins/tourl.js - IMAGE TO URL (WITH CAPTION)
 // 👑 Developer: AHMED X
@@ -6,13 +9,13 @@
 
 const axios = require("axios");
 const FormData = require('form-data');
-const { mishu } = require("../mishu");
+const { xmd } = require("../xmd");
 const { sendButtons } = require('gifted-btns');
 
 const IMGBB_API_KEY = process.env.IMGBB_API_KEY || '8db492efc937a635b90680a9a860dc85';
 const IMGBB_API_URL = 'https://api.imgbb.com/1/upload';
 
-mishu({
+xmd({
     'pattern': "tourl",
     'alias': ["imgtourl", "imgurl", "url", "geturl", "upload"],
     'react': '🖼️',

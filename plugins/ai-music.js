@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/ai-music.js
+// ============================================================
 // ============================================
 // AI MUSIC GENERATOR - AHMED XMD
 // 👑 Developer: AHMED X
 // 🔥 Generate AI Music from Prompt
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const { sendInteractiveMessage } = require('gifted-btns');
 const axios = require('axios');
 const fs = require('fs');
@@ -22,11 +25,11 @@ const API_BASE = 'https://apis.davidcyriltech.my.id/ai/music/generate';
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ✿ ${emoji} ${label}: ${value || ''}`
+        `│  ${emoji} ${label}: ${value || ''}`
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ✿ ${title} ✿
+│  ${title} ✿
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
@@ -38,26 +41,26 @@ ${body}
 // 🎵 AI MUSIC GENERATE COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "aimusic",
     alias: ["musicai", "aimusicgen", "aigen", "musicgen"],
     desc: "Generate AI music from prompt",
     category: "ai",
     react: "🎵",
     filename: __filename
-}, async (mishu, mek, m, { from, text, reply, sender }) => {
+}, async (xmd, mek, m, { from, text, reply, sender }) => {
     try {
         if (!text) {
             return reply(girlBox('🎵 AI MUSIC GENERATOR', [
                 ['📌', 'Usage', '.aimusic <prompt>'],
-                ['💖', 'Example', '.aimusic upbeat electronic music'],
+                ['', 'Example', '.aimusic upbeat electronic music'],
                 ['📌', 'Example 2', '.aimusic rock rap promo song'],
                 ['🎵', 'Style', 'Any music style you want']
             ]));
         }
 
         // ── Loading Reaction ──
-        await mishu.sendMessage(from, { react: { text: '🎵', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '🎵', key: mek.key } });
 
         // ── Build API URL ──
         const prompt = text.trim();
@@ -127,9 +130,9 @@ mishu({
         ]);
 
         // ── Send with buttons ──
-        await sendInteractiveMessage(mishu, from, {
+        await sendInteractiveMessage(xmd, from, {
             text: caption,
-            footer: `💖 ${config.BOT_NAME || 'AHMED XMD'}`,
+            footer: ` ${config.BOT_NAME || 'AHMED XMD'}`,
             interactiveButtons: [
                 {
                     name: 'cta_url',
@@ -156,11 +159,11 @@ mishu({
         });
 
         // ── Send audio file ──
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             audio: fs.readFileSync(tempPath),
             mimetype: 'audio/mpeg',
             ptt: false,
-            caption: `🎵 ${music.title || 'AI Music'}\n💖 Powered by AHMED XMD`
+            caption: `🎵 ${music.title || 'AI Music'}\n Powered by AHMED XMD`
         }, { quoted: mek });
 
         // ── Clean up ──
@@ -170,7 +173,7 @@ mishu({
 
         // ── Update wait message ──
         try {
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 text: girlBox('🎵 MUSIC GENERATED', [
                     ['✅', 'Status', 'Complete!'],
                     ['🎶', 'Title', music.title || 'AI Music'],
@@ -180,7 +183,7 @@ mishu({
             });
         } catch (e) {}
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('AIMusic Error:', error);
@@ -193,7 +196,7 @@ mishu({
             reply(`Error: ${error.message}`);
         }
         
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
@@ -201,25 +204,25 @@ mishu({
 // 🎵 AI MUSIC WITH LYRICS COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "aimusiclyrics",
     alias: ["musiclyrics", "lyricsmusic", "songai"],
     desc: "Generate AI music with custom lyrics",
     category: "ai",
     react: "🎶",
     filename: __filename
-}, async (mishu, mek, m, { from, text, reply, sender }) => {
+}, async (xmd, mek, m, { from, text, reply, sender }) => {
     try {
         if (!text) {
             return reply(girlBox('🎶 AI MUSIC WITH LYRICS', [
                 ['📌', 'Usage', '.aimusiclyrics <lyrics>'],
-                ['💖', 'Example', '.aimusiclyrics Yo! This is my song...'],
+                ['', 'Example', '.aimusiclyrics Yo! This is my song...'],
                 ['🎵', 'Style', 'Rock, Rap, Pop, Electronic']
             ]));
         }
 
         // ── Loading ──
-        await mishu.sendMessage(from, { react: { text: '🎶', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '🎶', key: mek.key } });
 
         // ── Build prompt with style ──
         const lyrics = text.trim();
@@ -276,7 +279,7 @@ mishu({
         const fileSizeKB = (stats.size / 1024).toFixed(2);
 
         // ── Send ──
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             audio: fs.readFileSync(tempPath),
             mimetype: 'audio/mpeg',
             ptt: false,
@@ -292,12 +295,12 @@ mishu({
             fs.unlinkSync(tempPath);
         } catch (e) {}
 
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('AIMusicLyrics Error:', error);
         reply(`Error: ${error.message}`);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
@@ -305,33 +308,33 @@ mishu({
 // 🎵 AI MUSIC STYLES LIST
 // ============================================
 
-mishu({
+xmd({
     pattern: "musicstyles",
     alias: ["aistyles", "musicgenres"],
     desc: "Show AI music styles",
     category: "ai",
     react: "🎼",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     try {
         const styles = `
 ╭────────────────────◇
 │ AHMED XMD
 │  ✌︎㋡━━━━━━━━━✌︎㋡
-│ ✿ 🎸 Rock - Heavy beats
-│ ✿ 🎤 Rap - Hip hop flow
-│ ✿ 🎹 Pop - Catchy melodies
-│ ✿ 🎧 Electronic - Synth vibes
-│ ✿ 🎻 Classical - Orchestra
-│ ✿ 🎷 Jazz - Smooth tunes
-│ ✿ 🎵 Lo-fi - Chill beats
-│ ✿ 🎶 Ambient - Relaxing
-│ ✿ ━━━━━━━━━━━━━━━✿
-│ ✿ 📌 *Usage Examples:*
-│ ✿ .aimusic rock song
-│ ✿ .aimusic rap beat
-│ ✿ .aimusic lofi chill
-│ ✿ .aimusiclyrics [lyrics]
+│ 🎸 Rock - Heavy beats
+│ 🎤 Rap - Hip hop flow
+│ 🎹 Pop - Catchy melodies
+│ 🎧 Electronic - Synth vibes
+│ 🎻 Classical - Orchestra
+│ 🎷 Jazz - Smooth tunes
+│ 🎵 Lo-fi - Chill beats
+│ 🎶 Ambient - Relaxing
+│ ━━━━━━━━━━━━━━━✿
+│ 📌 *Usage Examples:*
+│ .aimusic rock song
+│ .aimusic rap beat
+│ .aimusic lofi chill
+│ .aimusiclyrics [lyrics]
 ╰────────────────────○
 
 > 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
@@ -345,4 +348,4 @@ mishu({
     }
 });
 
-console.log('AI MUSIC GENERATOR plugin loaded! 💖');
+console.log('AI MUSIC GENERATOR plugin loaded!');

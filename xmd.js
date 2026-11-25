@@ -1,11 +1,14 @@
+// ============================================================
+// AHMED XMD — xmd.js
+// ============================================================
 var commands = [];
 
-function mishu(info, func) {
+function xmd(info, func) {
     var data = info;
     data.function = func;
     
     // Si pas de pattern, on utilise cmdname
-    if (!data.pattern && data.mishuname) data.pattern = data.mishuname;
+    if (!data.pattern && data.xmdname) data.pattern = data.xmdname;
     
     if (!data.alias) data.alias = [];
     if (!data.dontAddCommandList) data.dontAddCommandList = false;
@@ -18,9 +21,9 @@ function mishu(info, func) {
 }
 
 module.exports = {
-    mishu,
-    AddCommand: mishu,
-    Function: mishu,
+    xmd,
+    AddCommand: xmd,
+    Function: xmd,
     commands,
 };
 

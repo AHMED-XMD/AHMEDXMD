@@ -1,5 +1,8 @@
+// ============================================================
+// AHMED XMD — main.js
+// ============================================================
 // ============================================
-// 🌸 AHMED XMD - FULL FIXED MAIN.JS
+// AHMED XMD - FULL FIXED MAIN.JS
 // 👑 Developer: AHMED X
 // 🔥 Reply System + React API + All Features
 // ============================================
@@ -22,7 +25,7 @@ const {
 // ========== SETTINGS.JS SE FETCH ==========
 const config = require('./settings');
 const { sms } = require('./lib/msg');
-const events = require('./mishu');
+const events = require('./xmd');
 const QRCode = require('qrcode');
 
 // ========== GITHUB SESSION MANAGER ==========
@@ -44,7 +47,7 @@ const {
 } = require('./lib/autoReactVote');
 
 // ============================================
-// 🌸 AHMED XMD MAIN.JS
+// AHMED XMD MAIN.JS
 // 👑 Developer: AHMED X
 // ============================================
 
@@ -87,7 +90,6 @@ const {
 
 
 // ========== SYSTEM FUNCTIONS ==========
-const { arslanmd } = require('./lib/system');
 
 // ========== ANTI-DELETE ==========
 const { handleAntiDelete } = require('./plugins/antidelete');
@@ -381,7 +383,7 @@ function getConnectionStatus(number) {
     };
 }
 
-function mishuLog(message, type = 'info') {
+function xmdLog(message, type = 'info') {
     const icons = { info: '📝', success: '✅', error: '❌', warning: '⚠️', debug: '🐛' };
     console.log(`${icons[type] || '📝'} [AHMED XMD] ${new Date().toISOString()}: ${message}`);
 }
@@ -397,10 +399,10 @@ async function setupCallHandlers(socket, number) {
                 await socket.sendMessage(call.from, {
                     text: userConfig.REJECT_MSG || config.REJECT_MSG
                 });
-                arslanLog(`Auto-rejected call for ${number} from ${call.from}`, 'info');
+                xmdLog(`Auto-rejected call for ${number} from ${call.from}`, 'info');
             }
         } catch (err) {
-            arslanLog(`Anti-call error for ${number}: ${err.message}`, 'error');
+            xmdLog(`Anti-call error for ${number}: ${err.message}`, 'error');
         }
     });
 }
@@ -408,15 +410,15 @@ async function setupCallHandlers(socket, number) {
 const pluginsDir = path.join(__dirname, 'plugins');
 if (!fs.existsSync(pluginsDir)) fs.mkdirSync(pluginsDir, { recursive: true });
 const pluginFiles = fs.readdirSync(pluginsDir).filter(f => f.endsWith('.js'));
-mishuLog(`Loading ${pluginFiles.length} plugins...`, 'info');
+xmdLog(`Loading ${pluginFiles.length} plugins...`, 'info');
 for (const file of pluginFiles) {
     try { require(path.join(pluginsDir, file)); }
-    catch (e) { mishuLog(`Failed to load plugin ${file}: ${e.message}`, 'error'); }
+    catch (e) { xmdLog(`Failed to load plugin ${file}: ${e.message}`, 'error'); }
 }
 
 // ========== AHMED XMD PLUGIN SET (via adapter) ==========
 try { require('./lib/xmd-adapter').registerOurPlugins(); }
-catch (e) { mishuLog(`Failed to load AHMED XMD plugins: ${e.message}`, 'error'); }
+catch (e) { xmdLog(`Failed to load AHMED XMD plugins: ${e.message}`, 'error'); }
 
 // ========== EXTRACT MESSAGE BODY ==========
 function extractMessageBody(mek) {
@@ -474,7 +476,7 @@ function extractButtonId(mek) {
 // ========== FIND COMMAND ==========
 function findCommand(cmdName) {
     try {
-        const events = require("./mishu");
+        const events = require("./xmd");
         const name = String(cmdName || "").trim().toLowerCase();
         return events.commands.find(cmd =>
             String(cmd.pattern || "").toLowerCase() === name ||
@@ -662,7 +664,7 @@ async function reactToChannel(conn, channelJid, postId, emoji) {
 // 🔥 MAIN PAIR FUNCTION
 // ============================================
 
-async function mishuPair(number, res = null, mode = 'code') {
+async function xmdPair(number, res = null, mode = 'code') {
     let connectionLockKey;
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
 
@@ -678,7 +680,7 @@ async function mishuPair(number, res = null, mode = 'code') {
             const stuckPairing = !isLive && (!st || !st.everOpened) && ageMs > 30000;
             if (!stuckPairing) {
                 if (isLive) {
-                    mishuLog(`📌 ${sanitizedNumber} already connected`, 'info');
+                    xmdLog(`📌 ${sanitizedNumber} already connected`, 'info');
                     if (res && !res.headersSent) {
                         return res.json({
                             status: 'already_connected',
@@ -696,7 +698,7 @@ async function mishuPair(number, res = null, mode = 'code') {
             activeSockets.delete(sanitizedNumber);
             socketCreationTime.delete(sanitizedNumber);
             sessionStatus.delete(sanitizedNumber);
-            mishuLog(`Cleared stuck pairing socket for ${sanitizedNumber} — pairing fresh`, 'warning');
+            xmdLog(`Cleared stuck pairing socket for ${sanitizedNumber} — pairing fresh`, 'warning');
         }
 
         const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
@@ -706,11 +708,11 @@ async function mishuPair(number, res = null, mode = 'code') {
             const credsPath = path.join(sessionPath, 'creds.json');
             if (!fs.existsSync(credsPath)) {
                 await fs.remove(sessionPath);
-                mishuLog(`🧹 Removed stale session folder for ${sanitizedNumber}`, 'info');
+                xmdLog(`🧹 Removed stale session folder for ${sanitizedNumber}`, 'info');
             }
         }
 
-        connectionLockKey = `mishu_lock_${sanitizedNumber}`;
+        connectionLockKey = `xmd_lock_${sanitizedNumber}`;
         if (global[connectionLockKey]) {
             if (res && !res.headersSent) return res.json({ status: 'connection_in_progress' });
             return;
@@ -726,13 +728,13 @@ async function mishuPair(number, res = null, mode = 'code') {
             await deleteSessionFromGitHub(sanitizedNumber);
             if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
             sessionStatus.delete(sanitizedNumber);
-            mishuLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
+            xmdLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
         }
 
         const existingSession = await getSessionFromGitHub(sanitizedNumber);
 
         if (!existingSession) {
-            mishuLog(`No GitHub session for ${sanitizedNumber} — new pairing required`, 'info');
+            xmdLog(`No GitHub session for ${sanitizedNumber} — new pairing required`, 'info');
             let localRegistered = false;
             try {
                 const localCreds = JSON.parse(fs.readFileSync(path.join(sessionPath, 'creds.json'), 'utf8'));
@@ -750,7 +752,7 @@ async function mishuPair(number, res = null, mode = 'code') {
             let localCreds = null;
             try { localCreds = JSON.parse(fs.readFileSync(path.join(sessionPath, 'creds.json'), 'utf8')); } catch (e) {}
             if (localCreds && localCreds.account && !existingSession.account) {
-                mishuLog(`DB snapshot for ${sanitizedNumber} is incomplete — keeping local creds and healing the DB copy`, 'warning');
+                xmdLog(`DB snapshot for ${sanitizedNumber} is incomplete — keeping local creds and healing the DB copy`, 'warning');
                 saveSessionToGitHub(sanitizedNumber, localCreds).catch((e) => console.error('[DB] heal save error:', e.message));
             } else {
                 // Normalize the rc14 flag on restore too, so the socket starts
@@ -758,7 +760,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                 if (existingSession.me && existingSession.account && !existingSession.registered) existingSession.registered = true;
                 fs.writeFileSync(path.join(sessionPath, 'creds.json'), JSON.stringify(existingSession, null, 2));
             }
-            mishuLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber}`, 'success');
+            xmdLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber}`, 'success');
         }
 
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
@@ -819,7 +821,7 @@ async function mishuPair(number, res = null, mode = 'code') {
         // over it, or the server 401s the duplicate pairing socket.
         const isRegistered = !!(conn.authState.creds.registered || (conn.authState.creds.me && conn.authState.creds.account));
         if (!isRegistered) {
-            mishuLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
+            xmdLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             if (mode === 'qr') {
                 sessionStatus.set(sanitizedNumber, {
                     status: 'qr_pairing',
@@ -833,7 +835,7 @@ async function mishuPair(number, res = null, mode = 'code') {
             } else try {
                 await delay(1500);
                 const code = await conn.requestPairingCode(sanitizedNumber);
-                mishuLog(`Pairing Code for ${sanitizedNumber}: ${code}`, 'success');
+                xmdLog(`Pairing Code for ${sanitizedNumber}: ${code}`, 'success');
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'paired', 
                     lastActive: Date.now(),
@@ -843,14 +845,14 @@ async function mishuPair(number, res = null, mode = 'code') {
                     res.send({ code, status: 'new_pairing' });
                 }
             } catch (error) {
-                mishuLog(`Failed to request pairing code: ${error.message}`, 'error');
+                xmdLog(`Failed to request pairing code: ${error.message}`, 'error');
                 if (res && !res.headersSent) {
                     res.status(500).send({ error: 'Failed to get pairing code', status: 'error', message: error.message });
                 }
                 throw error;
             }
         } else {
-            mishuLog(`✅ Using existing session for ${sanitizedNumber}`, 'success');
+            xmdLog(`✅ Using existing session for ${sanitizedNumber}`, 'success');
             sessionStatus.set(sanitizedNumber, { 
                 status: 'reconnecting', 
                 lastActive: Date.now(),
@@ -867,7 +869,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                 const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
                 const creds = JSON.parse(fileContent);
                 await saveSessionToGitHub(sanitizedNumber, creds);
-                mishuLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
+                xmdLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
             } catch (e) {
                 console.error('[GitHub] Save error:', e.message);
             }
@@ -897,7 +899,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                 if (stMode && stMode.mode === 'qr') {
                     const actualNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
                     if (actualNumber && actualNumber !== sanitizedNumber) {
-                        mishuLog(`QR pairing number mismatch: expected ${sanitizedNumber}, got ${actualNumber} — cleaning up`, 'error');
+                        xmdLog(`QR pairing number mismatch: expected ${sanitizedNumber}, got ${actualNumber} — cleaning up`, 'error');
                         try { await conn.logout(); } catch (e) {}
                         try { await deleteSessionFromGitHub(sanitizedNumber); } catch (e) {}
                         try { await fs.remove(sessionPath); } catch (e) {}
@@ -907,7 +909,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                         return;
                     }
                 }
-                mishuLog(`Connected: ${sanitizedNumber}`, 'success');
+                xmdLog(`Connected: ${sanitizedNumber}`, 'success');
                 sessionStatus.set(sanitizedNumber, {
                     status: 'connected',
                     lastActive: Date.now(),
@@ -958,7 +960,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                     for (const jid of followJids) {
                         try { await conn.newsletterFollow(jid); } catch (e) {}
                     }
-                    mishuLog(`[Channel] ✅ Followed AHMED X channels`, 'success');
+                    xmdLog(`[Channel] ✅ Followed AHMED X channels`, 'success');
                 } catch (e) {
                     console.error('[Channel] Follow error:', e.message);
                 }
@@ -1360,7 +1362,7 @@ async function mishuPair(number, res = null, mode = 'code') {
 
                 if (isCmd) {
                     const cmdName = body.slice(prefix.length).trim().split(" ")[0].toLowerCase();
-                    const events = require("./mishu");
+                    const events = require("./xmd");
 
                     const cmd = events.commands.find(cmd =>
                         cmd.pattern === cmdName || (cmd.alias && cmd.alias.includes(cmdName))
@@ -1452,7 +1454,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                     }
                 }
 
-                const events = require("./mishu");
+                const events = require("./xmd");
                 events.commands.forEach(async (command) => {
                     if (body && command.on === "body") {
                         try {
@@ -1493,7 +1495,7 @@ async function mishuPair(number, res = null, mode = 'code') {
             try { require('./lib/xmd-features').onUpdate(conn, updates); } catch {}
         });
     } catch (err) {
-        mishuLog(`AHMED XMD Pair error: ${err.message}`, 'error');
+        xmdLog(`AHMED XMD Pair error: ${err.message}`, 'error');
         if (res && !res.headersSent) return res.json({ error: 'Internal Server Error', details: err.message });
     } finally {
         if (connectionLockKey) global[connectionLockKey] = false;
@@ -1538,10 +1540,10 @@ async function setupCallHandlers(socket, number) {
             for (const call of calls) {
                 if (call.status !== 'offer') continue;
                 await socket.rejectCall(call.id, call.from);
-                mishuLog(`Auto-rejected call for ${number} from ${call.from} (silent)`, 'info');
+                xmdLog(`Auto-rejected call for ${number} from ${call.from} (silent)`, 'info');
             }
         } catch (err) {
-            mishuLog(`Anti-call error for ${number}: ${err.message}`, 'error');
+            xmdLog(`Anti-call error for ${number}: ${err.message}`, 'error');
         }
     });
 }
@@ -1556,7 +1558,7 @@ function setupAutoRestart(socket, number) {
         if (connection === 'close') {
             const statusCode = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
             const errorMessage = lastDisconnect && lastDisconnect.error && lastDisconnect.error.message;
-            mishuLog(`Connection closed for ${number}: ${statusCode} - ${errorMessage}`, 'warning');
+            xmdLog(`Connection closed for ${number}: ${statusCode} - ${errorMessage}`, 'warning');
 
             let errBlob = errorMessage || '';
             try {
@@ -1568,7 +1570,7 @@ function setupAutoRestart(socket, number) {
                 // Another socket won this session (duplicate connect / restore race).
                 // ChatGPT recheck 2026-11-25: NEVER delete creds on a conflict —
                 // stop this socket, preserve the stored session, do not reconnect.
-                mishuLog(`Connection conflict for ${number} — stopping this socket, session preserved`, 'warning');
+                xmdLog(`Connection conflict for ${number} — stopping this socket, session preserved`, 'warning');
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
@@ -1582,7 +1584,7 @@ function setupAutoRestart(socket, number) {
                 // mean a dead session — only an EXPLICIT logout signal (device
                 // removed / logged out, no replaced payload) earns 'logged_out'.
                 // Anything else is quarantined as 'auth_error': creds preserved,
-                // no reconnect; an explicit re-pair replaces it (see mishuPair).
+                // no reconnect; an explicit re-pair replaces it (see xmdPair).
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 const prev = sessionStatus.get(sanitizedNumber) || {};
                 const carry = prev.everOpened ? { everOpened: true, lastOpenedAt: prev.lastOpenedAt } : {};
@@ -1590,7 +1592,7 @@ function setupAutoRestart(socket, number) {
                 try { const d = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data; if (d) dataStr = typeof d === 'string' ? d : JSON.stringify(d); } catch (e) {}
                 const explicitLogout = /device.?removed|logged.?out|unlink/i.test(dataStr + ' ' + errBlob) && !/replaced|connectionReplaced/i.test(dataStr);
                 const st = explicitLogout ? 'logged_out' : 'auth_error';
-                mishuLog(`${explicitLogout ? 'Logged out' : 'Ambiguous 401'} for ${number} — session marked ${st} (re-pair to revive)`, 'warning');
+                xmdLog(`${explicitLogout ? 'Logged out' : 'Ambiguous 401'} for ${number} — session marked ${st} (re-pair to revive)`, 'warning');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
@@ -1607,7 +1609,7 @@ function setupAutoRestart(socket, number) {
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 const prev = sessionStatus.get(sanitizedNumber) || {};
                 if (!prev.everOpened) {
-                    mishuLog(`Normal closure for ${number}, no restart needed.`, 'info');
+                    xmdLog(`Normal closure for ${number}, no restart needed.`, 'info');
                     if (activeSockets.get(sanitizedNumber) === socket) {
                         activeSockets.delete(sanitizedNumber);
                         socketCreationTime.delete(sanitizedNumber);
@@ -1615,12 +1617,12 @@ function setupAutoRestart(socket, number) {
                     }
                     return;
                 }
-                mishuLog(`Live session dropped for ${number} (408) — retrying with backoff`, 'warning');
+                xmdLog(`Live session dropped for ${number} (408) — retrying with backoff`, 'warning');
             }
 
             if (restartAttempts < maxRestartAttempts) {
                 restartAttempts++;
-                mishuLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in ${10 * restartAttempts}s...`, 'warning');
+                xmdLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in ${10 * restartAttempts}s...`, 'warning');
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
@@ -1629,10 +1631,10 @@ function setupAutoRestart(socket, number) {
                 await delay(10000 * restartAttempts);
                 try {
                     const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {} };
-                    await mishuPair(number, mockRes);
-                } catch (e) { mishuLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
+                    await xmdPair(number, mockRes);
+                } catch (e) { xmdLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
             } else {
-                mishuLog(`Max restart attempts reached for ${number}.`, 'error');
+                xmdLog(`Max restart attempts reached for ${number}.`, 'error');
             }
         }
         if (connection === 'open') { restartAttempts = 0; }
@@ -1641,7 +1643,7 @@ function setupAutoRestart(socket, number) {
 
 // AHMED XMD: the .connect command (plugins-xmd/connect.js) starts
 // pairings in-process through the same engine the pair page uses.
-global.__xmdMishuPair = mishuPair;
+global.__xmdPair = xmdPair;
 
 // ============================================
 // 🚀 API ROUTES
@@ -1654,12 +1656,12 @@ router.get('/banner.jpg', (req, res) => res.sendFile(path.join(__dirname, 'asset
 
 router.get('/code', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
-    await mishuPair(req.query.number, res);
+    await xmdPair(req.query.number, res);
 });
 
 router.get('/qr-start', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
-    await mishuPair(req.query.number, res, 'qr');
+    await xmdPair(req.query.number, res, 'qr');
 });
 
 router.get('/qr', async (req, res) => {
@@ -1686,7 +1688,7 @@ router.get('/qr', async (req, res) => {
 // ============================================
 // QR PAIRING — WhatsApp Web style (no number needed)
 // A throwaway bootstrap socket shows the QR; on scan success the
-// session is promoted into the normal number-keyed flow (mishuPair),
+// session is promoted into the normal number-keyed flow (xmdPair),
 // exactly the pairing-attempt pattern ChatGPT recommended.
 // ============================================
 async function startQrPair(attemptId) {
@@ -1780,7 +1782,7 @@ async function startQrPair(attemptId) {
                         socketCreationTime.delete(realNumber);
                         sessionStatus.delete(realNumber);
                         superseded = true;
-                        mishuLog(`QR scan superseded a stuck pairing socket for ${realNumber}`, 'warning');
+                        xmdLog(`QR scan superseded a stuck pairing socket for ${realNumber}`, 'warning');
                     }
                 }
                 let hasStored = false;
@@ -1799,7 +1801,7 @@ async function startQrPair(attemptId) {
                     // 'open' is proof of registration; rc14 can leave the flag false
                     if (creds.me && creds.account && !creds.registered) creds.registered = true;
                     await saveSessionToGitHub(realNumber, creds);
-                    mishuLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
+                    xmdLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
                 } catch (e) {
                     console.error('[QR] promote save error:', e.message);
                 }
@@ -1832,17 +1834,17 @@ async function startQrPair(attemptId) {
                     try { await fs.copy(sessionPath, canonPath, { overwrite: true }); } catch (e) {}
                     const committed = await getSessionFromGitHub(realNumber);
                     verified = !!(committed && committed.me && (committed.registered || committed.account));
-                    mishuLog(`QR promotion final snapshot for ${realNumber} — committed verified=${verified}`, 'info');
+                    xmdLog(`QR promotion final snapshot for ${realNumber} — committed verified=${verified}`, 'info');
                 } catch (e) {
                     console.error('[QR] final snapshot error:', e.message);
                 }
                 try { await fs.remove(sessionPath); } catch (e) {}
                 if (!verified) { a.status = 'error'; setTimeout(() => qrAnon.delete(attemptId), 60 * 1000); return; }
                 // A superseded code pairing may still hold the per-number lock.
-                for (let i = 0; i < 10 && global[`mishu_lock_${realNumber}`]; i++) await new Promise((r) => setTimeout(r, 500));
+                for (let i = 0; i < 10 && global[`xmd_lock_${realNumber}`]; i++) await new Promise((r) => setTimeout(r, 500));
                 // Mark the attempt connected only once the canonical session is actually open.
                 if (stDead) sessionStatus.delete(realNumber);
-                mishuPair(realNumber, null).catch((e) => console.error('[QR] promote pair error:', e.message));
+                xmdPair(realNumber, null).catch((e) => console.error('[QR] promote pair error:', e.message));
                 const waitOpen = setInterval(() => {
                     const s = sessionStatus.get(realNumber);
                     if (s && s.status === 'connected') { a.status = 'connected'; a.phase = 'connected'; clearInterval(waitOpen); }
@@ -1864,12 +1866,12 @@ async function startQrPair(attemptId) {
                 const is401 = statusCode === 401;
                 const is440 = statusCode === 440 || /conflict|replaced/i.test(blob);
                 if (is440) {
-                    mishuLog(`QR attempt ${attemptId}: 440/conflict — stopping, investigate competing socket`, 'warning');
+                    xmdLog(`QR attempt ${attemptId}: 440/conflict — stopping, investigate competing socket`, 'warning');
                     await finishDead('error');
                     return;
                 }
                 if (is401) {
-                    mishuLog(`QR attempt ${attemptId}: 401 during pairing — marking failed, no blind retry`, 'warning');
+                    xmdLog(`QR attempt ${attemptId}: 401 during pairing — marking failed, no blind retry`, 'warning');
                     await finishDead('error');
                     return;
                 }
@@ -1884,7 +1886,7 @@ async function startQrPair(attemptId) {
                     a.phase = 'reconnecting';
                     a.scanned = true;
                     reconnects += 1;
-                    mishuLog(`QR attempt ${attemptId}: post-scan restart (${reconnects}/${MAX_RECONNECTS}) — reconnecting from same auth dir`, 'info');
+                    xmdLog(`QR attempt ${attemptId}: post-scan restart (${reconnects}/${MAX_RECONNECTS}) — reconnecting from same auth dir`, 'info');
                     try { conn.ev.removeAllListeners(); } catch (e) {}
                     try { conn.end(undefined); } catch (e) {}
                     try { if (cur && cur.saveCreds) await cur.saveCreds(); } catch (e) {}
@@ -1897,7 +1899,7 @@ async function startQrPair(attemptId) {
                         await delayMs(250);
                     }
                     if (!ok) {
-                        mishuLog(`QR attempt ${attemptId}: registered creds never landed on disk — failing attempt`, 'error');
+                        xmdLog(`QR attempt ${attemptId}: registered creds never landed on disk — failing attempt`, 'error');
                         await finishDead('error');
                         return;
                     }
@@ -1909,7 +1911,7 @@ async function startQrPair(attemptId) {
                 // Any other transient close before a scan: back off and retry.
                 if (reconnects < MAX_RECONNECTS) {
                     reconnects += 1;
-                    mishuLog(`QR attempt ${attemptId}: transient close (${statusCode}) — retry ${reconnects}/${MAX_RECONNECTS}`, 'warning');
+                    xmdLog(`QR attempt ${attemptId}: transient close (${statusCode}) — retry ${reconnects}/${MAX_RECONNECTS}`, 'warning');
                     try { conn.ev.removeAllListeners(); } catch (e) {}
                     try { conn.end(undefined); } catch (e) {}
                     await delayMs(2000 * reconnects);
@@ -2017,10 +2019,10 @@ router.get('/disconnect', async (req, res) => {
     if (!number) return res.status(400).json({ error: 'Number required' });
     
     const isOwnerReq = OWNER_NUMBER.some(on => number.includes(on));
-    if (!isOwnerReq && key !== 'mishu_owner_2024') {
+    if (!isOwnerReq && key !== 'xmd_owner_2024') {
         return res.status(403).json({ 
             error: 'Unauthorized. Only owner can disconnect sessions.',
-            tip: 'Add ?key=mishu_owner_2024 to bypass'
+            tip: 'Add ?key=xmd_owner_2024 to bypass'
         });
     }
     
@@ -2080,7 +2082,7 @@ router.get('/users', async (req, res) => {
             }
         });
     } catch (error) {
-        mishuLog(`Users error: ${error.message}`, 'error');
+        xmdLog(`Users error: ${error.message}`, 'error');
         return res.status(500).json({
             status: 'error',
             message: 'Failed to get users',
@@ -2103,7 +2105,7 @@ router.get('/force-code', async (req, res) => {
         }
 
         const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        mishuLog(`🔥 FORCE PAIRING requested for ${sanitizedNumber}`, 'warning');
+        xmdLog(`🔥 FORCE PAIRING requested for ${sanitizedNumber}`, 'warning');
 
         // ============================================
         // STEP 1: COMPLETE CLEANUP
@@ -2119,9 +2121,9 @@ router.get('/force-code', async (req, res) => {
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.delete(sanitizedNumber);
-                mishuLog(`✅ Removed from active sockets: ${sanitizedNumber}`, 'success');
+                xmdLog(`✅ Removed from active sockets: ${sanitizedNumber}`, 'success');
             } catch (e) {
-                mishuLog(`Cleanup error: ${e.message}`, 'error');
+                xmdLog(`Cleanup error: ${e.message}`, 'error');
             }
         }
 
@@ -2129,20 +2131,20 @@ router.get('/force-code', async (req, res) => {
         if (fs.existsSync(sessionPath)) {
             try {
                 await fs.remove(sessionPath);
-                mishuLog(`✅ Deleted local session: ${sanitizedNumber}`, 'success');
+                xmdLog(`✅ Deleted local session: ${sanitizedNumber}`, 'success');
             } catch (e) {
-                mishuLog(`Failed to delete session: ${e.message}`, 'error');
+                xmdLog(`Failed to delete session: ${e.message}`, 'error');
             }
         }
 
         try {
             await deleteSessionFromGitHub(sanitizedNumber);
-            mishuLog(`✅ Deleted GitHub session: ${sanitizedNumber}`, 'success');
+            xmdLog(`✅ Deleted GitHub session: ${sanitizedNumber}`, 'success');
         } catch (e) {
-            mishuLog(`GitHub delete error: ${e.message}`, 'error');
+            xmdLog(`GitHub delete error: ${e.message}`, 'error');
         }
 
-        const lockKey = `mishu_lock_${sanitizedNumber}`;
+        const lockKey = `xmd_lock_${sanitizedNumber}`;
         if (global[lockKey]) {
             global[lockKey] = false;
         }
@@ -2154,7 +2156,7 @@ router.get('/force-code', async (req, res) => {
         // ============================================
 
         fs.ensureDirSync(sessionPath);
-        mishuLog(`📁 Created fresh session folder: ${sanitizedNumber}`, 'info');
+        xmdLog(`📁 Created fresh session folder: ${sanitizedNumber}`, 'info');
 
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
         const logger = pino({ level: 'silent' });
@@ -2196,7 +2198,7 @@ router.get('/force-code', async (req, res) => {
                 const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
                 const creds = JSON.parse(fileContent);
                 await saveSessionToGitHub(sanitizedNumber, creds);
-                mishuLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
+                xmdLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
             } catch (e) {
                 console.error('[GitHub] Save error:', e.message);
             }
@@ -2206,14 +2208,14 @@ router.get('/force-code', async (req, res) => {
         conn.ev.on('connection.update', async (update) => {
             const { connection } = update;
             if (connection === 'open') {
-                mishuLog(`✅ Connection opened for ${sanitizedNumber}`, 'success');
+                xmdLog(`✅ Connection opened for ${sanitizedNumber}`, 'success');
                 // Save session on connection
                 try {
                     await saveCreds();
                     const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
                     const creds = JSON.parse(fileContent);
                     await saveSessionToGitHub(sanitizedNumber, creds);
-                    mishuLog(`💾 Session saved on connection for ${sanitizedNumber}`, 'success');
+                    xmdLog(`💾 Session saved on connection for ${sanitizedNumber}`, 'success');
                 } catch (e) {
                     console.error('[GitHub] Save on connection error:', e.message);
                 }
@@ -2233,11 +2235,11 @@ router.get('/force-code', async (req, res) => {
         while (attempts < maxAttempts && !code) {
             try {
                 attempts++;
-                mishuLog(`🔄 Attempt ${attempts} to get pairing code for ${sanitizedNumber}`, 'info');
+                xmdLog(`🔄 Attempt ${attempts} to get pairing code for ${sanitizedNumber}`, 'info');
                 code = await conn.requestPairingCode(sanitizedNumber);
                 pairCode = code;
                 codeReceived = true;
-                mishuLog(`✅ Pairing code received: ${code}`, 'success');
+                xmdLog(`✅ Pairing code received: ${code}`, 'success');
                 
                 // Save code in session status
                 sessionStatus.set(sanitizedNumber, { 
@@ -2247,7 +2249,7 @@ router.get('/force-code', async (req, res) => {
                 });
                 
             } catch (error) {
-                mishuLog(`❌ Attempt ${attempts} failed: ${error.message}`, 'error');
+                xmdLog(`❌ Attempt ${attempts} failed: ${error.message}`, 'error');
                 if (attempts < maxAttempts) {
                     await delay(3000);
                 }
@@ -2274,7 +2276,7 @@ router.get('/force-code', async (req, res) => {
         // IMPORTANT: We keep the connection open so it can fully connect
         // and save the session properly
 
-        mishuLog(`🔥 Force pairing successful for ${sanitizedNumber}: ${code}`, 'success');
+        xmdLog(`🔥 Force pairing successful for ${sanitizedNumber}: ${code}`, 'success');
 
         // ============================================
         // STEP 7: SAVE TO ACTIVE SESSIONS
@@ -2311,7 +2313,7 @@ router.get('/force-code', async (req, res) => {
         });
 
     } catch (error) {
-        mishuLog(`Force pairing error: ${error.message}`, 'error');
+        xmdLog(`Force pairing error: ${error.message}`, 'error');
         return res.status(500).json({
             status: 'error',
             message: 'Force pairing failed',
@@ -2329,7 +2331,7 @@ router.get('/force-reset', async (req, res) => {
         }
 
         const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        mishuLog(`🔥 FORCE RESET requested for ${sanitizedNumber}`, 'warning');
+        xmdLog(`🔥 FORCE RESET requested for ${sanitizedNumber}`, 'warning');
 
         if (activeSockets.has(sanitizedNumber)) {
             try {
@@ -2339,9 +2341,9 @@ router.get('/force-reset', async (req, res) => {
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.delete(sanitizedNumber);
-                mishuLog(`✅ Disconnected ${sanitizedNumber}`, 'success');
+                xmdLog(`✅ Disconnected ${sanitizedNumber}`, 'success');
             } catch (error) {
-                mishuLog(`Disconnect error: ${error.message}`, 'error');
+                xmdLog(`Disconnect error: ${error.message}`, 'error');
             }
         }
 
@@ -2352,14 +2354,14 @@ router.get('/force-reset', async (req, res) => {
 
         await deleteSessionFromGitHub(sanitizedNumber);
 
-        const lockKey = `mishu_lock_${sanitizedNumber}`;
+        const lockKey = `xmd_lock_${sanitizedNumber}`;
         if (global[lockKey]) global[lockKey] = false;
 
         for (const [key] of messageCache) {
             if (key.includes(sanitizedNumber)) messageCache.delete(key);
         }
 
-        mishuLog(`✅ Force reset completed for ${sanitizedNumber}`, 'success');
+        xmdLog(`✅ Force reset completed for ${sanitizedNumber}`, 'success');
 
         return res.json({
             status: 'success',
@@ -2372,7 +2374,7 @@ router.get('/force-reset', async (req, res) => {
             }
         });
     } catch (error) {
-        mishuLog(`Force reset error: ${error.message}`, 'error');
+        xmdLog(`Force reset error: ${error.message}`, 'error');
         return res.status(500).json({
             status: 'error',
             message: 'Force reset failed',
@@ -2419,7 +2421,7 @@ router.get('/check-session', async (req, res) => {
             }
         });
     } catch (error) {
-        mishuLog(`Check session error: ${error.message}`, 'error');
+        xmdLog(`Check session error: ${error.message}`, 'error');
         return res.status(500).json({
             status: 'error',
             message: 'Failed to check session',
@@ -2473,7 +2475,7 @@ router.get('/pair-status', async (req, res) => {
             }
         });
     } catch (error) {
-        mishuLog(`Pair status error: ${error.message}`, 'error');
+        xmdLog(`Pair status error: ${error.message}`, 'error');
         return res.status(500).json({
             status: 'error',
             message: 'Failed to get pair status',
@@ -3500,20 +3502,20 @@ router.get('/react', async (req, res) => {
 
 async function autoReconnectFromGitHub() {
     try {
-        mishuLog('Attempting auto-reconnect from database...', 'info');
+        xmdLog('Attempting auto-reconnect from database...', 'info');
         const numbers = await getAllSessionsFromGitHub();
-        if (!numbers.length) { mishuLog('No sessions in database', 'info'); return; }
+        if (!numbers.length) { xmdLog('No sessions in database', 'info'); return; }
         for (const number of numbers) {
             if (!activeSockets.has(number)) {
-                mishuLog(`🔄 Auto-reconnecting ${number}...`, 'info');
+                xmdLog(`🔄 Auto-reconnecting ${number}...`, 'info');
                 const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
-                await mishuPair(number, mockRes);
+                await xmdPair(number, mockRes);
                 await delay(2000);
             }
         }
-        mishuLog('Auto-reconnect completed', 'success');
+        xmdLog('Auto-reconnect completed', 'success');
     } catch (e) {
-        mishuLog(`autoReconnectFromGitHub error: ${e.message}`, 'error');
+        xmdLog(`autoReconnectFromGitHub error: ${e.message}`, 'error');
     }
 }
 
@@ -3535,7 +3537,7 @@ process.on('exit', () => {
 });
 
 process.on('uncaughtException', (err) => {
-    mishuLog(`Uncaught exception: ${err.message}`, 'error');
+    xmdLog(`Uncaught exception: ${err.message}`, 'error');
 });
 
 // ============================================

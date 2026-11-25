@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/chr.js
+// ============================================================
 // ============================================
-// 🌸 CHANNEL REACT - AHMED XMD
+// CHANNEL REACT - AHMED XMD
 // 👑 Developer: AHMED X
 // 🔥 React to WhatsApp channel posts
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const { girlBox, girlHelp, girlError, girlSuccess } = require('../lib/style');
 const axios = require('axios');
 const config = require('../settings');
@@ -13,23 +16,23 @@ const config = require('../settings');
 // 📌 CHANNEL REACT COMMAND
 // ============================================
 
-mishu({
+xmd({
     pattern: "chr",
     alias: ["channelreacts", "creacts", "chreacts", "reactschannel"],
-    desc: "🌸 React to WhatsApp channel posts",
+    desc: "React to WhatsApp channel posts",
     category: "tools",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, args }) => {
+}, async (xmd, mek, m, { from, reply, args }) => {
     try {
         // ── Check args ──
         if (!args || args.length < 2) {
-            return reply(girlHelp('🌸 Cʜᴀɴɴᴇʟ Rᴇᴀᴄᴛ', [
+            return reply(girlHelp('Cʜᴀɴɴᴇʟ Rᴇᴀᴄᴛ', [
                 ['📌', 'Usage', '.chr <channel_link> <emoji1,emoji2>'],
-                ['💖', 'Example', '.chr https://whatsapp.com/channel/xxxx/137 👍,😍,❤️'],
-                ['💖', 'Example 2', '.chr https://whatsapp.com/channel/xxxx/123 ❤️,😂,🔥'],
+                ['', 'Example', '.chr https://whatsapp.com/channel/xxxx/137 👍,😍,❤️'],
+                ['', 'Example 2', '.chr https://whatsapp.com/channel/xxxx/123 ❤️,😂,🔥'],
                 ['📌', 'Options', 'count: all (default) or number'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]));
         }
 
@@ -55,8 +58,8 @@ mishu({
             } else {
                 return reply(girlHelp('❌ Eᴍᴏᴊɪ Rᴇǫᴜɪʀᴇᴅ', [
                     ['📌', 'Please provide', 'Emojis separated by comma'],
-                    ['💖', 'Example', '👍,😍,❤️'],
-                    ['👑', 'By', 'Ahmed XMD Queen']
+                    ['', 'Example', '👍,😍,❤️'],
+                    ['👑', 'By', 'AHMED XMD']
                 ]));
             }
         }
@@ -64,15 +67,15 @@ mishu({
         if (!link) {
             return reply(girlHelp('❌ Lɪɴᴋ Rᴇǫᴜɪʀᴇᴅ', [
                 ['📌', 'Please provide', 'WhatsApp channel link'],
-                ['💖', 'Example', 'https://whatsapp.com/channel/xxxx/123'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['', 'Example', 'https://whatsapp.com/channel/xxxx/123'],
+                ['👑', 'By', 'AHMED XMD']
             ]));
         }
 
         // ── Loading Reactions ──
         const loadEmojis = ['⏳', '🔄', '📤'];
         for (const e of loadEmojis) {
-            await mishu.sendMessage(from, { react: { text: e, key: mek.key } }).catch(() => {});
+            await xmd.sendMessage(from, { react: { text: e, key: mek.key } }).catch(() => {});
             await new Promise(resolve => setTimeout(resolve, 300));
         }
 
@@ -104,7 +107,7 @@ mishu({
         await reply(replyText);
 
         // ── Success reaction ──
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error('[CHR] Error:', error.message);
@@ -115,8 +118,8 @@ mishu({
         else if (error.response?.status === 429) errorMsg = 'Too many requests. Please wait.';
 
         reply(girlError(errorMsg));
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
-console.log('🌸 CHANNEL REACT (CHR) plugin loaded! 💖');
+console.log('CHANNEL REACT (CHR) plugin loaded!');

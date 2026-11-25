@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/bot-settings.js
+// ============================================================
 // ============================================
-// 🌸 AHMED XMD - BOT COMMANDS
+// AHMED XMD - BOT COMMANDS
 // 👑 Settings + Group Management
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // ============================================
 
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const config = require('../settings');
 const { sleep } = require('../lib/functions');
 
@@ -17,15 +20,15 @@ let warnings = {};
 // ============================================
 // 🔧 PREFIX COMMAND
 // ============================================
-mishu({
+xmd({
     pattern: "prefix",
     alias: ["setprefix"],
-    desc: "🌸 Change bot prefix",
+    desc: "Change bot prefix",
     category: "settings",
     react: "🔧",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕\n\nOnly owner can use this command.");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕\n\nOnly owner can use this command.");
 
     const newPrefix = args[0];
     if (!newPrefix) return reply("❌ Please provide a new prefix. Example: `.prefix !`");
@@ -37,14 +40,14 @@ mishu({
 // ============================================
 // 📌 MODE COMMAND
 // ============================================
-mishu({
+xmd({
     pattern: "mode",
-    desc: "🌸 Set bot mode",
+    desc: "Set bot mode",
     category: "settings",
     react: "📌",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     if (!args[0]) {
         return reply(`📌 Current mode: *${config.MODE || 'public'}*\n\nUsage: .mode private/public/groups/inbox`);
@@ -61,17 +64,17 @@ mishu({
 // ============================================
 // ⌨️ AUTO TYPING
 // ============================================
-mishu({
+xmd({
     pattern: "autotyping",
-    desc: "🌸 Enable/disable auto-typing",
+    desc: "Enable/disable auto-typing",
     category: "settings",
     react: "⌨️",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .autotyping on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .autotyping on/off");
 
     config.AUTO_TYPING = status === "on" ? "true" : "false";
     return reply(`✅ Auto typing ${status === "on" ? "enabled" : "disabled"}`);
@@ -80,58 +83,58 @@ mishu({
 // ============================================
 // 🟢 ALWAYS ONLINE
 // ============================================
-mishu({
+xmd({
     pattern: "alwaysonline",
-    desc: "🌸 Enable/disable always online",
+    desc: "Enable/disable always online",
     category: "settings",
     react: "🟢",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply, from }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply, from }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .alwaysonline on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .alwaysonline on/off");
 
     config.ALWAYS_ONLINE = status === "on" ? "true" : "false";
-    await mishu.sendPresenceUpdate(status === "on" ? "available" : "unavailable", from);
+    await xmd.sendPresenceUpdate(status === "on" ? "available" : "unavailable", from);
     return reply(`✅ Bot is now ${status === "on" ? "online" : "offline"}`);
 });
 
 // ============================================
 // 🎙️ AUTO RECORDING
 // ============================================
-mishu({
+xmd({
     pattern: "autorecording",
-    desc: "🌸 Enable/disable auto-recording",
+    desc: "Enable/disable auto-recording",
     category: "settings",
     react: "🎙️",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply, from }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply, from }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .autorecording on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .autorecording on/off");
 
     config.AUTO_RECORDING = status === "on" ? "true" : "false";
-    await mishu.sendPresenceUpdate(status === "on" ? "recording" : "available", from);
+    await xmd.sendPresenceUpdate(status === "on" ? "recording" : "available", from);
     return reply(`✅ Auto recording ${status === "on" ? "enabled" : "disabled"}`);
 });
 
 // ============================================
 // 👁️ AUTO SEEN
 // ============================================
-mishu({
+xmd({
     pattern: "autoseen",
     alias: ["autostatusview"],
-    desc: "🌸 Enable/disable auto status view",
+    desc: "Enable/disable auto status view",
     category: "settings",
     react: "👁️",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .autoseen on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .autoseen on/off");
 
     config.AUTO_STATUS_SEEN = status === "on" ? "true" : "false";
     return reply(`✅ Auto seen ${status === "on" ? "enabled" : "disabled"}`);
@@ -140,17 +143,17 @@ mishu({
 // ============================================
 // ❤️ STATUS REACT
 // ============================================
-mishu({
+xmd({
     pattern: "statusreact",
-    desc: "🌸 Enable/disable auto status reaction",
+    desc: "Enable/disable auto status reaction",
     category: "settings",
     react: "❤️",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .statusreact on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .statusreact on/off");
 
     config.AUTO_STATUS_REACT = status === "on" ? "true" : "false";
     return reply(`✅ Status react ${status === "on" ? "enabled" : "disabled"}`);
@@ -159,18 +162,18 @@ mishu({
 // ============================================
 // 📖 AUTO READ
 // ============================================
-mishu({
+xmd({
     pattern: "readmessage",
     alias: ["autoread"],
-    desc: "🌸 Enable/disable auto read",
+    desc: "Enable/disable auto read",
     category: "settings",
     react: "📖",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .readmessage on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .readmessage on/off");
 
     config.READ_MESSAGE = status === "on" ? "true" : "false";
     return reply(`✅ Auto read ${status === "on" ? "enabled" : "disabled"}`);
@@ -178,17 +181,17 @@ mishu({
 // ============================================
 // 🎨 AUTO STICKER
 // ============================================
-mishu({
+xmd({
     pattern: "autosticker",
-    desc: "🌸 Enable/disable auto-sticker",
+    desc: "Enable/disable auto-sticker",
     category: "settings",
     react: "🎨",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .autosticker on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .autosticker on/off");
 
     config.AUTO_STICKER = status === "on" ? "true" : "false";
     return reply(`✅ Auto-sticker ${status === "on" ? "enabled" : "disabled"}`);
@@ -197,37 +200,37 @@ mishu({
 // ============================================
 // 💬 AUTO REPLY
 // ============================================
-mishu({
+xmd({
     pattern: "autoreply",
-    desc: "🌸 Enable/disable auto-reply",
+    desc: "Enable/disable auto-reply",
     category: "settings",
     react: "💬",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .autoreply on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .autoreply on/off");
 
     config.AUTO_REPLY = status === "on" ? "true" : "false";
     return reply(`✅ Auto-reply ${status === "on" ? "enabled" : "disabled"}`);
 });
 
 // ============================================
-// 💖 HEART REACT
+// HEART REACT
 // ============================================
-mishu({
+xmd({
     pattern: "heartreact",
     alias: ["heart"],
-    desc: "🌸 Enable/disable heart react",
+    desc: "Enable/disable heart react",
     category: "settings",
-    react: "💖",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .heartreact on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .heartreact on/off");
 
     config.HEART_REACT = status === "on" ? "true" : "false";
     return reply(`✅ Heart react ${status === "on" ? "enabled" : "disabled"}`);
@@ -236,18 +239,18 @@ mishu({
 // ============================================
 // 📢 STATUS REPLY
 // ============================================
-mishu({
+xmd({
     pattern: "statusreply",
     alias: ["autostatusreply"],
-    desc: "🌸 Enable/disable status reply",
+    desc: "Enable/disable status reply",
     category: "settings",
     react: "📢",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .statusreply on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .statusreply on/off");
 
     config.AUTO_STATUS_REPLY = status === "on" ? "true" : "false";
     return reply(`✅ Status reply ${status === "on" ? "enabled" : "disabled"}`);
@@ -256,17 +259,17 @@ mishu({
 // ============================================
 // 🎙️ AUTO VOICE
 // ============================================
-mishu({
+xmd({
     pattern: "autovoice",
-    desc: "🌸 Enable/disable auto voice",
+    desc: "Enable/disable auto voice",
     category: "settings",
     react: "🎙️",
     filename: __filename
-}, async (mishu, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { args, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("🌸 Usage: .autovoice on/off");
+    if (!["on", "off"].includes(status)) return reply("Usage: .autovoice on/off");
 
     config.AUTO_VOICE = status === "on" ? "true" : "false";
     return reply(`✅ Auto voice ${status === "on" ? "enabled" : "disabled"}`);
@@ -275,16 +278,16 @@ mishu({
 // ============================================
 // 🤖 ANTI BOT (Group)
 // ============================================
-mishu({
+xmd({
     pattern: "antibot",
-    desc: "🌸 Anti-bot protection in groups",
+    desc: "Anti-bot protection in groups",
     category: "group",
     react: "🤖",
     filename: __filename
-}, async (mishu, mek, m, { args, reply }) => {
+}, async (xmd, mek, m, { args, reply }) => {
     const action = args[0]?.toLowerCase();
     if (!["off", "warn", "delete", "kick"].includes(action)) {
-        return reply(`🌸 Current: ${antibotAction.toUpperCase()}\n\nUsage: .antibot off/warn/delete/kick`);
+        return reply(`Current: ${antibotAction.toUpperCase()}\n\nUsage: .antibot off/warn/delete/kick`);
     }
 
     antibotAction = action;
@@ -294,18 +297,18 @@ mishu({
 // ============================================
 // 📢 BROADCAST
 // ============================================
-mishu({
+xmd({
     pattern: "broadcast",
-    desc: "🌸 Send broadcast to all groups",
+    desc: "Send broadcast to all groups",
     category: "owner",
     react: "📢",
     filename: __filename
-}, async (mishu, mek, m, { from, text, isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
-    if (!text) return reply("🌸 Usage: .broadcast <message>");
+}, async (xmd, mek, m, { from, text, isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!text) return reply("Usage: .broadcast <message>");
 
     try {
-        const groups = await mishu.groupFetchAllParticipating();
+        const groups = await xmd.groupFetchAllParticipating();
         const ids = Object.keys(groups);
 
         reply(`📢 Sending to ${ids.length} groups...`);
@@ -313,7 +316,7 @@ mishu({
         let sent = 0;
         for (const id of ids) {
             try {
-                await mishu.sendMessage(id, { text });
+                await xmd.sendMessage(id, { text });
                 sent++;
                 await sleep(1000);
             } catch (e) {}
@@ -328,43 +331,43 @@ mishu({
 // ============================================
 // 📋 SETTINGS LIST
 // ============================================
-mishu({
+xmd({
     pattern: "settings",
     alias: ["cmdlist", "setlist"],
-    desc: "🌸 List all settings",
+    desc: "List all settings",
     category: "settings",
     react: "📋",
     filename: __filename
-}, async (mishu, mek, m, { isOwner, reply }) => {
-    if (!isOwner) return reply("🌸 *Access Denied!* 💕");
+}, async (xmd, mek, m, { isOwner, reply }) => {
+    if (!isOwner) return reply("*Access Denied!* 💕");
 
     const list = `
 ╭────────────────────◇
-│  ✿ ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ✿
+│  ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 🔧 Prefix: ${config.PREFIX || '.'}
-│  ✿ 📌 Mode: ${config.MODE || 'public'}
-│  ✿ ⌨️ Auto Typing: ${config.AUTO_TYPING || 'off'}
-│  ✿ 🟢 Always Online: ${config.ALWAYS_ONLINE || 'off'}
-│  ✿ 🎙️ Auto Recording: ${config.AUTO_RECORDING || 'off'}
-│  ✿ 👁️ Auto Seen: ${config.AUTO_STATUS_SEEN || 'off'}
-│  ✿ ❤️ Status React: ${config.AUTO_STATUS_REACT || 'off'}
-│  ✿ 📖 Auto Read: ${config.READ_MESSAGE || 'off'}
-│  ✿ 🚫 Anti Bad Word: ${config.ANTI_BAD_WORD || 'off'}
-│  ✿ 🎨 Auto Sticker: ${config.AUTO_STICKER || 'off'}
-│  ✿ 💬 Auto Reply: ${config.AUTO_REPLY || 'off'}
-│  ✿ ❤️ Auto React: ${config.AUTO_REACT || 'off'}
-│  ✿ 💖 Heart React: ${config.HEART_REACT || 'off'}
-│  ✿ 📢 Status Reply: ${config.AUTO_STATUS_REPLY || 'off'}
-│  ✿ 🎙️ Auto Voice: ${config.AUTO_VOICE || 'off'}
-│  ✿ 🚫 Anti Link: ${config.ANTI_LINK || 'off'}
-│  ✿ 🤖 Anti Bot: ${antibotAction || 'off'}
+│  🔧 Prefix: ${config.PREFIX || '.'}
+│  📌 Mode: ${config.MODE || 'public'}
+│  ⌨️ Auto Typing: ${config.AUTO_TYPING || 'off'}
+│  🟢 Always Online: ${config.ALWAYS_ONLINE || 'off'}
+│  🎙️ Auto Recording: ${config.AUTO_RECORDING || 'off'}
+│  👁️ Auto Seen: ${config.AUTO_STATUS_SEEN || 'off'}
+│  ❤️ Status React: ${config.AUTO_STATUS_REACT || 'off'}
+│  📖 Auto Read: ${config.READ_MESSAGE || 'off'}
+│  🚫 Anti Bad Word: ${config.ANTI_BAD_WORD || 'off'}
+│  🎨 Auto Sticker: ${config.AUTO_STICKER || 'off'}
+│  💬 Auto Reply: ${config.AUTO_REPLY || 'off'}
+│  ❤️ Auto React: ${config.AUTO_REACT || 'off'}
+│  Heart React: ${config.HEART_REACT || 'off'}
+│  📢 Status Reply: ${config.AUTO_STATUS_REPLY || 'off'}
+│  🎙️ Auto Voice: ${config.AUTO_VOICE || 'off'}
+│  🚫 Anti Link: ${config.ANTI_LINK || 'off'}
+│  🤖 Anti Bot: ${antibotAction || 'off'}
 ╰────────────────────○
 
-🌸 *To change: .<command> on/off*
+*To change: .<command> on/off*
 > 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`;
 
     return reply(list);
 });
 
-console.log('🌸 AHMED XMD - Bot Commands Loaded! 💖');
+console.log('AHMED XMD - Bot Commands Loaded!');

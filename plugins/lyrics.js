@@ -1,52 +1,55 @@
+// ============================================================
+// AHMED XMD — plugins/lyrics.js
+// ============================================================
 // ============================================
-// 🌸 LYRICS - AHMED XMD
+// LYRICS - AHMED XMD
 // 👑 Developer: AHMED X
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // 📌 Category: Music
 // ============================================
 
 const axios = require('axios');
-const { mishu } = require('../mishu');
+const { xmd } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
 
 // API Base URL
 const API_BASE = 'https://discardapi.dpdns.org/api/music/lyrics';
 
-mishu({
+xmd({
     pattern: "lyrics",
     alias: ["lyric", "songlyrics", "getlyrics", "lirik", "songtext"],
-    desc: "🌸 Get lyrics of a song with artist and image",
+    desc: "Get lyrics of a song with artist and image",
     category: "music",
-    react: "🌸",
+    react: "",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text }) => {
+async (xmd, mek, m, { from, reply, text }) => {
     try {
         // Check if song name provided
         if (!text) {
             const helpMsg = `
 ╭═══✿══════════════╗
-│  ✿ 𝗟𝗬𝗥𝗜𝗖𝗦 𝗙𝗜𝗡𝗗𝗘𝗥 ✿
+│  𝗟𝗬𝗥𝗜𝗖𝗦 𝗙𝗜𝗡𝗗𝗘𝗥 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 🎵 Find song lyrics
-│  ✿ 👤 Artist & Image included
-│  ✿ 💖 Fast & Accurate
+│  🎵 Find song lyrics
+│  👤 Artist & Image included
+│  Fast & Accurate
 ╰═══✿══════════════╝
 
-🌸 *Usage:*
+*Usage:*
 • \`.lyrics song name\`
 
 🎀 *Example:*
 • \`.lyrics Blinding Lights\`
 • \`.lyrics Pasoori\`
 
-💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 🌸
+ 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 
             `;
             return reply(helpMsg);
         }
 
         // Send processing reaction
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             react: { text: "🎵", key: mek.key }
         });
 
@@ -57,7 +60,7 @@ async (mishu, mek, m, { from, reply, text }) => {
         // Check if lyrics found
         const messageData = data?.result?.message;
         if (!messageData?.lyrics) {
-            return reply(`🌸 Sorry, I couldn't find any lyrics for "${text}". 💕`);
+            return reply(`Sorry, I couldn't find any lyrics for "${text}". 💕`);
         }
 
         const { artist, lyrics, image, title, url } = messageData;
@@ -71,20 +74,20 @@ async (mishu, mek, m, { from, reply, text }) => {
         // ✅ STEP 3: Create GIRL STYLE caption with details
         const caption = `
 ╭═══✿══════════════╗
-│  ✿ ${title || 'Unknown Song'} ✿
+│  ${title || 'Unknown Song'} ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}
-│  ✿ 🔗 *URL:* ${url || 'N/A'}
-│  ✿ ━━━━━━━━━━━━━━━✿
-│  ✿ ${lyricsOutput}
+│  👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}
+│  🔗 *URL:* ${url || 'N/A'}
+│  ━━━━━━━━━━━━━━━✿
+│  ${lyricsOutput}
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
         `.trim();
 
         // ✅ STEP 4: Send with image if available
         if (image) {
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 image: { url: image },
                 caption: caption,
                 contextInfo: {
@@ -93,21 +96,21 @@ async (mishu, mek, m, { from, reply, text }) => {
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
             }, { quoted: fakevCard });
         } else {
             // ✅ Send as text if no image
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 text: caption,
                 contextInfo: {
                     forwardingScore: 999,
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
@@ -115,23 +118,23 @@ async (mishu, mek, m, { from, reply, text }) => {
         }
 
         // Success reaction
-        await mishu.sendMessage(from, {
-            react: { text: "💖", key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: "", key: mek.key }
         });
 
     } catch (err) {
-        console.error('🌸 Lyrics Command Error:', err);
+        console.error('Lyrics Command Error:', err);
         
-        let errorMsg = `🌸 An error occurred while fetching lyrics for "${text}". 💕`;
+        let errorMsg = `An error occurred while fetching lyrics for "${text}". 💕`;
         
         if (err.code === 'ECONNABORTED' || err.message.includes('timeout')) {
             errorMsg = "⏳ API timeout. Please try again in a few seconds. 💕";
         } else if (err.response?.status === 404) {
-            errorMsg = `🌸 Song "${text}" not found. Please check the spelling. 💕`;
+            errorMsg = `Song "${text}" not found. Please check the spelling. 💕`;
         }
         
         reply(errorMsg);
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             react: { text: "❌", key: mek.key }
         });
     }
@@ -140,21 +143,21 @@ async (mishu, mek, m, { from, reply, text }) => {
 // ============================================
 // 🎀 LYRICS WITH QUICK REPLY
 // ============================================
-mishu({
+xmd({
     pattern: "lyricsshort",
     alias: ["lshort", "quicklyrics"],
-    desc: "🌸 Get quick lyrics (short format)",
+    desc: "Get quick lyrics (short format)",
     category: "music",
     react: "🎀",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text }) => {
+async (xmd, mek, m, { from, reply, text }) => {
     try {
         if (!text) {
-            return reply(`🌸 Please provide a song name!\nExample: .lyricsshort Pasoori 💕`);
+            return reply(`Please provide a song name!\nExample: .lyricsshort Pasoori 💕`);
         }
 
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             react: { text: "🎵", key: mek.key }
         });
 
@@ -163,7 +166,7 @@ async (mishu, mek, m, { from, reply, text }) => {
 
         const messageData = data?.result?.message;
         if (!messageData?.lyrics) {
-            return reply(`🌸 No lyrics found for "${text}". 💕`);
+            return reply(`No lyrics found for "${text}". 💕`);
         }
 
         const { artist, lyrics, image, title } = messageData;
@@ -174,53 +177,53 @@ async (mishu, mek, m, { from, reply, text }) => {
             : lyrics;
 
         const caption = `
-🌸 *${title || 'Unknown Song'}*
+*${title || 'Unknown Song'}*
 👩‍🎤 ${artist || 'Unknown Artist'}
 
 📝 ${lyricsOutput}
 
-💖 Powered by AHMED XMD
+ Powered by AHMED XMD
         `.trim();
 
         if (image) {
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 image: { url: image },
                 caption: caption
             }, { quoted: fakevCard });
         } else {
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 text: caption
             }, { quoted: fakevCard });
         }
 
-        await mishu.sendMessage(from, {
-            react: { text: "💖", key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: "", key: mek.key }
         });
 
     } catch (err) {
-        console.error('🌸 Quick Lyrics Error:', err);
-        reply(`🌸 Error: ${err.message || 'Unknown'} 💕`);
+        console.error('Quick Lyrics Error:', err);
+        reply(`Error: ${err.message || 'Unknown'} 💕`);
     }
 });
 
 // ============================================
 // 👑 SAVE LYRICS AS DOCUMENT
 // ============================================
-mishu({
+xmd({
     pattern: "lyricsdoc",
     alias: ["lyrdoc", "savelyrics"],
-    desc: "🌸 Save lyrics as text file",
+    desc: "Save lyrics as text file",
     category: "music",
     react: "👑",
     filename: __filename
 },
-async (mishu, mek, m, { from, reply, text }) => {
+async (xmd, mek, m, { from, reply, text }) => {
     try {
         if (!text) {
-            return reply(`🌸 Please provide a song name!\nExample: .lyricsdoc Pasoori 💕`);
+            return reply(`Please provide a song name!\nExample: .lyricsdoc Pasoori 💕`);
         }
 
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             react: { text: "📄", key: mek.key }
         });
 
@@ -229,13 +232,13 @@ async (mishu, mek, m, { from, reply, text }) => {
 
         const messageData = data?.result?.message;
         if (!messageData?.lyrics) {
-            return reply(`🌸 No lyrics found for "${text}". 💕`);
+            return reply(`No lyrics found for "${text}". 💕`);
         }
 
         const { artist, lyrics, title } = messageData;
 
         const docContent = `
-🌸 LYRICS - ${title || 'Unknown Song'}
+LYRICS - ${title || 'Unknown Song'}
 👩‍🎤 Artist: ${artist || 'Unknown Artist'}
 📅 Date: ${new Date().toLocaleDateString()}
 
@@ -245,24 +248,24 @@ ${lyrics}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-💖 Powered by AHMED XMD
+ Powered by AHMED XMD
 👑 Developer: AHMED X
         `.trim();
 
         const caption = `
 ╭═══✿══════════════╗
-│  ✿ 𝗟𝗬𝗥𝗜𝗖𝗦 𝗦𝗔𝗩𝗘𝗗 ✿
+│  𝗟𝗬𝗥𝗜𝗖𝗦 𝗦𝗔𝗩𝗘𝗗 ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 🎵 ${title || 'Unknown Song'}
-│  ✿ 👩‍🎤 ${artist || 'Unknown Artist'}
-│  ✿ 📄 Saved as document
-│  ✿ 👑 By Ahmed XMD Queen
+│  🎵 ${title || 'Unknown Song'}
+│  👩‍🎤 ${artist || 'Unknown Artist'}
+│  📄 Saved as document
+│  👑 By AHMED XMD
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
         `;
 
-        await mishu.sendMessage(from, {
+        await xmd.sendMessage(from, {
             document: Buffer.from(docContent, 'utf-8'),
             mimetype: 'text/plain',
             fileName: `Lyrics_${title || 'song'}_${Date.now()}.txt`,
@@ -272,18 +275,18 @@ ${lyrics}
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: '🌸 AHMED XMD 🌸',
+                    newsletterName: 'AHMED XMD ',
                     serverMessageId: 143
                 }
             }
         }, { quoted: fakevCard });
 
-        await mishu.sendMessage(from, {
-            react: { text: "💖", key: mek.key }
+        await xmd.sendMessage(from, {
+            react: { text: "", key: mek.key }
         });
 
     } catch (err) {
-        console.error('🌸 Lyrics Doc Error:', err);
-        reply(`🌸 Error: ${err.message || 'Unknown'} 💕`);
+        console.error('Lyrics Doc Error:', err);
+        reply(`Error: ${err.message || 'Unknown'} 💕`);
     }
 });

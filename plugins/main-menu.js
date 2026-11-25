@@ -1,10 +1,13 @@
+// ============================================================
+// AHMED XMD — plugins/main-menu.js
+// ============================================================
 // ============================================
-// 🌸 AHMED XMD - TAP TO SELECT MENU
+// AHMED XMD - TAP TO SELECT MENU
 // 👑 Single Select + Image + Text
-// 💖 Girl Power Mode: ON
+// Girl Power Mode: ON
 // ============================================
 
-const { mishu, commands } = require('../mishu');
+const { xmd, commands } = require('../xmd');
 const { sendInteractiveMessage } = require('gifted-btns');
 const moment = require('moment-timezone');
 const config = require('../config');
@@ -69,19 +72,19 @@ function getRandomItem(arr) {
 // ============================================
 // 🎬 MAIN MENU (Random Video + Audio)
 // ============================================
-mishu({
+xmd({
     pattern: "menu",
     alias: ["help", "cmds", "commands", "allmenu2"],
-    desc: "🌸 Tap to select menu with random video + audio",
+    desc: "Tap to select menu with random video + audio",
     category: "main",
-    react: "🌸",
+    react: "",
     filename: __filename
-}, async (mishu, mek, m, { from, reply, pushname }) => {
+}, async (xmd, mek, m, { from, reply, pushname }) => {
     try {
         // ── Reactions ──────────────────────────────────────────
         const reactions = ['⏳', '🔄', '⚙️', '✅'];
         for (const emoji of reactions) {
-            await mishu.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
+            await xmd.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
             await new Promise(resolve => setTimeout(resolve, 200));
         }
 
@@ -118,7 +121,7 @@ mishu({
 ╰───────────────────○
 ❦Ａｒｓｌａｎ－ＭＤ－Ｍｉｎｉ
 
-💖 *ᴛᴀᴘ ᴛᴏ ᴏᴘᴇɴ ᴍᴇɴᴜ" ʙᴇʟᴏᴡ ᴛᴏ sᴇʟᴇᴄᴛ ᴀ ᴄᴀᴛᴇɢᴏʀʏ*
+ *ᴛᴀᴘ ᴛᴏ ᴏᴘᴇɴ ᴍᴇɴᴜ" ʙᴇʟᴏᴡ ᴛᴏ sᴇʟᴇᴄᴛ ᴀ ᴄᴀᴛᴇɢᴏʀʏ*
         `.trim();
 
         // ── Context Info ───────────────────────────────────────
@@ -137,17 +140,17 @@ mishu({
         try {
             const headCheck = await axios.head(randomVideo).catch(() => null);
             if (headCheck && headCheck.status === 200) {
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     video: { url: randomVideo },
                     mimetype: 'video/mp4',
                     ptv: true,
-                    caption: `🌸 *${botName}* 💖\n👑 Welcome ${pushName || 'User'}!`,
+                    caption: `*${botName}*\n👑 Welcome ${pushName || 'User'}!`,
                     gifPlayback: false,
                     contextInfo: contextInfo
                 }, { quoted: fakevCard });
             }
         } catch (videoError) {
-            console.log('🌸 Video send skipped:', videoError.message);
+            console.log('Video send skipped:', videoError.message);
         }
 
         // ── STEP 2: Send Image + Tap to Select ────────────────
@@ -186,20 +189,20 @@ mishu({
         const menuHead = headerText.split('\n').slice(0, -1).join('\n');
         const menuText = menuHead + '\n\n📂 *CATEGORIES* — type any one of these:\n' + catLines.map(l => '│ ' + l).join('\n') + '\n╰───────────────────○\n> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐';
         try {
-            await mishu.sendMessage(from, {
+            await xmd.sendMessage(from, {
                 image: menuBanner || { url: imageUrl },
                 caption: menuText,
                 contextInfo: contextInfo
             }, { quoted: fakevCard });
         } catch (imgErr) {
-            await mishu.sendMessage(from, { text: menuText, contextInfo: contextInfo }, { quoted: fakevCard });
+            await xmd.sendMessage(from, { text: menuText, contextInfo: contextInfo }, { quoted: fakevCard });
         }
 
         // ── STEP 3: Send Random Audio ─────────────────────────
         try {
             const audioCheck = await axios.head(randomAudio).catch(() => null);
             if (audioCheck && audioCheck.status === 200) {
-                await mishu.sendMessage(from, {
+                await xmd.sendMessage(from, {
                     audio: { url: randomAudio },
                     mimetype: 'audio/mpeg',
                     ptt: false,
@@ -207,14 +210,14 @@ mishu({
                 }, { quoted: fakevCard });
             }
         } catch (audioError) {
-            console.log('🌸 Audio send skipped:', audioError.message);
+            console.log('Audio send skipped:', audioError.message);
         }
 
         // ── Reaction ───────────────────────────────────────────
-        await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
+        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 Menu Error:', error);
+        console.error('Menu Error:', error);
         
         // ── Fallback: Simple menu ──────────────────────────────
         try {
@@ -222,17 +225,17 @@ mishu({
 ╭────────────────────◇
 │ AHMED XMD
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 🤖 Bot: ${config.BOT_NAME || 'AHMED XMD'}
-│  ✿ 👑 Owner: ${config.OWNER_NAME || 'AHMED XMD'}
-│  ✿ 📊 Commands: ${commands.length}
-│  ✿ ⏱️ Uptime: ${runtime(process.uptime())}
-│  ✿ 📌 Prefix: ${config.PREFIX || '.'}
+│  🤖 Bot: ${config.BOT_NAME || 'AHMED XMD'}
+│  👑 Owner: ${config.OWNER_NAME || 'AHMED XMD'}
+│  📊 Commands: ${commands.length}
+│  ⏱️ Uptime: ${runtime(process.uptime())}
+│  📌 Prefix: ${config.PREFIX || '.'}
 ╰────────────────────○
 
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐`;
             await reply(fallbackMenu);
         } catch (fallbackError) {
-            reply(`🌸 Error loading menu: ${error.message} 💕`);
+            reply(`Error loading menu: ${error.message} 💕`);
         }
     }
 });
@@ -242,33 +245,33 @@ mishu({
 // ============================================
 
 // ── Settings Menu ────────────────────────────
-mishu({
+xmd({
     pattern: "menu_settings",
     alias: ["settings"],
-    desc: "🌸 Bot settings commands",
+    desc: "Bot settings commands",
     category: "menu",
     react: "⚙️",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ ⚙️ ʙᴏᴛ sᴇᴛᴛɪɴɢs ✿
+│  ⚙️ ʙᴏᴛ sᴇᴛᴛɪɴɢs ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .public / .private
-│  ✿ .antidelete on/off
-│  ✿ .status on/off
-│  ✿ .anticall on/off
-│  ✿ .autoreacts on/off
-│  ✿ .welcome on/off
-│  ✿ .alive
-│  ✿ .ping
-│  ✿ .setprefix [char]
-│  ✿ .setmenupic [url/reply]
+│  .public / .private
+│  .antidelete on/off
+│  .status on/off
+│  .anticall on/off
+│  .autoreacts on/off
+│  .welcome on/off
+│  .alive
+│  .ping
+│  .setprefix [char]
+│  .setmenupic [url/reply]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_settings },
         caption: text,
         contextInfo: {
@@ -280,40 +283,40 @@ mishu({
 });
 
 // ── Group Menu ───────────────────────────────
-mishu({
+xmd({
     pattern: "menu_group",
     alias: ["groupmenu"],
-    desc: "🌸 Group tools commands",
+    desc: "Group tools commands",
     category: "menu",
     react: "🛡",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 🛡 ɢʀᴏᴜᴘ ᴛᴏᴏʟs ✿
+│  🛡 ɢʀᴏᴜᴘ ᴛᴏᴏʟs ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .kick (reply to user)
-│  ✿ .leave (bot leaves group)
-│  ✿ .addmember [number]
-│  ✿ .add [number]
-│  ✿ .mute / .unmute
-│  ✿ .promote / .demote
-│  ✿ .tagall [note]
-│  ✿ .admintag [note]
-│  ✿ .tag [text] (or reply)
-│  ✿ .hidetag [text]
-│  ✿ .link
-│  ✿ .revoke
-│  ✿ .setgname [name]
-│  ✿ .setgdesc [text]
-│  ✿ .groupinfo
-│  ✿ .antilink on/off
-│  ✿ .antitag on/kick/off
+│  .kick (reply to user)
+│  .leave (bot leaves group)
+│  .addmember [number]
+│  .add [number]
+│  .mute / .unmute
+│  .promote / .demote
+│  .tagall [note]
+│  .admintag [note]
+│  .tag [text] (or reply)
+│  .hidetag [text]
+│  .link
+│  .revoke
+│  .setgname [name]
+│  .setgdesc [text]
+│  .groupinfo
+│  .antilink on/off
+│  .antitag on/kick/off
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_group },
         caption: text,
         contextInfo: {
@@ -325,24 +328,24 @@ mishu({
 });
 
 // ── Islamic Menu ─────────────────────────────
-mishu({
+xmd({
     pattern: "menu_islamic",
     alias: ["islamic"],
-    desc: "🌸 Islamic commands",
+    desc: "Islamic commands",
     category: "menu",
     react: "☪️",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ ☪️ ɪsʟᴀᴍɪᴄ ✿
+│  ☪️ ɪsʟᴀᴍɪᴄ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .asmaulhusna [1-20]
+│  .asmaulhusna [1-20]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_islamic },
         caption: text,
         contextInfo: {
@@ -354,26 +357,26 @@ mishu({
 });
 
 // ── Text Effects Menu ────────────────────────
-mishu({
+xmd({
     pattern: "menu_text",
     alias: ["texteffects"],
-    desc: "🌸 Text effects commands",
+    desc: "Text effects commands",
     category: "menu",
     react: "🎨",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 🎨 ᴛᴇxᴛ ᴇғғᴇᴄᴛs ✿
+│  🎨 ᴛᴇxᴛ ᴇғғᴇᴄᴛs ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .matrix [text]
-│  ✿ .1917 [text]
-│  ✿ .fancy [text]
+│  .matrix [text]
+│  .1917 [text]
+│  .fancy [text]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_text },
         caption: text,
         contextInfo: {
@@ -385,42 +388,42 @@ mishu({
 });
 
 // ── Download Menu ─────────────────────────────
-mishu({
+xmd({
     pattern: "menu_download",
     alias: ["dlmenu", "download"],
-    desc: "🌸 Download & media commands",
+    desc: "Download & media commands",
     category: "menu",
     react: "📥",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 📥 ᴅᴏᴡɴʟᴏᴀᴅᴇʀ & ᴍᴇᴅɪᴀ ✿
+│  📥 ᴅᴏᴡɴʟᴏᴀᴅᴇʀ & ᴍᴇᴅɪᴀ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .song [name]
-│  ✿ .play [name/url]
-│  ✿ .ytdl [name/url]
-│  ✿ .video [name/url]
-│  ✿ .ytmp3 [url]
-│  ✿ .ytmp4 [url]
-│  ✿ .dp (get profile pic)
-│  ✿ .getpp [number]
-│  ✿ .vv (reply to once view)
-│  ✿ .save (reply to media)
-│  ✿ .facebook [url]
-│  ✿ .fb [url]
-│  ✿ .tiktok [url]
-│  ✿ .mediafire [url]
-│  ✿ .instagram [url]
-│  ✿ .igdl [url]
-│  ✿ .apk [app name]
-│  ✿ .weather [city]
-│  ✿ .sticker (reply to image)
+│  .song [name]
+│  .play [name/url]
+│  .ytdl [name/url]
+│  .video [name/url]
+│  .ytmp3 [url]
+│  .ytmp4 [url]
+│  .dp (get profile pic)
+│  .getpp [number]
+│  .vv (reply to once view)
+│  .save (reply to media)
+│  .facebook [url]
+│  .fb [url]
+│  .tiktok [url]
+│  .mediafire [url]
+│  .instagram [url]
+│  .igdl [url]
+│  .apk [app name]
+│  .weather [city]
+│  .sticker (reply to image)
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_download },
         caption: text,
         contextInfo: {
@@ -432,32 +435,32 @@ mishu({
 });
 
 // ── Utility Menu ─────────────────────────────
-mishu({
+xmd({
     pattern: "menu_utility",
     alias: ["utility"],
-    desc: "🌸 Utility commands",
+    desc: "Utility commands",
     category: "menu",
     react: "🛠",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 🛠 ᴜᴛɪʟɪᴛʏ ✿
+│  🛠 ᴜᴛɪʟɪᴛʏ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .simdata [number]
-│  ✿ .time
-│  ✿ .repo
-│  ✿ .owner
-│  ✿ .ping
-│  ✿ .alive
-│  ✿ .runtime
-│  ✿ .calc [expression]
-│  ✿ .enc [javascript code]
+│  .simdata [number]
+│  .time
+│  .repo
+│  .owner
+│  .ping
+│  .alive
+│  .runtime
+│  .calc [expression]
+│  .enc [javascript code]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_utility },
         caption: text,
         contextInfo: {
@@ -469,33 +472,33 @@ mishu({
 });
 
 // ── Owner Menu ───────────────────────────────
-mishu({
+xmd({
     pattern: "menu_owner",
     alias: ["ownermenu"],
-    desc: "🌸 Owner commands",
+    desc: "Owner commands",
     category: "menu",
     react: "👑",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 👑 ᴏᴡɴᴇʀ ✿
+│  👑 ᴏᴡɴᴇʀ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .shutdown (restart)
-│  ✿ .block / .unblock
-│  ✿ .join / .leave
-│  ✿ .forward <jid1,jid2,...> (reply)
-│  ✿ .broadcast <message>
-│  ✿ .setppbot (reply)
-│  ✿ .anticall on/off
-│  ✿ .autotyping on/off
-│  ✿ .alwaysonline on/off
-│  ✿ .autoread on/off
+│  .shutdown (restart)
+│  .block / .unblock
+│  .join / .leave
+│  .forward <jid1,jid2,...> (reply)
+│  .broadcast <message>
+│  .setppbot (reply)
+│  .anticall on/off
+│  .autotyping on/off
+│  .alwaysonline on/off
+│  .autoread on/off
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_owner },
         caption: text,
         contextInfo: {
@@ -507,28 +510,28 @@ mishu({
 });
 
 // ── Extra Menu ───────────────────────────────
-mishu({
+xmd({
     pattern: "menu_extra",
     alias: ["extra"],
-    desc: "🌸 Extra commands",
+    desc: "Extra commands",
     category: "menu",
     react: "📌",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 📌 ᴇxᴛʀᴀ ✿
+│  📌 ᴇxᴛʀᴀ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .pair [number]
-│  ✿ .botstatus
-│  ✿ .menu
-│  ✿ .left (leave group)
-│  ✿ .alive2
+│  .pair [number]
+│  .botstatus
+│  .menu
+│  .left (leave group)
+│  .alive2
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_extra },
         caption: text,
         contextInfo: {
@@ -540,30 +543,30 @@ mishu({
 });
 
 // ── AI Menu ──────────────────────────────────
-mishu({
+xmd({
     pattern: "menu_ai",
     alias: ["aimenu"],
-    desc: "🌸 AI commands",
+    desc: "AI commands",
     category: "menu",
     react: "🤖",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 🤖 ᴀɪ ✿
+│  🤖 ᴀɪ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .ai [question]
-│  ✿ .gpt [question]
-│  ✿ .gemini [question]
-│  ✿ .dalle [prompt]
-│  ✿ .remini (reply to image)
-│  ✿ .aiart [prompt]
-│  ✿ .text2img [prompt]
+│  .ai [question]
+│  .gpt [question]
+│  .gemini [question]
+│  .dalle [prompt]
+│  .remini (reply to image)
+│  .aiart [prompt]
+│  .text2img [prompt]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_ai },
         caption: text,
         contextInfo: {
@@ -575,28 +578,28 @@ mishu({
 });
 
 // ── Stalk Menu ───────────────────────────────
-mishu({
+xmd({
     pattern: "menu_stalk",
     alias: ["stalk"],
-    desc: "🌸 Stalk commands",
+    desc: "Stalk commands",
     category: "menu",
     react: "👀",
     filename: __filename
-}, async (mishu, mek, m, { from, reply }) => {
+}, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ✿ 👀 sᴛᴀʟᴋ ✿
+│  👀 sᴛᴀʟᴋ ✿
 │  ✿━━━━━━━━━━━━━━━✿
-│  ✿ .tiktokstalk [username]
-│  ✿ .instastalk [username]
-│  ✿ .githubstalk [username]
-│  ✿ .nowa [number]
-│  ✿ .truecaller [number]
+│  .tiktokstalk [username]
+│  .instastalk [username]
+│  .githubstalk [username]
+│  .nowa [number]
+│  .truecaller [number]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
-    await mishu.sendMessage(from, {
+    await xmd.sendMessage(from, {
         image: { url: CATEGORY_IMAGES.menu_stalk },
         caption: text,
         contextInfo: {
@@ -607,6 +610,6 @@ mishu({
     }, { quoted: mek });
 });
 
-console.log('🌸 AHMED XMD - Tap to Select Menu with Image + Text Loaded! 💖');
+console.log('AHMED XMD - Tap to Select Menu with Image + Text Loaded!');
 console.log('📌 Video URLs: ${VIDEO_URLS.length} | Audio URLs: ${AUDIO_URLS.length}');
 console.log('📌 Category images: ${Object.keys(CATEGORY_IMAGES).length}');
