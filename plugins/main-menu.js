@@ -15,23 +15,7 @@ const { runtime } = require('../lib/functions');
 // ============================================
 // 📌 VIDEO & AUDIO URLS
 // ============================================
-const VIDEO_URLS = [
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video1.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video2.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video3.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video4.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video5.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video6.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video7.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video8.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video9.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video10.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video11.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video12.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video13.mp4',
-    'https://github.com/ArslanMDofficial/AHMED XMD-DATA/raw/main/data/menu-video14.mp4'
-];
+const VIDEO_URLS = []; // Author's GitHub menu videos removed (owner order 2026-11-25) — menu sends our banner image instead
 
 const AUDIO_URLS = [
     'https://files.catbox.moe/p314az.mp3',
@@ -105,7 +89,7 @@ mishu({
         const totalCommands = commands.length;
         const uptime = runtime(process.uptime());
         const memory = (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(2);
-        const botName = config.BOT_NAME || "💕⃝🕊️ 𝗠𝗶𝘀𝗵𝘂 𝗠𝗗 💕⃝🕊️";
+        const botName = config.BOT_NAME || "AHMED XMD";
         const ownerName = config.OWNER_NAME || "AHMED X ";
         const prefix = config.PREFIX || ".";
         const pushName = pushname || 'User';
@@ -144,7 +128,7 @@ mishu({
             isForwarded: true,
             forwardedNewsletterMessageInfo: {
                 newsletterJid: '120363421767912800@newsletter',
-                newsletterName: '🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐',
+                newsletterName: '🦋⃟ AHMED XMD 🦋⃟‌💙࿐',
                 serverMessageId: 143
             }
         };
@@ -157,7 +141,7 @@ mishu({
                     video: { url: randomVideo },
                     mimetype: 'video/mp4',
                     ptv: true,
-                    caption: `🌸 *${botName}* 💖\n👑 Welcome ${pushName || 'Princess'}!`,
+                    caption: `🌸 *${botName}* 💖\n👑 Welcome ${pushName || 'User'}!`,
                     gifPlayback: false,
                     contextInfo: contextInfo
                 }, { quoted: fakevCard });
@@ -168,6 +152,9 @@ mishu({
 
         // ── STEP 2: Send Image + Tap to Select ────────────────
         const imageUrl = config.MENU_IMAGE_URL || 'https://files.catbox.moe/bzgjf6.jpg';
+        // Owner banner (local file) wins over the URL when present.
+        let menuBanner = null;
+        try { menuBanner = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')); } catch (e) {}
 
         // ── Categories ─────────────────────────────────────────
         const categories = [
@@ -197,10 +184,10 @@ mishu({
             '👀 sᴛᴀʟᴋ ➜ .menu_stalk'
         ];
         const menuHead = headerText.split('\n').slice(0, -1).join('\n');
-        const menuText = menuHead + '\n\n📂 *CATEGORIES* — kisi bhi ek par type karo:\n' + catLines.map(l => '│ ' + l).join('\n') + '\n╰───────────────────○\n> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐';
+        const menuText = menuHead + '\n\n📂 *CATEGORIES* — type any one of these:\n' + catLines.map(l => '│ ' + l).join('\n') + '\n╰───────────────────○\n> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐';
         try {
             await mishu.sendMessage(from, {
-                image: { url: imageUrl },
+                image: menuBanner || { url: imageUrl },
                 caption: menuText,
                 contextInfo: contextInfo
             }, { quoted: fakevCard });
@@ -242,7 +229,7 @@ mishu({
 │  ✿ 📌 Prefix: ${config.PREFIX || '.'}
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`;
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐`;
             await reply(fallbackMenu);
         } catch (fallbackError) {
             reply(`🌸 Error loading menu: ${error.message} 💕`);
@@ -278,7 +265,7 @@ mishu({
 │  ✿ .setprefix [char]
 │  ✿ .setmenupic [url/reply]
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -323,7 +310,7 @@ mishu({
 │  ✿ .antilink on/off
 │  ✿ .antitag on/kick/off
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -352,7 +339,7 @@ mishu({
 │  ✿━━━━━━━━━━━━━━━✿
 │  ✿ .asmaulhusna [1-20]
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -383,7 +370,7 @@ mishu({
 │  ✿ .1917 [text]
 │  ✿ .fancy [text]
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -430,7 +417,7 @@ mishu({
 │  ✿ .weather [city]
 │  ✿ .sticker (reply to image)
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -467,7 +454,7 @@ mishu({
 │  ✿ .calc [expression]
 │  ✿ .enc [javascript code]
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -505,7 +492,7 @@ mishu({
 │  ✿ .alwaysonline on/off
 │  ✿ .autoread on/off
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -538,7 +525,7 @@ mishu({
 │  ✿ .left (leave group)
 │  ✿ .alive2
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -573,7 +560,7 @@ mishu({
 │  ✿ .aiart [prompt]
 │  ✿ .text2img [prompt]
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {
@@ -606,7 +593,7 @@ mishu({
 │  ✿ .nowa [number]
 │  ✿ .truecaller [number]
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
     `.trim();
     
     await mishu.sendMessage(from, {

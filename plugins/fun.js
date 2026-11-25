@@ -4,7 +4,7 @@ const config = require('../config');
 // Ahmed XMD style formatter
 function mishuStyle(title, value, status) {
     return `
-*╭─────💕⃝🕊️ 𝗠𝗶𝘀𝗵𝘂 𝗠𝗗 💕⃝🕊️──────◇*
+*╭─────AHMED XMD──────◇*
 *│❀ 🎮 ${title}:* ${value}
 *│❀ ⚙️ 𝐒𝐭𝐚𝐭𝐮𝐬:* ${status}
 *╰┄─̣┄─̇─̣┄─̇─̣┄─̇─̣┄─̇─̣─̇─̣─᛭*

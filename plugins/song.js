@@ -9,7 +9,7 @@ const BASE = 'https://apis.davidcyriltech.my.id';
 mishu({
     pattern: "audio",
     alias: ["mp3", "song", "gana", "play", "ytmp3", "ytaudio", "playaudio", "music", "melody"],
-    desc: "🌸 Download YouTube Audio as MP3",
+    desc: "Download YouTube Audio as MP3",
     category: "download",
     react: "🎵",
     filename: __filename
@@ -17,7 +17,7 @@ mishu({
 async (mishu, mek, m, { from, reply, text, pushname }) => {
     try {
         if (!text) {
-            return reply("🌸 Example:\n.audio pasoori\n.audio https://youtu.be/xxx");
+            return reply("Example:\n.audio pasoori\n.audio https://youtu.be/xxx");
         }
 
         let videoUrl, title, artist, duration, thumbnail, views;
@@ -33,7 +33,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
                 const { data } = await axios.get(infoApi, { timeout: 15000 });
                 
                 title = data?.result?.metadata?.title || '🎵 Audio';
-                artist = data?.result?.metadata?.channel || '🌸 Unknown Artist';
+                artist = data?.result?.metadata?.channel || 'Unknown Artist';
                 duration = data?.result?.metadata?.duration || '';
                 thumbnail = data?.result?.metadata?.thumbnail || 'https://i.ytimg.com/vi/default/hqdefault.jpg';
                 views = data?.result?.metadata?.views || '';
@@ -42,7 +42,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
                 if (search?.videos?.length) {
                     const vid = search.videos[0];
                     title = vid.title;
-                    artist = vid.author?.name || '🌸 Unknown Artist';
+                    artist = vid.author?.name || 'Unknown Artist';
                     duration = vid.timestamp || '';
                     thumbnail = vid.thumbnail;
                     views = vid.views || '';
@@ -51,13 +51,13 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
         } else {
             const search = await yts(text);
             if (!search.videos.length) {
-                return reply("🌸 No audio found. Please try another song! 💕");
+                return reply("No audio found. Please try another song!");
             }
 
             const vid = search.videos[0];
             videoUrl = vid.url;
             title = vid.title;
-            artist = vid.author?.name || '🌸 Unknown Artist';
+            artist = vid.author?.name || 'Unknown Artist';
             duration = vid.timestamp || '';
             thumbnail = vid.thumbnail;
             views = vid.views || '';
@@ -95,7 +95,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
                            data?.result?.download?.url;
 
         if (!downloadUrl) {
-            throw new Error('🌸 Could not retrieve download link. Please try again! 💕');
+            throw new Error('Could not retrieve download link. Please try again!');
         }
 
         // ✅ STEP 3: Send ONLY Audio (NO caption, NO extra message)
@@ -108,13 +108,13 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
         // ❌ NO reply(), NO sendButtons(), NO extra messages!
 
     } catch (err) {
-        console.error('🌸 Audio Error:', err);
+        console.error('Audio Error:', err);
         
         if (err.code === 'ECONNABORTED' || err.message.includes('timeout')) {
-            return reply("⏳ API timeout. Please try again later. 💕");
+            return reply("⏳ API timeout. Please try again later.");
         }
 
         // Only send error if something goes wrong
-        reply(`🌸 Audio download failed: ${err.message || 'Unknown error'} 💕`);
+        reply(`Audio download failed: ${err.message || 'Unknown error'}`);
     }
 });

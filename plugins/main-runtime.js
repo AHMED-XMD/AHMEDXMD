@@ -54,7 +54,7 @@ mishu({
         const totalCommands = commands ? commands.length : 0;
         const uptime = formatUptime(process.uptime());
         const memory = (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(2);
-        const botName = config.BOT_NAME || "💕⃝🕊️ 𝗠𝗶𝘀𝗵𝘂 𝗠𝗗 💕⃝🕊️";
+        const botName = config.BOT_NAME || "AHMED XMD";
         const ownerName = config.OWNER_NAME || "AHMED X ";
         const prefix = config.PREFIX || ".";
         const pushName = pushname || 'User';

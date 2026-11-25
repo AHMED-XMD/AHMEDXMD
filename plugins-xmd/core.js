@@ -6,6 +6,11 @@
  * so any plugin added later shows up in the menu automatically.
  */
 
+// Owner banner (assets/start-banner.jpg) shown on top of the menu,
+// cached once at load. Falls back to a text-only menu if missing.
+let MENU_BANNER = null
+try { MENU_BANNER = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')) } catch (e) {}
+
 const CATEGORY_ORDER = ['general', 'group', 'download', 'fun', 'islamic', 'tools', 'owner']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
@@ -106,7 +111,14 @@ module.exports = {
       desc: 'show this menu',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
-        await ctx.reply(buildMenu(ctx))
+        const text = buildMenu(ctx)
+        if (MENU_BANNER) {
+          const sent = await sock
+            .sendMessage(ctx.jid, { image: MENU_BANNER, caption: text }, { quoted: msg })
+            .catch(() => null)
+          if (sent) return
+        }
+        await ctx.reply(text)
       },
     },
     {
@@ -307,9 +319,11 @@ module.exports = {
           groups = null
         }
         if (!groups) return ctx.reply('❌ Could not count the groups right now.')
-        const n = Object.keys(groups).length
+        const allGroups = Object.values(groups)
+        const communities = allGroups.filter((g) => g.isCommunity || g.isCommunityAnnounce).length
+        const n = allGroups.length - communities
         await ctx.reply(
-          `┌─── ❖ *𝐓𝐎𝐓𝐀𝐋 𝐆𝐑𝐎𝐔𝐏𝐒* ❖ ───┐\n│ 👥 *Total Groups:* ${n}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌─── ❖ *𝐓𝐎𝐓𝐀𝐋 𝐆𝐑𝐎𝐔𝐏𝐒* ❖ ───┐\n│ 👥 *Total Groups:* ${n}${communities ? `\n│ 🏘️ *Communities:* ${communities} (not counted above)` : ''}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },

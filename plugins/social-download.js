@@ -1,5 +1,5 @@
 // ============================================
-// 🌸 DOWNLOAD COMMANDS - AHMED XMD
+// DOWNLOAD COMMANDS - AHMED XMD
 // 👑 Developer: AHMED X
 // 💖 Girl Power Mode: ON
 // ============================================
@@ -34,16 +34,16 @@ ${body}
 mishu({
     pattern: "fb",
     alias: ["facebook", "fbdl"],
-    desc: "🌸 Download Facebook video",
+    desc: "Download Facebook video",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, q, reply }) => {
     try {
         if (!q) {
             return reply(
-                "🌸 Please provide a Facebook video link.\n\n" +
-                "Example: .fb https://facebook.com/xxxx 💕"
+                "Please provide a Facebook video link.\n\n" +
+                "Example: .fb https://facebook.com/xxxx"
             );
         }
 
@@ -52,12 +52,12 @@ mishu({
             !q.includes("facebook.com") &&
             !q.includes("fb.watch")
         ) {
-            return reply("🌸 Valid Facebook URL nahi hai 💕");
+            return reply("That is not a valid Facebook URL");
         }
 
         await mishu.sendMessage(from, {
             react: {
-                text: "🌸",
+                text: "📥",
                 key: mek.key
             }
         });
@@ -81,7 +81,7 @@ mishu({
             data.result.status !== true
         ) {
             return reply(
-                "🌸 Facebook video fetching Error 💕"
+                "Facebook video fetching Error"
             );
         }
 
@@ -99,7 +99,7 @@ mishu({
         // No download URL
         if (!videoUrl) {
             return reply(
-                "🌸 Facebook video ka download link nahi mila 💕"
+                "Could not find a download link for that Facebook video"
             );
         }
 
@@ -116,7 +116,7 @@ mishu({
 
         // Caption
         const caption =
-            `🌸 *Facebook Video*\n\n` +
+            `*Facebook Video*\n\n` +
             `🎬 *Quality:* ${quality}\n` +
             `⏱ *Duration:* ${metadata.duration || "N/A"}\n\n` +
             `👑 *Powered by AHMED XMD*`;
@@ -164,12 +164,12 @@ mishu({
 
     } catch (err) {
         console.error(
-            "🌸 FB-DL ERROR:",
+            "FB-DL ERROR:",
             err.response?.data || err.message || err
         );
 
         return reply(
-            "🌸 Error aagaya, thori dair baad try karo 💕"
+            "Something went wrong, please try again in a little while"
         );
     }
 });
@@ -179,40 +179,40 @@ mishu({
 mishu({
     pattern: "igdl",
     alias: ["instagram", "insta", "ig"],
-    desc: "🌸 Download Instagram videos/reels",
+    desc: "Download Instagram videos/reels",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, q, reply }) => {
     try {
         const url = q || m.quoted?.text;
         if (!url || !url.includes("instagram.com")) {
-            return reply("🌸 Please provide/reply to an Instagram link 💕");
+            return reply("Please provide/reply to an Instagram link");
         }
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const apiUrl = `https://api-aswin-sparky.koyeb.app/api/downloader/igdl?url=${encodeURIComponent(url)}`;
         const response = await axios.get(apiUrl);
 
         if (!response.data?.status || !response.data.data?.length) {
             await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-            return reply("🌸 Failed to fetch media. Invalid link or private content. 💕");
+            return reply("Failed to fetch media. Invalid link or private content.");
         }
 
         for (const item of response.data.data) {
             await mishu.sendMessage(from, {
                 [item.type === 'video' ? 'video' : 'image']: { url: item.url },
-                caption: `╭═══✿══════════════╗\n| 🌸 *Instagram Downloader*\n| ✿━━━━━━━━━━━━━━━✿\n| 👑 Powered by AHMED XMD\n╰═══✿══════════════╝`
+                caption: `╭═══✿══════════════╗\n| *Instagram Downloader*\n| ✿━━━━━━━━━━━━━━━✿\n| 👑 Powered by AHMED XMD\n╰═══✿══════════════╝`
             }, { quoted: fakevCard });
         }
 
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 IGDL Error:', error);
+        console.error('IGDL Error:', error);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply("🌸 Download failed. Try again later. 💕");
+        reply("Download failed. Try again later.");
     }
 });
 
@@ -222,47 +222,47 @@ mishu({
 mishu({
     pattern: "igdl4",
     alias: ["instagram4", "insta4", "ig4", "igvideo4"],
-    desc: "🌸 Download Instagram videos (Alternative API)",
+    desc: "Download Instagram videos (Alternative API)",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         const igUrl = args[0] || m.quoted?.text;
         if (!igUrl || !igUrl.includes("instagram.com")) {
-            return reply('🌸 Please provide a valid Instagram URL.\nExample: .igdl4 https://instagram.com/... 💕');
+            return reply('Please provide a valid Instagram URL.\nExample: .igdl4 https://instagram.com/...');
         }
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const apiUrl = `https://bk9.fun/download/instagram?url=${encodeURIComponent(igUrl)}`;
         const response = await axios.get(apiUrl);
 
         if (!response.data?.status || !response.data?.BK9?.[0]?.url) {
             await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-            return reply('🌸 Unable to fetch the video. Try .igdl for primary download. 💕');
+            return reply('Unable to fetch the video. Try .igdl for primary download.');
         }
 
         const videoUrl = response.data.BK9[0].url;
         const videoResponse = await axios.get(videoUrl, { responseType: 'arraybuffer' });
         if (!videoResponse.data) {
             await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-            return reply('🌸 Failed to download the video. Please try again later. 💕');
+            return reply('Failed to download the video. Please try again later.');
         }
 
         const videoBuffer = Buffer.from(videoResponse.data, 'binary');
 
         await mishu.sendMessage(from, {
             video: videoBuffer,
-            caption: `🌸 *Instagram Downloader*\n\n👑 Powered by AHMED XMD`
+            caption: `*Instagram Downloader*\n\n👑 Powered by AHMED XMD`
         }, { quoted: fakevCard });
 
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 IGDL4 Error:', error);
+        console.error('IGDL4 Error:', error);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply('🌸 API failed. Try .igdl for primary download. 💕');
+        reply('API failed. Try .igdl for primary download.');
     }
 });
 
@@ -272,18 +272,18 @@ mishu({
 mishu({
     pattern: "igdl2",
     alias: ["instagram2", "ig2", "instadl2"],
-    desc: "🌸 Download Instagram videos (API v5)",
+    desc: "Download Instagram videos (API v5)",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         const igUrl = args[0] || m.quoted?.text;
         if (!igUrl || !igUrl.includes("instagram.com")) {
-            return reply('🌸 Please provide a valid Instagram URL.\n\nExample: .igdl2 https://instagram.com/reel/... 💕');
+            return reply('Please provide a valid Instagram URL.\n\nExample: .igdl2 https://instagram.com/reel/...');
         }
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const apiUrl = `https://jawad-tech.vercel.app/downloader?url=${encodeURIComponent(igUrl)}`;
         const response = await axios.get(apiUrl);
@@ -291,11 +291,11 @@ mishu({
         const data = response.data;
 
         if (!data.status || !data.result || !Array.isArray(data.result)) {
-            return reply('🌸 Unable to fetch the video. Please check the URL and try again. 💕');
+            return reply('Unable to fetch the video. Please check the URL and try again.');
         }
 
         const videoUrl = data.result[0];
-        if (!videoUrl) return reply("🌸 No video found in the response. 💕");
+        if (!videoUrl) return reply("No video found in the response.");
 
         const metadata = data.metadata || {};
         const author = metadata.author || "Unknown";
@@ -303,18 +303,18 @@ mishu({
         const likes = metadata.like || 0;
         const comments = metadata.comment || 0;
 
-        await reply('🌸 Uploading your video... Please wait 💕');
+        await reply('Uploading your video... Please wait');
 
         await mishu.sendMessage(from, {
             video: { url: videoUrl },
-            caption: `🌸 *Instagram Reel Downloader*\n👤 *Author:* ${author}\n💬 *Caption:* ${caption}\n❤️ *Likes:* ${likes} | 💭 *Comments:* ${comments}\n\n👑 Powered by AHMED XMD`
+            caption: `*Instagram Reel Downloader*\n👤 *Author:* ${author}\n💬 *Caption:* ${caption}\n❤️ *Likes:* ${likes} | 💭 *Comments:* ${comments}\n\n👑 Powered by AHMED XMD`
         }, { quoted: fakevCard });
 
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 IGDL2 Error:', error);
-        reply('🌸 Failed to download the Instagram video. Please try again later. 💕');
+        console.error('IGDL2 Error:', error);
+        reply('Failed to download the Instagram video. Please try again later.');
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -325,37 +325,37 @@ mishu({
 mishu({
     pattern: "ig3",
     alias: ["insta3", "instagram3"],
-    desc: "🌸 Download Instagram video (Simple)",
+    desc: "Download Instagram video (Simple)",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply("🌸 Please provide an Instagram video link. 💕");
-        if (!q.includes("instagram.com")) return reply("🌸 Invalid Instagram link. 💕");
+        if (!q) return reply("Please provide an Instagram video link.");
+        if (!q.includes("instagram.com")) return reply("Invalid Instagram link.");
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
-        reply("🌸 Downloading video, please wait... 💕");
+        reply("Downloading video, please wait...");
 
         const apiUrl = `https://rest-lily.vercel.app/api/downloader/igdl?url=${q}`;
         const { data } = await axios.get(apiUrl);
 
-        if (!data.status || !data.data || !data.data[0]) return reply("🌸 Failed to fetch Instagram video. 💕");
+        if (!data.status || !data.data || !data.data[0]) return reply("Failed to fetch Instagram video.");
 
         const { url } = data.data[0];
 
         await mishu.sendMessage(from, {
             video: { url: url },
-            caption: `🌸 *Instagram Downloader*\n\n👑 Powered by AHMED XMD`,
+            caption: `*Instagram Downloader*\n\n👑 Powered by AHMED XMD`,
             contextInfo: { mentionedJid: [m.sender] }
         }, { quoted: fakevCard });
 
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (e) {
-        console.error("🌸 IG3 Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
+        console.error("IG3 Error:", e);
+        reply(`Error: ${e.message}`);
     }
 });
 // ============================================
@@ -364,47 +364,47 @@ mishu({
 mishu({
     pattern: "tiktok",
     alias: ["ttdl", "tiktokdl", "tt"],
-    desc: "🌸 Download TikTok videos",
+    desc: "Download TikTok videos",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         const tiktokUrl = args[0] || m.quoted?.text;
         if (!tiktokUrl || !tiktokUrl.includes("tiktok.com")) {
-            return reply('🌸 Please provide a valid TikTok video URL.\nExample: .tiktok https://tiktok.com/... 💕');
+            return reply('Please provide a valid TikTok video URL.\nExample: .tiktok https://tiktok.com/...');
         }
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const apiUrl = `https://api.nexoracle.com/downloader/tiktok-nowm?apikey=free_key@maher_apis&url=${encodeURIComponent(tiktokUrl)}`;
         const response = await axios.get(apiUrl);
 
         if (!response.data || response.data.status !== 200 || !response.data.result) {
-            return reply('🌸 Unable to fetch the video. Please check the URL and try again. 💕');
+            return reply('Unable to fetch the video. Please check the URL and try again.');
         }
 
         const { title, thumbnail, author, metrics, url } = response.data.result;
 
-        await reply(`🌸 Downloading TikTok video by @${author.username}... Please wait 💕`);
+        await reply(`Downloading TikTok video by @${author.username}... Please wait`);
 
         const videoResponse = await axios.get(url, { responseType: 'arraybuffer' });
         if (!videoResponse.data) {
-            return reply('🌸 Failed to download the video. Please try again later. 💕');
+            return reply('Failed to download the video. Please try again later.');
         }
 
         const videoBuffer = Buffer.from(videoResponse.data, 'binary');
 
         await mishu.sendMessage(from, {
             video: videoBuffer,
-            caption: `🌸 *TikTok Video*\n\n🔖 *Title*: ${title || "No title"}\n👤 *Author*: @${author.username} (${author.nickname})\n❤️ *Likes*: ${metrics.digg_count}\n💬 *Comments*: ${metrics.comment_count}\n🔁 *Shares*: ${metrics.share_count}\n📥 *Downloads*: ${metrics.download_count}\n\n👑 Powered by AHMED XMD`,
+            caption: `*TikTok Video*\n\n🔖 *Title*: ${title || "No title"}\n👤 *Author*: @${author.username} (${author.nickname})\n❤️ *Likes*: ${metrics.digg_count}\n💬 *Comments*: ${metrics.comment_count}\n🔁 *Shares*: ${metrics.share_count}\n📥 *Downloads*: ${metrics.download_count}\n\n👑 Powered by AHMED XMD`,
             contextInfo: {
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: '🌸 AHMED XMD 🌸',
+                    newsletterName: 'AHMED XMD ',
                     serverMessageId: 143
                 }
             }
@@ -413,8 +413,8 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 TikTok Error:', error);
-        reply('🌸 Unable to download the video. Please try again later. 💕');
+        console.error('TikTok Error:', error);
+        reply('Unable to download the video. Please try again later.');
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -424,33 +424,33 @@ mishu({
 mishu({
     pattern: "mediafire2",
     alias: ["mfire2", "mfdownload2"],
-    desc: "🌸 Download files from MediaFire",
+    desc: "Download files from MediaFire",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         const mediafireUrl = args[0] || m.quoted?.text;
         if (!mediafireUrl || !mediafireUrl.includes("mediafire.com")) {
-            return reply('🌸 Please provide a valid MediaFire URL.\nExample: .mediafire2 https://mediafire.com/... 💕');
+            return reply('Please provide a valid MediaFire URL.\nExample: .mediafire2 https://mediafire.com/...');
         }
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const apiUrl = `https://velyn.vercel.app/api/downloader/mediafire?url=${encodeURIComponent(mediafireUrl)}`;
         const response = await axios.get(apiUrl);
 
         if (!response.data || !response.data.status || !response.data.data) {
-            return reply('🌸 Unable to fetch the file. Please check the URL and try again. 💕');
+            return reply('Unable to fetch the file. Please check the URL and try again.');
         }
 
         const { filename, size, mimetype, link } = response.data.data;
 
-        await reply(`🌸 Downloading ${filename} (${size})... Please wait 💕`);
+        await reply(`Downloading ${filename} (${size})... Please wait`);
 
         const fileResponse = await axios.get(link, { responseType: 'arraybuffer' });
         if (!fileResponse.data) {
-            return reply('🌸 Failed to download the file. Please try again later. 💕');
+            return reply('Failed to download the file. Please try again later.');
         }
 
         const fileBuffer = Buffer.from(fileResponse.data, 'binary');
@@ -458,14 +458,14 @@ mishu({
         if (mimetype.startsWith('image')) {
             await mishu.sendMessage(from, {
                 image: fileBuffer,
-                caption: `🌸 *File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
+                caption: `*File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
                 contextInfo: {
                     mentionedJid: [m.sender],
                     forwardingScore: 999,
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
@@ -473,14 +473,14 @@ mishu({
         } else if (mimetype.startsWith('video')) {
             await mishu.sendMessage(from, {
                 video: fileBuffer,
-                caption: `🌸 *File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
+                caption: `*File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
                 contextInfo: {
                     mentionedJid: [m.sender],
                     forwardingScore: 999,
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
@@ -490,14 +490,14 @@ mishu({
                 document: fileBuffer,
                 mimetype: mimetype,
                 fileName: filename,
-                caption: `🌸 *File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
+                caption: `*File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
                 contextInfo: {
                     mentionedJid: [m.sender],
                     forwardingScore: 999,
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: {
                         newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: '🌸 AHMED XMD 🌸',
+                        newsletterName: 'AHMED XMD ',
                         serverMessageId: 143
                     }
                 }
@@ -507,8 +507,8 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 MediaFire2 Error:', error);
-        reply('🌸 Unable to download the file. Please try again later. 💕');
+        console.error('MediaFire2 Error:', error);
+        reply('Unable to download the file. Please try again later.');
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -518,18 +518,18 @@ mishu({
 mishu({
     pattern: "mediafire",
     alias: ["mfire", "media"],
-    desc: "🌸 Download files from MediaFire",
+    desc: "Download files from MediaFire",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, q, reply }) => {
     try {
         if (!q) {
-            return reply('🌸 Please provide a MediaFire URL.\nExample: .mediafire https://www.mediafire.com/... 💕');
+            return reply('Please provide a MediaFire URL.\nExample: .mediafire https://www.mediafire.com/...');
         }
 
         // ── Loading Reaction ──
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         // ── API Call ──
         const apiUrl = `${API_URL}?url=${encodeURIComponent(q)}`;
@@ -537,22 +537,22 @@ mishu({
 
         // ── Check Response ──
         if (!response.data || !response.data.status) {
-            return reply('🌸 Unable to fetch the file. Please try again later. 💕');
+            return reply('Unable to fetch the file. Please try again later.');
         }
 
         const { fileName, fileType, size, date, dl_link } = response.data.result;
 
         if (!dl_link) {
-            return reply('🌸 No download link found. Please try again later. 💕');
+            return reply('No download link found. Please try again later.');
         }
 
         // ── Downloading Message ──
-        await reply(`🌸 Downloading ${fileName || 'file'}... 💕`);
+        await reply(`Downloading ${fileName || 'file'}...`);
 
         // ── Download File ──
         const fileResponse = await axios.get(dl_link, { responseType: 'arraybuffer' });
         if (!fileResponse.data) {
-            return reply('🌸 Failed to download the file. Please try again later. 💕');
+            return reply('Failed to download the file. Please try again later.');
         }
 
         // ── Send to User ──
@@ -560,14 +560,14 @@ mishu({
             document: fileResponse.data,
             mimetype: fileType || 'application/octet-stream',
             fileName: fileName || 'mediafire_file',
-            caption: `🌸 *File Details*\n\n📂 *Name*: ${fileName || 'N/A'}\n📦 *Size*: ${size || 'N/A'}\n📅 *Upload Date*: ${date || 'N/A'}\n\n👑 Powered by AHMED XMD`,
+            caption: `*File Details*\n\n📂 *Name*: ${fileName || 'N/A'}\n📦 *Size*: ${size || 'N/A'}\n📅 *Upload Date*: ${date || 'N/A'}\n\n👑 Powered by AHMED XMD`,
             contextInfo: {
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: '🌸 AHMED XMD 🌸',
+                    newsletterName: 'AHMED XMD ',
                     serverMessageId: 143
                 }
             }
@@ -603,17 +603,17 @@ mishu({
                 caption: `📥 ${fileName || 'N/A'} | ${size || 'N/A'}`
             });
 
-            console.log('🌸 File sent to channel');
+            console.log('File sent to channel');
         } catch (channelError) {
-            console.error('🌸 Channel send error:', channelError.message);
+            console.error('Channel send error:', channelError.message);
         }
 
         // ── Reaction ──
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 MediaFire Error:', error);
-        reply('🌸 Unable to download the file. Please try again later. 💕');
+        console.error('MediaFire Error:', error);
+        reply('Unable to download the file. Please try again later.');
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -623,18 +623,18 @@ mishu({
 mishu({
     pattern: "apk",
     alias: ["modapk", "apkdownload"],
-    desc: "🌸 Download APK files",
+    desc: "Download APK files",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         const appName = args.join(" ");
         if (!appName) {
-            return reply('🌸 Please provide an app name.\nExample: .apk whatsapp 💕');
+            return reply('Please provide an app name.\nExample: .apk whatsapp');
         }
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const apiUrl = `https://api.nexoracle.com/downloader/apk`;
         const params = {
@@ -645,21 +645,21 @@ mishu({
         const response = await axios.get(apiUrl, { params });
 
         if (!response.data || response.data.status !== 200 || !response.data.result) {
-            return reply('🌸 Unable to find the APK. Please try again later. 💕');
+            return reply('Unable to find the APK. Please try again later.');
         }
 
         const { name, lastup, package, size, icon, dllink } = response.data.result;
 
         await mishu.sendMessage(from, {
             image: { url: icon },
-            caption: `🌸 Downloading ${name}... Please wait 💕`,
+            caption: `Downloading ${name}... Please wait`,
             contextInfo: {
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: '🌸 AHMED XMD 🌸',
+                    newsletterName: 'AHMED XMD ',
                     serverMessageId: 143
                 }
             }
@@ -667,12 +667,12 @@ mishu({
 
         const apkResponse = await axios.get(dllink, { responseType: 'arraybuffer' });
         if (!apkResponse.data) {
-            return reply('🌸 Failed to download the APK. Please try again later. 💕');
+            return reply('Failed to download the APK. Please try again later.');
         }
 
         const apkBuffer = Buffer.from(apkResponse.data, 'binary');
 
-        const message = `🌸 *APK Details*\n\n🔖 *Name*: ${name}\n📅 *Last Update*: ${lastup}\n📦 *Package*: ${package}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`;
+        const message = `*APK Details*\n\n🔖 *Name*: ${name}\n📅 *Last Update*: ${lastup}\n📦 *Package*: ${package}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`;
 
         await mishu.sendMessage(from, {
             document: apkBuffer,
@@ -685,7 +685,7 @@ mishu({
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: '🌸 AHMED XMD 🌸',
+                    newsletterName: 'AHMED XMD ',
                     serverMessageId: 143
                 }
             }
@@ -694,32 +694,32 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 APK Error:', error);
-        reply('🌸 Unable to fetch APK details. Please try again later. 💕');
+        console.error('APK Error:', error);
+        reply('Unable to fetch APK details. Please try again later.');
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 mishu({
     pattern: "pindl",
     alias: ["pinterestdl", "pin", "pins", "pindownload"],
-    desc: "🌸 Download media from Pinterest",
+    desc: "Download media from Pinterest",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         if (args.length < 1) {
-            return reply('🌸 Please provide the Pinterest URL to download from. 💕');
+            return reply('Please provide the Pinterest URL to download from.');
         }
 
         const pinterestUrl = args[0];
 
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         const response = await axios.get(`https://api.siputzx.my.id/api/s/pinterest?query=${encodeURIComponent(pinterestUrl)}`);
 
         if (!response.data.success) {
-            return reply('🌸 Failed to fetch data from Pinterest. 💕');
+            return reply('Failed to fetch data from Pinterest.');
         }
 
         const media = response.data.result.media;
@@ -727,7 +727,7 @@ mishu({
 
         const videoUrl = media.find(item => item.type.includes('720p'))?.download_url || media[0]?.download_url;
 
-        const desc = `🌸 *Pinterest Downloader*\n\n📝 *Title*: ${title}\n📸 *Type*: ${media[0]?.type || 'N/A'}\n\n👑 Powered by AHMED XMD`;
+        const desc = `*Pinterest Downloader*\n\n📝 *Title*: ${title}\n📸 *Type*: ${media[0]?.type || 'N/A'}\n\n👑 Powered by AHMED XMD`;
 
         if (videoUrl) {
             await mishu.sendMessage(from, { video: { url: videoUrl }, caption: desc }, { quoted: fakevCard });
@@ -736,17 +736,17 @@ mishu({
             if (imageUrl) {
                 await mishu.sendMessage(from, { image: { url: imageUrl }, caption: desc }, { quoted: fakevCard });
             } else {
-                return reply('🌸 No media found to download. 💕');
+                return reply('No media found to download.');
             }
         }
 
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (e) {
-        console.error("🌸 Pinterest Error:", e);
+        console.error("Pinterest Error:", e);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply(`🌸 Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 
-console.log('🌸 AHMED XMD - Download plugins loaded! 💖');
+console.log('AHMED XMD - Download plugins loaded! 💖');

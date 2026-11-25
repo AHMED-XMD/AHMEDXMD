@@ -188,6 +188,9 @@ mishu({
 
         // ── Image URL ──
         const imageUrl = config.IMAGE_PATH || 'https://files.catbox.moe/bzgjf6.jpg';
+        // Owner banner (local file) wins over the URL when present.
+        let bannerBuf = null;
+        try { bannerBuf = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')); } catch (e) {}
 
         // ── Build Cards ──
         const cardsData = [];
@@ -195,7 +198,7 @@ mishu({
         // ── Card 1: Bot Info ──
         cardsData.push({
             body: `🌸 *${botName}*\n\n👤 User: ${pushname || 'Guest'}\n👑 Owner: ${ownerName}\n📊 Commands: ${totalCommands}\n⏳ Uptime: ${formatTime(uptime)}\n💾 Memory: ${formatBytes(memory.heapUsed)}\n📌 Prefix: ${prefix}\n🕐 Time: ${pakTime}\n📅 Date: ${pakDate}`,
-            imageBuffer: await downloadBuffer(imageUrl),
+            imageBuffer: (bannerBuf || await downloadBuffer(imageUrl)),
             buttons: [
                 { text: '📜 Menu', id: `${prefix}menu` },
                 { text: '🕐 Runtime', id: `${prefix}runtime` },
@@ -213,7 +216,7 @@ mishu({
 
             cardsData.push({
                 body: `${emoji} *${category.toUpperCase()}*\n\n📋 *Commands:*\n${cmdList}${more}\n\n💖 Total: ${cmds.length} commands\n📌 Prefix: ${prefix}`,
-                imageBuffer: await downloadBuffer(imageUrl),
+                imageBuffer: (bannerBuf || await downloadBuffer(imageUrl)),
                 buttons: [
                     { text: `📌 ${category}`, id: `${prefix}${category}` },
                     { text: '📜 Full Menu', id: `${prefix}menu` },

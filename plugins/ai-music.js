@@ -1,5 +1,5 @@
 // ============================================
-// 🌸 AI MUSIC GENERATOR - AHMED XMD
+// AI MUSIC GENERATOR - AHMED XMD
 // 👑 Developer: AHMED X
 // 🔥 Generate AI Music from Prompt
 // ============================================
@@ -41,7 +41,7 @@ ${body}
 mishu({
     pattern: "aimusic",
     alias: ["musicai", "aimusicgen", "aigen", "musicgen"],
-    desc: "🌸 Generate AI music from prompt",
+    desc: "Generate AI music from prompt",
     category: "ai",
     react: "🎵",
     filename: __filename
@@ -79,7 +79,7 @@ mishu({
         const data = response.data;
 
         if (!data.success || !data.data || data.data.length === 0) {
-            return reply(`🌸 Failed to generate music! Please try again. 💕`);
+            return reply(`Failed to generate music! Please try again.`);
         }
 
         // ── Get first music result ──
@@ -87,7 +87,7 @@ mishu({
         const downloadUrl = music.downloadUrl || music.streamUrl;
 
         if (!downloadUrl) {
-            return reply(`🌸 No download URL found! 💕`);
+            return reply(`No download URL found!`);
         }
 
         // ── Download music ──
@@ -135,14 +135,14 @@ mishu({
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🎵 Play Online',
-                        url: arslanmd.xo.je
+                        url: 'https://ahmedxmd.com'
                     })
                 },
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '📥 Download MP3',
-                        url: arslanmd.xo.je
+                        url: 'https://ahmedxmd.com'
                     })
                 },
                 {
@@ -183,14 +183,14 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 AIMusic Error:', error);
+        console.error('AIMusic Error:', error);
         
         if (error.code === 'ECONNABORTED') {
-            reply(`🌸 Request timeout! Please try again. 💕`);
+            reply(`Request timeout! Please try again.`);
         } else if (error.response?.status === 429) {
-            reply(`🌸 Too many requests! Please wait a moment. 💕`);
+            reply(`Too many requests! Please wait a moment.`);
         } else {
-            reply(`🌸 Error: ${error.message} 💕`);
+            reply(`Error: ${error.message}`);
         }
         
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
@@ -204,7 +204,7 @@ mishu({
 mishu({
     pattern: "aimusiclyrics",
     alias: ["musiclyrics", "lyricsmusic", "songai"],
-    desc: "🌸 Generate AI music with custom lyrics",
+    desc: "Generate AI music with custom lyrics",
     category: "ai",
     react: "🎶",
     filename: __filename
@@ -238,14 +238,14 @@ mishu({
         const data = response.data;
 
         if (!data.success || !data.data || data.data.length === 0) {
-            return reply(`🌸 Failed to generate music! 💕`);
+            return reply(`Failed to generate music!`);
         }
 
         const music = data.data[0];
         const downloadUrl = music.downloadUrl || music.streamUrl;
 
         if (!downloadUrl) {
-            return reply(`🌸 No download URL found! 💕`);
+            return reply(`No download URL found!`);
         }
 
         // ── Download ──
@@ -295,8 +295,8 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 AIMusicLyrics Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error('AIMusicLyrics Error:', error);
+        reply(`Error: ${error.message}`);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -308,7 +308,7 @@ mishu({
 mishu({
     pattern: "musicstyles",
     alias: ["aistyles", "musicgenres"],
-    desc: "🌸 Show AI music styles",
+    desc: "Show AI music styles",
     category: "ai",
     react: "🎼",
     filename: __filename
@@ -340,9 +340,9 @@ mishu({
         reply(styles);
 
     } catch (error) {
-        console.error('🌸 MusicStyles Error:', error);
-        reply(`🌸 Error: ${error.message} 💕`);
+        console.error('MusicStyles Error:', error);
+        reply(`Error: ${error.message}`);
     }
 });
 
-console.log('🌸 AI MUSIC GENERATOR plugin loaded! 💖');
+console.log('AI MUSIC GENERATOR plugin loaded! 💖');

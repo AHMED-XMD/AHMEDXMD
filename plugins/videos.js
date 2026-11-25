@@ -1,5 +1,5 @@
 // ============================================
-// 🌸 AHMED XMD - VIDEO DOWNLOADER
+// AHMED XMD - VIDEO DOWNLOADER
 // 👑 Developer: AHMED X
 // 💖 Girl Power Mode: ON
 // 📌 Multi-API video downloader with trim support
@@ -53,7 +53,7 @@ const APIS = {
                 return {
                     success: true,
                     downloadUrl: response.data.result.download.url,
-                    title: response.data.result.metadata?.title || '🌸 Media',
+                    title: response.data.result.metadata?.title || 'Media',
                     quality: response.data.result.metadata?.quality || (type === 'video' ? '360p' : '128kbps')
                 };
             }
@@ -73,7 +73,7 @@ const APIS = {
                 return {
                     success: true,
                     downloadUrl: response.data.downloadURL,
-                    title: response.data.title || '🌸 Media',
+                    title: response.data.title || 'Media',
                     quality: type === 'video' ? '720p' : '320kbps'
                 };
             }
@@ -93,7 +93,7 @@ const APIS = {
                 return {
                     success: true,
                     downloadUrl: response.data.result.download_url,
-                    title: response.data.result.title || '🌸 Media',
+                    title: response.data.result.title || 'Media',
                     quality: response.data.result.quality || (type === 'video' ? '720p' : '320kbps')
                 };
             }
@@ -107,7 +107,7 @@ const APIS = {
 // ============ SEARCH VIDEO ============
 async function searchVideo(query) {
     const search = await yts(query);
-    if (!search.videos || search.videos.length === 0) throw new Error("🌸 No results found! 💕");
+    if (!search.videos || search.videos.length === 0) throw new Error("No results found!");
     return search.videos[0];
 }
 
@@ -130,9 +130,9 @@ async function trimVideo(inputPath, outputPath, start, duration) {
 mishu({
     pattern: "video",
     alias: ["ytv", "video3", "video2", "video4"],
-    desc: "🌸 Download YouTube video",
+    desc: "Download YouTube video",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
@@ -147,7 +147,7 @@ mishu({
 │  ✿ ✂️ Trim: .video <link> trim 00:00:10 00:00:30
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
+𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
             `;
             return reply(helpMsg);
         }
@@ -166,7 +166,7 @@ mishu({
             }
         }
 
-        await mishu.sendMessage(from, { react: { text: "🌸", key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: "📥", key: mek.key } });
 
         // Get video URL and info
         let videoUrl, videoTitle, videoThumb, videoDuration, videoViews;
@@ -194,7 +194,7 @@ mishu({
             videoViews = searchResult.views;
         }
 
-        if (!videoTitle) videoTitle = "🌸 Video";
+        if (!videoTitle) videoTitle = "Video";
 
         // ============ SEND THUMBNAIL WITH GIRL STYLE ============
         if (videoThumb) {
@@ -214,16 +214,16 @@ mishu({
         let result = null;
         for (const [name, apiFn] of Object.entries(APIS)) {
             try {
-                console.log(`🌸 [VIDEO] Trying ${name}...`);
+                console.log(`[VIDEO] Trying ${name}...`);
                 result = await apiFn(videoUrl, 'video');
                 if (result.success && result.downloadUrl) {
-                    console.log(`🌸 [VIDEO] ✅ ${name} success`);
+                    console.log(`[VIDEO] ✅ ${name} success`);
                     break;
                 }
             } catch(e) {}
         }
 
-        if (!result || !result.downloadUrl) throw new Error("🌸 All APIs failed! 💕");
+        if (!result || !result.downloadUrl) throw new Error("All APIs failed!");
 
         let finalVideoUrl = result.downloadUrl;
         let finalTitle = result.title || videoTitle;
@@ -282,7 +282,7 @@ mishu({
         await mishu.sendMessage(from, { react: { text: "💖", key: mek.key } });
 
     } catch (err) {
-        console.error('🌸 Video Error:', err);
+        console.error('Video Error:', err);
         const errorMsg = girlBox('❌ VIDEO ERROR', [
             ['❌', 'Error', err.message || 'Download failed'],
             ['🔄', 'Status', 'Please try again']
@@ -298,18 +298,18 @@ mishu({
 mishu({
     pattern: "videodoc",
     alias: ["vdoc", "docvideo"],
-    desc: "🌸 Download video as document file",
+    desc: "Download video as document file",
     category: "download",
-    react: "🌸",
+    react: "📥",
     filename: __filename
 }, async (mishu, mek, m, { from, args, reply }) => {
     try {
         if (!args.length) {
-            return reply(`🌸 Provide song name or link!\nExample: .vdoc Imagine Dragons Believer 💕`);
+            return reply(`Provide song name or link!\nExample: .vdoc Imagine Dragons Believer`);
         }
         
         let query = args.join(" ");
-        await mishu.sendMessage(from, { react: { text: "🌸", key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: "📥", key: mek.key } });
 
         let videoUrl, videoTitle;
         if (query.includes('youtube.com') || query.includes('youtu.be')) {
@@ -328,9 +328,9 @@ mishu({
             } catch(e) {}
         }
         
-        if (!result || !result.downloadUrl) throw new Error("🌸 Download failed! 💕");
+        if (!result || !result.downloadUrl) throw new Error("Download failed!");
 
-        const finalTitle = result.title || videoTitle || '🌸 video';
+        const finalTitle = result.title || videoTitle || 'video';
         const safeFileName = finalTitle.replace(/[^\w\s-]/g, '').substring(0, 50);
         
         const { data: videoBuffer } = await axios.get(result.downloadUrl, { responseType: 'arraybuffer' });
@@ -351,7 +351,7 @@ mishu({
         await mishu.sendMessage(from, { react: { text: "💖", key: mek.key } });
 
     } catch (err) {
-        console.error('🌸 Video Doc Error:', err);
+        console.error('Video Doc Error:', err);
         const errorMsg = girlBox('❌ DOC ERROR', [
             ['❌', 'Error', err.message || 'Download failed'],
             ['🔄', 'Status', 'Please try again']
@@ -361,4 +361,4 @@ mishu({
     }
 });
 
-console.log('🌸 AHMED XMD - Video plugin loaded! 💖');
+console.log('AHMED XMD - Video plugin loaded! 💖');

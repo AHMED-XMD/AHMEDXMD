@@ -6,7 +6,7 @@
 // ██║  ██║██║  ██║███████║███████╗██║  ██║██║  ████║     ██║ ╚═╝ ██║██████╔╝
 // ╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝╚═╝   ╚═══╝    ╚═╝     ╚═╝╚═════╝ 
 // ═══════════════════════════════════════════════════════════════════════════
-//                    ARSLAN MD - BOT CONFIGURATION
+//                    AHMED XMD - BOT CONFIGURATION
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ============================================
@@ -98,7 +98,7 @@ module.exports = {
      * @description Bot work mode
      * @type {('public'|'private'|'group'|'inbox')}
      */
-    MODE: process.env.MODE || process.env.WORK_TYPE || 'public',
+    MODE: process.env.MODE || process.env.WORK_TYPE || 'private',
 
     /**
      * @description Display name of the bot
@@ -151,13 +151,13 @@ module.exports = {
      * @description Auto-view WhatsApp status updates
      * @type {string}
      */
-    AUTO_STATUS_SEEN: process.env.AUTO_STATUS_SEEN || 'true',
+    AUTO_STATUS_SEEN: process.env.AUTO_STATUS_SEEN || 'false',
 
     /**
      * @description Auto-react to status updates
      * @type {string}
      */
-    AUTO_STATUS_REACT: process.env.AUTO_STATUS_REACT || 'true',
+    AUTO_STATUS_REACT: process.env.AUTO_STATUS_REACT || 'false',
 
     /**
      * @description Emoji pool for auto-react feature
@@ -251,25 +251,25 @@ module.exports = {
      * @description Send welcome message when new member joins
      * @type {string}
      */
-    GROUP_WELCOME: process.env.GROUP_WELCOME || 'false',
+    GROUP_WELCOME: process.env.GROUP_WELCOME || 'true',
 
     /**
      * @description Send goodbye message when member leaves
      * @type {string}
      */
-    GROUP_GOODBYE: process.env.GROUP_GOODBYE || 'false',
+    GROUP_GOODBYE: process.env.GROUP_GOODBYE || 'true',
 
     /**
      * @description Send promote message when member becomes admin
      * @type {string}
      */
-    GROUP_PROMOTE: process.env.GROUP_PROMOTE || 'false',
+    GROUP_PROMOTE: process.env.GROUP_PROMOTE || 'true',
 
     /**
      * @description Send demote message when member loses admin
      * @type {string}
      */
-    GROUP_DEMOTE: process.env.GROUP_DEMOTE || 'false',
+    GROUP_DEMOTE: process.env.GROUP_DEMOTE || 'true',
 
     /**
      * @description Custom welcome message

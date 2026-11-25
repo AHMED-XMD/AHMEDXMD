@@ -8,6 +8,9 @@ app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
+const path = require('path');
+app.use('/audio', express.static(path.join(__dirname, 'audio')));
+
 const pairRouter = require('./main');
 app.use('/', pairRouter);
 

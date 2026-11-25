@@ -125,17 +125,60 @@ module.exports = {
     {
       pattern: 'antilink',
       fromMe: false,
-      desc: 'antilink on/off — delete link messages',
+      desc: 'antilink del / warn / kick / off — act on link messages instantly',
+      usage: '.antilink del (delete only) • .antilink warn (delete + warn) • .antilink kick (delete + remove) • .antilink off',
       type: 'group',
       handler: async (sock, msg, args, ctx) => {
         if (!(await needGroup(ctx))) return
         if (!(await needAdmin(ctx))) return
         const gs = ctx.groupSettings()
-        if (args === 'on') gs.antilink = true
-        else if (args === 'off') gs.antilink = false
-        else return ctx.reply(`🔗 Antilink is currently *${gs.antilink ? 'ON' : 'OFF'}*.\n◦ *Use:* .antilink on / .antilink off`)
+        const a = (args || '').trim().toLowerCase()
+        const cur = gs.antilinkMode || (gs.antilink ? 'warn' : 'off')
+        if (a === 'del' || a === 'warn' || a === 'kick' || a === 'off' || a === 'on') {
+          gs.antilinkMode = a === 'on' ? 'warn' : a
+          gs.antilink = gs.antilinkMode !== 'off'
+          ctx.saveSettings()
+          const label = { del: 'DELETE only', warn: 'DELETE + WARN', kick: 'DELETE + KICK', off: 'OFF' }[gs.antilinkMode]
+          return ctx.reply(`🔗 Antilink mode is now *${label}*`)
+        }
+        return ctx.reply(`🔗 Antilink is currently *${cur.toUpperCase()}*.\n◦ *Use:* .antilink del / warn / kick / off`)
+      },
+    },
+    {
+      pattern: 'antigm',
+      fromMe: false,
+      desc: 'antigm del / warn / kick / off — act on status mentions in this group',
+      usage: '.antigm del • .antigm warn • .antigm kick • .antigm off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        if (a === 'del' || a === 'warn' || a === 'kick' || a === 'off') {
+          gs.antigmMode = a
+          ctx.saveSettings()
+          return ctx.reply(`🚫 AntiGM mode is now *${a.toUpperCase()}*`)
+        }
+        return ctx.reply(`🚫 AntiGM is currently *${(gs.antigmMode || 'off').toUpperCase()}*.\n◦ *Use:* .antigm del / warn / kick / off`)
+      },
+    },
+    {
+      pattern: 'antistatus',
+      fromMe: false,
+      desc: 'antistatus on/off — a status posted in this group is deleted, the user warned and removed',
+      usage: '.antistatus on / .antistatus off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        if (a === 'on') gs.antistatus = true
+        else if (a === 'off') gs.antistatus = false
+        else return ctx.reply(`🚫 AntiStatus is currently *${gs.antistatus ? 'ON' : 'OFF'}*.\n◦ *Use:* .antistatus on / .antistatus off`)
         ctx.saveSettings()
-        await ctx.reply(`🔗 Antilink is now *${gs.antilink ? 'ON' : 'OFF'}*`)
+        await ctx.reply(`🚫 AntiStatus is now *${gs.antistatus ? 'ON' : 'OFF'}*`)
       },
     },
     {
@@ -695,75 +738,48 @@ module.exports = {
       },
     },
     {
-      pattern: 'delete',
-      fromMe: false,
-      desc: 'anti-delete on/off — repost messages deleted for everyone',
-      usage: '.delete on / .delete off',
+      pattern: 'antidelete',
+      aliases: ['delete'],
+      fromMe: true,
+      desc: 'antidelete p / g / all / off — deleted messages are recovered and sent to your own chat (never your own messages)',
+      usage: '.antidelete p (private chats) • .antidelete g (groups) • .antidelete all (both) • .antidelete off',
       type: 'group',
       handler: async (sock, msg, args, ctx) => {
-        if (!(await needGroup(ctx))) return
-        if (!(await needAdmin(ctx))) return
-        const gs = ctx.groupSettings()
-        if (args === 'on') gs.antidelete = true
-        else if (args === 'off') gs.antidelete = false
-        else return ctx.reply(`🗑️ Anti-delete is currently *${gs.antidelete ? 'ON' : 'OFF'}*.\n◦ *Use:* .delete on / .delete off`)
-        ctx.saveSettings()
-        await ctx.reply(`🗑️ Anti-delete is now *${gs.antidelete ? 'ON' : 'OFF'}*`)
+        const s = ctx.session.settings
+        const map = { p: 'p', chats: 'p', g: 'g', groups: 'g', all: 'all', off: 'off' }
+        // Accept "p", "p on", "on p" — the first scope word wins.
+        const a = (args || '').trim().toLowerCase().split(/\s+/).find((t) => map[t]) || ''
+        if (map[a]) {
+          s.antideleteScope = map[a]
+          ctx.saveSettings()
+          const label = { p: 'PRIVATE CHATS', g: 'GROUPS', all: 'PRIVATE CHATS + GROUPS', off: 'OFF' }[map[a]]
+          return ctx.reply(`🗑️ Anti-delete scope is now *${label}* — recovered messages will be sent to your own chat.`)
+        }
+        const cur = { p: 'P (private chats)', g: 'G (groups)', all: 'ALL', off: 'OFF', chats: 'P (private chats)', groups: 'G (groups)' }[s.antideleteScope || 'off'] || 'OFF'
+        return ctx.reply(`🗑️ Anti-delete is currently *${cur}*.
+◦ *Use:* .antidelete p / g / all / off`)
       },
     },
     {
       pattern: 'antiedit',
-      fromMe: false,
-      desc: 'anti-edit — show the original text when someone edits a message (never the bot\u2019s own messages)',
-      usage: '.antiedit on / off (this group) \u2022 owner: .antiedit on chats / on groups / on all',
+      fromMe: true,
+      desc: 'antiedit p / g / all / off — edits by other users are reported to your own chat (never your own messages)',
+      usage: '.antiedit p (private chats) • .antiedit g (groups) • .antiedit all (both) • .antiedit off',
       type: 'group',
       handler: async (sock, msg, args, ctx) => {
-        const a = (args || '').trim().toLowerCase()
         const s = ctx.session.settings
-        const scope = s.antieditScope || 'off'
-        // Owner scope — usable in ANY chat, owner only. Sets which
-        // chats anti-edit watches beyond per-group flags: private
-        // chats only, all groups, or both. Group flags stay
-        // independent (an admin's group choice is never overridden).
-        const scopeArg = a.replace(/^on\s+/, '')
-        if (scopeArg === 'chats' || scopeArg === 'groups' || scopeArg === 'all') {
-          if (!ctx.isOwner) return ctx.reply('❌ Only the bot owner can set the anti-edit scope.')
-          s.antieditScope = scopeArg
+        const map = { p: 'p', chats: 'p', g: 'g', groups: 'g', all: 'all', off: 'off' }
+        // Accept "p", "p on", "on p" — the first scope word wins.
+        const a = (args || '').trim().toLowerCase().split(/\s+/).find((t) => map[t]) || ''
+        if (map[a]) {
+          s.antieditScope = map[a]
           ctx.saveSettings()
-          const label =
-            scopeArg === 'chats' ? 'private chats only' : scopeArg === 'groups' ? 'all groups' : 'private chats + all groups'
-          return ctx.reply(
-            `✏️ Anti-edit scope is now *${scopeArg.toUpperCase()}* — watching ${label}.\n◦ Private-chat reports are sent to your own chat.`
-          )
+          const label = { p: 'PRIVATE CHATS', g: 'GROUPS', all: 'PRIVATE CHATS + GROUPS', off: 'OFF' }[map[a]]
+          return ctx.reply(`✏️ Anti-edit scope is now *${label}* — edit reports will be sent to your own chat.`)
         }
-        if (ctx.isGroup) {
-          if (!(await needAdmin(ctx))) return
-          const gs = ctx.groupSettings()
-          if (a === 'on') gs.antiedit = true
-          else if (a === 'off') gs.antiedit = false
-          else {
-            return ctx.reply(
-              `✏️ Anti-edit in this group is *${gs.antiedit ? 'ON' : 'OFF'}*; owner scope is *${scope.toUpperCase()}*.\n◦ *Use:* .antiedit on / .antiedit off\n◦ *Owner:* .antiedit on chats / on groups / on all`
-            )
-          }
-          ctx.saveSettings()
-          return ctx.reply(`✏️ Anti-edit is now *${gs.antiedit ? 'ON' : 'OFF'}* in this group`)
-        }
-        // Private chat: on/off drives the owner's scope.
-        if (!ctx.isOwner) return ctx.reply('❌ Only the bot owner can change anti-edit settings in a private chat.')
-        if (a === 'on') {
-          s.antieditScope = 'chats'
-          ctx.saveSettings()
-          return ctx.reply('✏️ Anti-edit scope is now *CHATS* — private-chat edits will be reported to your own chat.')
-        }
-        if (a === 'off') {
-          s.antieditScope = 'off'
-          ctx.saveSettings()
-          return ctx.reply('✏️ Anti-edit scope is now *OFF* — per-group flags still apply.')
-        }
-        return ctx.reply(
-          `✏️ Anti-edit scope is *${scope.toUpperCase()}*.\n◦ *Use:* .antiedit on chats / on groups / on all / off`
-        )
+        const cur = { p: 'P (private chats)', g: 'G (groups)', all: 'ALL', off: 'OFF', chats: 'P (private chats)', groups: 'G (groups)' }[s.antieditScope || 'off'] || 'OFF'
+        return ctx.reply(`✏️ Anti-edit is currently *${cur}*.
+◦ *Use:* .antiedit p / g / all / off`)
       },
     },
     {

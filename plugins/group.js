@@ -282,7 +282,7 @@ mishu({
       reply(`✅ *Bot ko admin banaya gaya!*\n\n🌸 Ab aap use kar sakte hain:\n• .promote @user\n• .demote @admin\n• .kick @user\n• .add @user\n\n💖 Powered by AHMED XMD`);
     } catch (err) {
       if (err.message.includes("not authorized")) {
-        reply(`🌸 Bot ko admin nahi bana paaye.\n\n✳️ *Karan:* Aapke paas permission nahi hai bot ko admin banane ka.\n\n✳️ *Manual tarika:*\n1. Group settings mein jao\n2. "Group permissions" par click karo\n3. "Add members" mein jao\n4. Bot ko dhundo aur manually admin banao 💕`);
+        reply(`🌸 I could not make the bot an admin.\n\n✳️ *Reason:* You do not have permission to make the bot an admin.\n\n✳️ *Manual way:*\n1. Open the group settings\n2. Tap "Group permissions"\n3. Open "Add members"\n4. Find the bot and make it admin manually 💕`);
       } else {
         reply(`🌸 Failed to make bot admin: ${err.message} 💕`);
       }

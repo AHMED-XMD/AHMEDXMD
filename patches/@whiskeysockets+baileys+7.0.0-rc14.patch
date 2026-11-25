@@ -1,3 +1,71 @@
+diff --git a/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts b/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts
+index 8640580..77d64a1 100644
+--- a/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts
++++ b/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts
+@@ -9002,6 +9002,7 @@ export namespace proto {
+             isAnimated?: (boolean|null);
+             pngThumbnail?: (Uint8Array|null);
+             contextInfo?: (proto.IContextInfo|null);
++            audioMessage?: (proto.Message.IAudioMessage|null);
+             stickerSentTs?: (number|Long|null);
+             isAvatar?: (boolean|null);
+             isAiSticker?: (boolean|null);
+diff --git a/node_modules/@whiskeysockets/baileys/WAProto/index.js b/node_modules/@whiskeysockets/baileys/WAProto/index.js
+index 8950f90..77446f2 100644
+--- a/node_modules/@whiskeysockets/baileys/WAProto/index.js
++++ b/node_modules/@whiskeysockets/baileys/WAProto/index.js
+@@ -62618,6 +62618,7 @@ export const proto = $root.proto = (() => {
+             StickerMessage.prototype.isAnimated = null;
+             StickerMessage.prototype.pngThumbnail = null;
+             StickerMessage.prototype.contextInfo = null;
++            StickerMessage.prototype.audioMessage = null;
+             StickerMessage.prototype.stickerSentTs = null;
+             StickerMessage.prototype.isAvatar = null;
+             StickerMessage.prototype.isAiSticker = null;
+@@ -62802,6 +62803,8 @@ export const proto = $root.proto = (() => {
+                     w.uint32(178).string(m.accessibilityLabel);
+                 if (m.mediaKeyDomain != null && Object.hasOwnProperty.call(m, "mediaKeyDomain"))
+                     w.uint32(184).int32(m.mediaKeyDomain);
++                if (m.audioMessage != null && Object.hasOwnProperty.call(m, "audioMessage"))
++                    $root.proto.Message.AudioMessage.encode(m.audioMessage, w.uint32(210).fork()).ldelim();
+                 return w;
+             };
+ 
+@@ -62898,6 +62901,10 @@ export const proto = $root.proto = (() => {
+                             m.mediaKeyDomain = r.int32();
+                             break;
+                         }
++                    case 26: {
++                            m.audioMessage = $root.proto.Message.AudioMessage.decode(r, r.uint32());
++                            break;
++                        }
+                     default:
+                         r.skipType(t & 7);
+                         break;
+@@ -62986,6 +62993,11 @@ export const proto = $root.proto = (() => {
+                         throw TypeError(".proto.Message.StickerMessage.contextInfo: object expected");
+                     m.contextInfo = $root.proto.ContextInfo.fromObject(d.contextInfo);
+                 }
++                if (d.audioMessage != null) {
++                    if (typeof d.audioMessage !== "object")
++                        throw TypeError(".proto.Message.StickerMessage.audioMessage: object expected");
++                    m.audioMessage = $root.proto.Message.AudioMessage.fromObject(d.audioMessage);
++                }
+                 if (d.stickerSentTs != null) {
+                     if ($util.Long)
+                         (m.stickerSentTs = $util.Long.fromValue(d.stickerSentTs)).unsigned = false;
+@@ -63124,6 +63136,11 @@ export const proto = $root.proto = (() => {
+                     if (o.oneofs)
+                         d._contextInfo = "contextInfo";
+                 }
++                if (m.audioMessage != null && m.hasOwnProperty("audioMessage")) {
++                    d.audioMessage = $root.proto.Message.AudioMessage.toObject(m.audioMessage, o);
++                    if (o.oneofs)
++                        d._audioMessage = "audioMessage";
++                }
+                 if (m.stickerSentTs != null && m.hasOwnProperty("stickerSentTs")) {
+                     if (typeof m.stickerSentTs === "number")
+                         d.stickerSentTs = o.longs === String ? String(m.stickerSentTs) : m.stickerSentTs;
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
 index f2003ac..8602927 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js

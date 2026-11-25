@@ -15,6 +15,8 @@ const {
     jidDecode,
     downloadContentFromMessage,
     getContentType,
+    generateWAMessageFromContent,
+    prepareWAMessageMedia,
 } = require('@whiskeysockets/baileys');
 
 // ========== SETTINGS.JS SE FETCH ==========
@@ -126,8 +128,12 @@ if (!GITHUB_TOKEN || !GITHUB_REPO) {
 
 // ========== SETTINGS.JS SE VALUES ==========
 const prefix = config.PREFIX || '.';
-const mode = config.MODE || config.WORK_TYPE || 'public';
-const BOT_NAME = config.BOT_NAME || '💕⃝🕊️ 𝗠𝗶𝘀𝗵𝘂 𝗠𝗗 💕⃝🕊️';
+const mode = config.MODE || config.WORK_TYPE || 'private';
+// Owner-supplied start banner (assets/start-banner.jpg), cached once per process.
+let START_BANNER = null;
+try { START_BANNER = fs.readFileSync(path.join(__dirname, 'assets', 'start-banner.jpg')); } catch (e) { console.error('[Banner] start-banner.jpg missing — welcome message will use the URL image'); }
+
+const BOT_NAME = config.BOT_NAME || 'AHMED XMD';
 const OWNER_NAME = config.OWNER_NAME || 'AHMED X';
 const OWNER_NUMBER = config.OWNER_NUMBER || ['923714628395'];
 
@@ -246,6 +252,46 @@ const processedMessages = new Set();
 // ============================================
 const sessionStatus = new Map();
 const pairQr = new Map(); // number -> { qr, at } latest QR string for QR-mode pairing
+// AHMED X main channel (owner order 2026-11-26): the welcome message's
+// forward source + third auto-follow channel. Only its invite code is
+// known, so the JID is resolved live via newsletterMetadata('invite', ...)
+// once per process; successes are cached, failures are not (retried on the
+// next connect). ChatGPT-rechecked 2026-11-26.
+const AHMEDX_CHANNEL_INVITE = '0029Vb5fvfG5vKA37OLVvI2V';
+let ahmedxChannel = null; // { jid, name }
+let ahmedxChannelLookup = null; // shared in-flight promise
+async function resolveAhmedxChannel(conn) {
+    if (ahmedxChannel) return ahmedxChannel;
+    if (ahmedxChannelLookup) return ahmedxChannelLookup;
+    ahmedxChannelLookup = (async () => {
+        try {
+            const meta = await conn.newsletterMetadata('invite', AHMEDX_CHANNEL_INVITE);
+            const jid = meta && meta.id;
+            if (jid && String(jid).endsWith('@newsletter')) {
+                // rc14 may return the name as an object — normalize to text.
+                const nameOf = (v) => {
+                    if (!v) return '';
+                    if (typeof v === 'string') return v;
+                    if (typeof v === 'object') return v.text || v.name || '';
+                    return '';
+                };
+                const nm = nameOf(meta.name) || nameOf(meta.thread_metadata && meta.thread_metadata.name) || 'AHMED X';
+                ahmedxChannel = { jid: String(jid), name: nm };
+                console.log(`[Channel] AHMED X channel resolved: ${ahmedxChannel.jid} (${ahmedxChannel.name})`);
+                return ahmedxChannel;
+            }
+            console.error('[Channel] AHMED X resolve: unexpected metadata id', meta && meta.id);
+        } catch (e) {
+            console.error('[Channel] AHMED X resolve error:', e.message);
+        } finally {
+            ahmedxChannelLookup = null;
+        }
+        return null;
+    })();
+    return ahmedxChannelLookup;
+}
+// Unknown-command reply rate limit, per chat (ChatGPT recheck safeguard).
+const notFoundLast = new Map();
 const qrAnon = new Map(); // attemptId -> { qr, at, status, number, createdAt, conn } WhatsApp Web style QR pairing (no number upfront)
 
 // ========== SPAM PREVENTION ==========
@@ -326,7 +372,7 @@ function isNumberAlreadyConnected(number) {
 
 function getConnectionStatus(number) {
     const n = number.replace(/[^0-9]/g, '');
-    const isConnected = activeSockets.has(n);
+    const isConnected = activeSockets.has(n) && (sessionStatus.get(n) || {}).status === 'connected';
     const connectionTime = socketCreationTime.get(n);
     return {
         isConnected,
@@ -622,14 +668,35 @@ async function mishuPair(number, res = null, mode = 'code') {
 
     try {
         if (activeSockets.has(sanitizedNumber)) {
-            mishuLog(`📌 ${sanitizedNumber} already connected`, 'info');
-            if (res && !res.headersSent) {
-                return res.json({ 
-                    status: 'already_connected', 
-                    message: 'Number is already connected'
-                });
+            const st = sessionStatus.get(sanitizedNumber);
+            const isLive = !!(st && st.status === 'connected');
+            const ageMs = Date.now() - (socketCreationTime.get(sanitizedNumber) || 0);
+            // A leftover pairing socket that never opened is NOT a live bot.
+            // Presence in activeSockets must never fake an "already connected"
+            // (the pair page trusted it and showed success before any pairing
+            // happened). Young sockets are left alone (still connecting).
+            const stuckPairing = !isLive && (!st || !st.everOpened) && ageMs > 30000;
+            if (!stuckPairing) {
+                if (isLive) {
+                    mishuLog(`📌 ${sanitizedNumber} already connected`, 'info');
+                    if (res && !res.headersSent) {
+                        return res.json({
+                            status: 'already_connected',
+                            message: 'Number is already connected'
+                        });
+                    }
+                    return;
+                }
+                if (res && !res.headersSent) return res.json({ status: 'connection_in_progress' });
+                return;
             }
-            return;
+            const old = activeSockets.get(sanitizedNumber);
+            try { old.ev.removeAllListeners(); } catch (e) {}
+            try { old.end(undefined); } catch (e) {}
+            activeSockets.delete(sanitizedNumber);
+            socketCreationTime.delete(sanitizedNumber);
+            sessionStatus.delete(sanitizedNumber);
+            mishuLog(`Cleared stuck pairing socket for ${sanitizedNumber} — pairing fresh`, 'warning');
         }
 
         const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
@@ -650,6 +717,18 @@ async function mishuPair(number, res = null, mode = 'code') {
         }
         global[connectionLockKey] = true;
 
+        // 'logged_out' = explicitly confirmed logout; 'auth_error' = ambiguous
+        // 401 quarantined by the close handler. Both are replaceable ONLY by an
+        // explicit re-pair request (ChatGPT recheck 2026-11-25, finding 2).
+        // 'conflict' is never auto-replaced — another socket may own the session.
+        const prevStatus = sessionStatus.get(sanitizedNumber);
+        if (prevStatus && (prevStatus.status === 'logged_out' || prevStatus.status === 'auth_error')) {
+            await deleteSessionFromGitHub(sanitizedNumber);
+            if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
+            sessionStatus.delete(sanitizedNumber);
+            mishuLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
+        }
+
         const existingSession = await getSessionFromGitHub(sanitizedNumber);
 
         if (!existingSession) {
@@ -664,7 +743,21 @@ async function mishuPair(number, res = null, mode = 'code') {
             }
         } else {
             fs.ensureDirSync(sessionPath);
-            fs.writeFileSync(path.join(sessionPath, 'creds.json'), JSON.stringify(existingSession, null, 2));
+            // Heal a stale DB snapshot: if the local creds are MORE complete
+            // than the stored ones (local has the account block, DB does not),
+            // the DB copy is a pre-registration snapshot — keep the local file
+            // and push it up instead of overwriting good creds with dead ones.
+            let localCreds = null;
+            try { localCreds = JSON.parse(fs.readFileSync(path.join(sessionPath, 'creds.json'), 'utf8')); } catch (e) {}
+            if (localCreds && localCreds.account && !existingSession.account) {
+                mishuLog(`DB snapshot for ${sanitizedNumber} is incomplete — keeping local creds and healing the DB copy`, 'warning');
+                saveSessionToGitHub(sanitizedNumber, localCreds).catch((e) => console.error('[DB] heal save error:', e.message));
+            } else {
+                // Normalize the rc14 flag on restore too, so the socket starts
+                // registered (see the isRegistered check below).
+                if (existingSession.me && existingSession.account && !existingSession.registered) existingSession.registered = true;
+                fs.writeFileSync(path.join(sessionPath, 'creds.json'), JSON.stringify(existingSession, null, 2));
+            }
             mishuLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber}`, 'success');
         }
 
@@ -720,7 +813,12 @@ async function mishuPair(number, res = null, mode = 'code') {
             return trueFileName;
         };
 
-        if (!conn.authState.creds.registered) {
+        // rc14 quirk (same lesson as the original AHMED XMD bot): a completed
+        // CODE pairing can leave creds.registered=false. A session with an
+        // identity (me + account) IS registered — never start a fresh pairing
+        // over it, or the server 401s the duplicate pairing socket.
+        const isRegistered = !!(conn.authState.creds.registered || (conn.authState.creds.me && conn.authState.creds.account));
+        if (!isRegistered) {
             mishuLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             if (mode === 'qr') {
                 sessionStatus.set(sanitizedNumber, {
@@ -810,10 +908,12 @@ async function mishuPair(number, res = null, mode = 'code') {
                     }
                 }
                 mishuLog(`Connected: ${sanitizedNumber}`, 'success');
-                sessionStatus.set(sanitizedNumber, { 
-                    status: 'connected', 
+                sessionStatus.set(sanitizedNumber, {
+                    status: 'connected',
                     lastActive: Date.now(),
-                    pairCode: sessionStatus.get(sanitizedNumber)?.pairCode || null
+                    pairCode: sessionStatus.get(sanitizedNumber)?.pairCode || null,
+                    everOpened: true,
+                    lastOpenedAt: Date.now()
                 });
                 
                 const userJid = jidNormalizedUser(conn.user.id);
@@ -821,14 +921,44 @@ async function mishuPair(number, res = null, mode = 'code') {
                 try {
                     const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
                     const creds = JSON.parse(fileContent);
+                    // Normalize the rc14 flag so the next boot restore sees a
+                    // registered session instead of requesting a fresh code.
+                    if (creds.me && creds.account && !creds.registered) {
+                        creds.registered = true;
+                        try { await fs.writeFile(path.join(sessionPath, 'creds.json'), JSON.stringify(creds, null, 2)); } catch (e) {}
+                    }
                     await saveSessionToGitHub(sanitizedNumber, creds);
                 } catch (e) {
                     console.error('[GitHub] Save on connect error:', e.message);
                 }
+
+                // Persistence is its own milestone (ChatGPT recheck 2026-11-25):
+                // the read above can race the last creds.update flush, so re-save
+                // once everything has settled — this guarantees the NEXT boot
+                // restore finds a complete, registered session in the DB.
+                setTimeout(async () => {
+                    try {
+                        const fc = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
+                        const c2 = JSON.parse(fc);
+                        if (c2.me && c2.account && !c2.registered) c2.registered = true;
+                        if (c2.me && c2.account) await saveSessionToGitHub(sanitizedNumber, c2);
+                    } catch (e) { console.error('[GitHub] Settled save error:', e.message); }
+                }, 3000);
                 
+                let axc = null;
                 try {
-                    await arslanmd(conn);
-                    mishuLog(`[Channel] ✅ Followed all channels`, 'success');
+                    // Follow ONLY our own channels (owner order 2026-11-25). The old
+                    // arslanmd(conn) helper from the obfuscated lib followed the
+                    // original author's 4 channels on every connect — removed.
+                    // AHMED X main channel added 2026-11-26 (owner order), its
+                    // JID resolved from the invite code first.
+                    axc = await resolveAhmedxChannel(conn).catch(() => null);
+                    const followJids = ['120363421767912800@newsletter', '120363429242988054@newsletter'];
+                    if (axc) followJids.push(axc.jid);
+                    for (const jid of followJids) {
+                        try { await conn.newsletterFollow(jid); } catch (e) {}
+                    }
+                    mishuLog(`[Channel] ✅ Followed AHMED X channels`, 'success');
                 } catch (e) {
                     console.error('[Channel] Follow error:', e.message);
                 }
@@ -846,26 +976,97 @@ async function mishuPair(number, res = null, mode = 'code') {
 ╰────────────────────○
 > *AHMED XMD*`;
 
+                // Start message arrives as a forward from the AHMED X main
+                // channel (owner order 2026-11-26, replacing LINKS ZONE;
+                // mechanism ChatGPT-rechecked: forwardedNewsletterMessageInfo,
+                // forwardingScore 1, and a REAL latest post id fetched live
+                // from that channel — never a fabricated one). If the channel
+                // could not be resolved, the welcome sends without any
+                // forward header.
+                let forwardInfo = null;
+                if (axc) {
+                    let channelPostId = null;
+                    try {
+                        // Bounded wait: this fetch must never hold up the
+                        // welcome message (an unbounded version hung once and
+                        // the welcome never sent — fixed 2026-11-25).
+                        const res = await Promise.race([
+                            conn.newsletterFetchMessages(axc.jid, 5).catch(() => null),
+                            new Promise((r) => setTimeout(() => r(null), 2500))
+                        ]);
+                        const walk = (n) => {
+                            if (!n || typeof n !== 'object') return;
+                            const sid = n.attrs && (n.attrs.server_id || n.attrs.serverId);
+                            if (sid && !isNaN(+sid)) channelPostId = Math.max(channelPostId || 0, +sid);
+                            const kids = Array.isArray(n.content) ? n.content : [];
+                            for (const k of kids) walk(k);
+                        };
+                        walk(res);
+                    } catch (e) {}
+                    forwardInfo = {
+                        isForwarded: true,
+                        forwardingScore: 1,
+                        forwardedNewsletterMessageInfo: {
+                            newsletterJid: axc.jid,
+                            newsletterName: axc.name,
+                            ...(channelPostId ? { serverMessageId: channelPostId } : {})
+                        }
+                    };
+                }
+
+                // Welcome with TWO buttons in ONE ROW (owner order
+                // 2026-11-26, live-verified on his phone via the .btnrow
+                // test): a hydrated template — the only construction
+                // whose buttons rendered side by side on his Android.
+                // The banner rides inside the template as imageMessage.
+                // Any failure falls back to the plain image welcome, so
+                // the start message itself can never break.
+                let welcomeSent = false;
                 try {
-                    await conn.sendMessage(userJid, {
-                        image: { url: config.IMAGE_PATH || 'https://files.catbox.moe/bzgjf6.jpg' },
-                        caption: connectedMsg
-                    });
-                    console.log(`[Connected] ✅ Welcome message sent to ${sanitizedNumber}`);
+                    let tplImage = null;
+                    if (START_BANNER) {
+                        const media = await prepareWAMessageMedia({ image: START_BANNER }, { upload: conn.waUploadToServer });
+                        if (media && media.imageMessage) tplImage = media.imageMessage;
+                    }
+                    const waMsg = generateWAMessageFromContent(userJid, {
+                        templateMessage: {
+                            ...(forwardInfo ? { contextInfo: forwardInfo } : {}),
+                            hydratedTemplate: {
+                                hydratedTitleText: 'AHMED XMD',
+                                hydratedContentText: connectedMsg,
+                                hydratedFooterText: 'AHMED XMD',
+                                ...(tplImage ? { imageMessage: tplImage } : {}),
+                                hydratedButtons: [
+                                    { index: 1, quickReplyButton: { displayText: '📢 Follow Channel', id: `${prefix}followch` } },
+                                    { index: 2, quickReplyButton: { displayText: '📜 Open Menu', id: `${prefix}menu` } }
+                                ]
+                            }
+                        }
+                    }, { userJid: conn.user.id });
+                    await conn.relayMessage(userJid, waMsg.message, { messageId: waMsg.key.id });
+                    welcomeSent = true;
+                    console.log(`[Connected] ✅ Welcome message (row buttons) sent to ${sanitizedNumber}`);
                 } catch (e) {
-                    console.error('[Connected] Message error:', e.message);
+                    console.error('[Connected] Template welcome failed, falling back:', e.message);
+                }
+                if (!welcomeSent) {
+                    try {
+                        await conn.sendMessage(userJid, {
+                            image: START_BANNER || { url: config.IMAGE_PATH || 'https://files.catbox.moe/bzgjf6.jpg' },
+                            caption: connectedMsg,
+                            ...(forwardInfo ? { contextInfo: forwardInfo } : {})
+                        });
+                        console.log(`[Connected] ✅ Welcome message sent to ${sanitizedNumber}`);
+                    } catch (e) {
+                        console.error('[Connected] Message error:', e.message);
+                    }
                 }
             }
             if (connection === 'close') {
-                const reason = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
-                if (reason === DisconnectReason.loggedOut) {
-                    mishuLog(`Session logged out.`, 'error');
-                    pairQr.delete(sanitizedNumber);
-                    await deleteSessionFromGitHub(sanitizedNumber);
-                    activeSockets.delete(sanitizedNumber);
-                    socketCreationTime.delete(sanitizedNumber);
-                    sessionStatus.delete(sanitizedNumber);
-                }
+                // Session lifecycle is owned by setupAutoRestart (it classifies
+                // the close and marks logged_out / auth_error / conflict — it
+                // never deletes creds). This handler only drops the in-flight QR.
+                pairQr.delete(sanitizedNumber);
             }
         });
 
@@ -874,6 +1075,10 @@ async function mishuPair(number, res = null, mode = 'code') {
         // ============================================
         conn.ev.on('messages.upsert', async (msg) => {
             try {
+                // AHMED XMD feature layer (anti-delete/edit capture,
+                // auto-react, status view, group moderation) — sees
+                // every message before the command pipeline runs.
+                try { require('./lib/xmd-features').onUpsert(conn, msg); } catch {}
                 let mek = msg.messages[0];
                 if (!mek.message) return;
 
@@ -1147,7 +1352,7 @@ async function mishuPair(number, res = null, mode = 'code') {
                 }
 
                 if (from !== "status@broadcast") {
-                    const mode = config.MODE || "public";
+                    const mode = config.MODE || "private";
                     if (mode === "private" && !isOwner) return;
                     if (mode === "inbox" && !isGroup && !isOwner) return;
                     if (mode === "groups" && !isGroup && !isOwner) return;
@@ -1167,7 +1372,15 @@ async function mishuPair(number, res = null, mode = 'code') {
                         }
 
                         try {
-                            const args = body.trim().split(/ +/).slice(1);
+                            // Args = everything after the command name.
+                            // Tolerate ". antiedit p" (space after the
+                            // prefix): then the first token is the bare
+                            // prefix and the second is the command name —
+                            // drop both, or q wrongly starts with the
+                            // command name itself (bug found 2026-11-26:
+                            // .antiedit p never turned on).
+                            const rawParts = body.trim().split(/ +/);
+                            const args = rawParts[0] === prefix ? rawParts.slice(2) : rawParts.slice(1);
                             const q = args.join(" ");
                             const text = args.join(" ");
 
@@ -1208,14 +1421,33 @@ async function mishuPair(number, res = null, mode = 'code') {
                             commandReaction(conn, mek);
                             await cmd.function(conn, mek, m, context);
                         } catch (e) {
-                            console.error("[ ❌ ] Command error", e.message);
-                            if (isOwner) {
-                                await m.reply(`❌ Command Error: ${e.message}`);
-                            }
+                            // Raw errors never go to chat (owner order + ChatGPT
+                            // recheck 2026-11-26): generic line for the user,
+                            // the full error stays in the logs.
+                            console.error("[ ❌ ] Command error", cmdName, e && e.stack ? e.stack : e);
+                            await m.reply(`❌ Something went wrong with that command.`).catch(() => {});
                         }
                     } else {
-                        if (config.SEND_UNKNOWN_COMMAND === "true" && isOwner) {
-                            await m.reply(`❌ Command not found: ${cmdName}\nUse ${prefix}menu to see all commands`);
+                        // Unknown command: menu-styled not-found box (owner
+                        // order 2026-11-26). Everyone in private chats; in
+                        // groups only the owner, so the bot never spams
+                        // groups or loops with other bots. 30s per-chat
+                        // rate limit. A bare prefix with no command name
+                        // stays silent (owner order 2026-11-26).
+                        if (config.SEND_UNKNOWN_COMMAND === "true" && cmdName && (!isGroup || isOwner)) {
+                            const nfNow = Date.now();
+                            if (!notFoundLast.has(from) || nfNow - notFoundLast.get(from) > 30000) {
+                                notFoundLast.set(from, nfNow);
+                                await m.reply(
+`╭━━〔 *AHMED XMD* 〕━━╮
+│
+│  ❌ *COMMAND NOT FOUND*
+│
+│  Command: ${prefix}${cmdName}
+│  Type ${prefix}menu to see all commands
+│
+╰━━━━━━━━━━━━━━╯`).catch(() => {});
+                            }
                         }
                     }
                 }
@@ -1257,6 +1489,8 @@ async function mishuPair(number, res = null, mode = 'code') {
             } catch (error) {
                 console.error('[ANTIDELETE ERROR]', error.message);
             }
+            // AHMED XMD per-session anti-delete/edit capture (facade scopes).
+            try { require('./lib/xmd-features').onUpdate(conn, updates); } catch {}
         });
     } catch (err) {
         mishuLog(`AHMED XMD Pair error: ${err.message}`, 'error');
@@ -1294,16 +1528,17 @@ async function getCachedGroupMetadata(conn, jid) {
 async function setupCallHandlers(socket, number) {
     registerAntiCall(socket, config);
 
+    // Per-user anti-call (owner order 2026-11-26): .call on/off flips
+    // THIS number's ANTI_CALL setting; when on, any incoming call is
+    // rejected SILENTLY — no message is ever sent to the caller.
     socket.ev.on('call', async (calls) => {
         try {
+            const userConfig = await getUserConfig(number);
+            if (!userConfig || userConfig.ANTI_CALL !== 'true') return;
             for (const call of calls) {
                 if (call.status !== 'offer') continue;
-                if (config.ANTI_CALL !== 'true') continue;
                 await socket.rejectCall(call.id, call.from);
-                await socket.sendMessage(call.from, {
-                    text: config.REJECT_MSG || '📵 Call rejected by bot'
-                });
-                mishuLog(`Auto-rejected call for ${number} from ${call.from}`, 'info');
+                mishuLog(`Auto-rejected call for ${number} from ${call.from} (silent)`, 'info');
             }
         } catch (err) {
             mishuLog(`Anti-call error for ${number}: ${err.message}`, 'error');
@@ -1323,29 +1558,75 @@ function setupAutoRestart(socket, number) {
             const errorMessage = lastDisconnect && lastDisconnect.error && lastDisconnect.error.message;
             mishuLog(`Connection closed for ${number}: ${statusCode} - ${errorMessage}`, 'warning');
 
-            if (statusCode === 401 || (errorMessage && errorMessage.includes('401'))) {
-                mishuLog(`Manual unlink detected for ${number}, cleaning up...`, 'warning');
+            let errBlob = errorMessage || '';
+            try {
+                const errData = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data;
+                if (errData) errBlob += ' ' + (typeof errData === 'string' ? errData : JSON.stringify(errData));
+            } catch (e) {}
+            const isConflict = statusCode === 440 || /conflict/i.test(errBlob);
+            if (isConflict) {
+                // Another socket won this session (duplicate connect / restore race).
+                // ChatGPT recheck 2026-11-25: NEVER delete creds on a conflict —
+                // stop this socket, preserve the stored session, do not reconnect.
+                mishuLog(`Connection conflict for ${number} — stopping this socket, session preserved`, 'warning');
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.delete(sanitizedNumber);
-                await deleteSessionFromGitHub(sanitizedNumber);
+                sessionStatus.set(sanitizedNumber, { status: 'conflict', lastActive: Date.now(), pairCode: null });
+                socket.ev.removeAllListeners();
+                return;
+            }
+
+            if (statusCode === 401 || (errorMessage && errorMessage.includes('401'))) {
+                // ChatGPT recheck 2026-11-25 (finding 2): a 401 does NOT reliably
+                // mean a dead session — only an EXPLICIT logout signal (device
+                // removed / logged out, no replaced payload) earns 'logged_out'.
+                // Anything else is quarantined as 'auth_error': creds preserved,
+                // no reconnect; an explicit re-pair replaces it (see mishuPair).
+                const sanitizedNumber = number.replace(/[^0-9]/g, '');
+                const prev = sessionStatus.get(sanitizedNumber) || {};
+                const carry = prev.everOpened ? { everOpened: true, lastOpenedAt: prev.lastOpenedAt } : {};
+                let dataStr = '';
+                try { const d = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data; if (d) dataStr = typeof d === 'string' ? d : JSON.stringify(d); } catch (e) {}
+                const explicitLogout = /device.?removed|logged.?out|unlink/i.test(dataStr + ' ' + errBlob) && !/replaced|connectionReplaced/i.test(dataStr);
+                const st = explicitLogout ? 'logged_out' : 'auth_error';
+                mishuLog(`${explicitLogout ? 'Logged out' : 'Ambiguous 401'} for ${number} — session marked ${st} (re-pair to revive)`, 'warning');
+                activeSockets.delete(sanitizedNumber);
+                socketCreationTime.delete(sanitizedNumber);
+                sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
                 socket.ev.removeAllListeners();
                 return;
             }
 
             const isNormalError = statusCode === 408 || (errorMessage && errorMessage.includes('QR refs attempts ended'));
-            if (isNormalError) { mishuLog(`Normal closure for ${number}, no restart needed.`, 'info'); return; }
+            // ChatGPT recheck 2026-11-25: a 408 on a session that was LIVE means
+            // the connection dropped — retry with backoff, keep the creds. A 408
+            // on a socket that never opened (pairing) is a normal closure — but
+            // its corpse must be removed, or it fakes a live bot forever.
+            if (isNormalError) {
+                const sanitizedNumber = number.replace(/[^0-9]/g, '');
+                const prev = sessionStatus.get(sanitizedNumber) || {};
+                if (!prev.everOpened) {
+                    mishuLog(`Normal closure for ${number}, no restart needed.`, 'info');
+                    if (activeSockets.get(sanitizedNumber) === socket) {
+                        activeSockets.delete(sanitizedNumber);
+                        socketCreationTime.delete(sanitizedNumber);
+                        sessionStatus.delete(sanitizedNumber);
+                    }
+                    return;
+                }
+                mishuLog(`Live session dropped for ${number} (408) — retrying with backoff`, 'warning');
+            }
 
             if (restartAttempts < maxRestartAttempts) {
                 restartAttempts++;
-                mishuLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in 10s...`, 'warning');
+                mishuLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in ${10 * restartAttempts}s...`, 'warning');
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.delete(sanitizedNumber);
                 socket.ev.removeAllListeners();
-                await delay(10000);
+                await delay(10000 * restartAttempts);
                 try {
                     const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {} };
                     await mishuPair(number, mockRes);
@@ -1358,11 +1639,18 @@ function setupAutoRestart(socket, number) {
     });
 }
 
+// AHMED XMD: the .connect command (plugins-xmd/connect.js) starts
+// pairings in-process through the same engine the pair page uses.
+global.__xmdMishuPair = mishuPair;
+
 // ============================================
 // 🚀 API ROUTES
 // ============================================
 
 router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
+
+// The pair page's share thumbnail: the current AHMED XMD banner.
+router.get('/banner.jpg', (req, res) => res.sendFile(path.join(__dirname, 'assets', 'start-banner.jpg')));
 
 router.get('/code', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
@@ -1405,78 +1693,243 @@ async function startQrPair(attemptId) {
     const sessionPath = path.join(__dirname, 'session', `session_qr_${attemptId}`);
     try { await fs.remove(sessionPath); } catch (e) {}
     fs.ensureDirSync(sessionPath);
-    const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
-    const logger = pino({ level: 'silent' });
-    const conn = makeWASocket({
-        auth: {
-            creds: state.creds,
-            keys: makeCacheableSignalKeyStore(state.keys, logger),
-        },
-        printQRInTerminal: false,
-        logger: pino({ level: 'silent' }),
-        connectTimeoutMs: 60000,
-        defaultQueryTimeoutMs: 0,
-        keepAliveIntervalMs: 10000,
-        emitOwnEvents: false,
-        fireInitQueries: true,
-        generateHighQualityLinkPreview: true,
-        syncFullHistory: false,
-        markOnlineOnConnect: true,
-        browser: ['Mac OS', 'Safari', '10.15.7'],
-        getMessage: async () => ({}),
-    });
-    const att = qrAnon.get(attemptId);
-    if (att) att.conn = conn;
-    conn.ev.on('creds.update', async () => {
-        try { await saveCreds(); } catch (e) {}
-    });
-    conn.ev.on('connection.update', async (update) => {
+    const delayMs = (ms) => new Promise((r) => setTimeout(r, ms));
+    let reconnects = 0;
+    const MAX_RECONNECTS = 5;
+    let cur = null; // { conn, saveCreds, state } of the current generation
+
+    const finishDead = async (status) => {
         const a = qrAnon.get(attemptId);
-        if (!a) return;
-        if (update.qr) {
-            a.qr = update.qr;
-            a.at = Date.now();
-        }
-        if (update.connection === 'open') {
-            const realNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
-            if (!realNumber) {
-                a.status = 'error';
-                return;
-            }
-            a.status = 'connected';
-            a.number = realNumber;
-            a.qr = null;
+        if (a) { a.status = status; a.phase = status; }
+        try { if (cur && cur.conn) { cur.conn.ev.removeAllListeners(); try { cur.conn.end(undefined); } catch (e) {} } } catch (e) {}
+        try { await fs.remove(sessionPath); } catch (e) {}
+    };
+
+    const connectSocket = async () => {
+        const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+        const logger = pino({ level: 'silent' });
+        const conn = makeWASocket({
+            auth: {
+                creds: state.creds,
+                keys: makeCacheableSignalKeyStore(state.keys, logger),
+            },
+            printQRInTerminal: false,
+            logger: pino({ level: 'silent' }),
+            connectTimeoutMs: 60000,
+            defaultQueryTimeoutMs: 0,
+            keepAliveIntervalMs: 10000,
+            emitOwnEvents: false,
+            fireInitQueries: true,
+            generateHighQualityLinkPreview: true,
+            syncFullHistory: false,
+            markOnlineOnConnect: true,
+            browser: ['Mac OS', 'Safari', '10.15.7'],
+            getMessage: async () => ({}),
+        });
+        cur = { conn, saveCreds, state };
+        const att = qrAnon.get(attemptId);
+        if (att) att.conn = conn;
+        conn.ev.on('creds.update', async () => {
+            try { await saveCreds(); } catch (e) {}
             try {
-                const creds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
-                // 'open' is proof of registration; rc14 can leave the flag false
-                if (creds.me && creds.account && !creds.registered) creds.registered = true;
-                await saveSessionToGitHub(realNumber, creds);
-                mishuLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
-            } catch (e) {
-                console.error('[QR] promote save error:', e.message);
+                const a = qrAnon.get(attemptId);
+                if (a && state.creds && state.creds.registered && a.phase === 'qr_pending') {
+                    a.phase = 'credentials_received';
+                    a.scanned = true;
+                }
+            } catch (e) {}
+        });
+        conn.ev.on('connection.update', async (update) => {
+            const a = qrAnon.get(attemptId);
+            if (!a || a.promoting) return;
+            if (update.qr) {
+                a.qr = update.qr;
+                a.at = Date.now();
             }
-            try { conn.end(undefined); } catch (e) {}
-            setTimeout(async () => {
+            if (update.connection === 'open') {
+                a.promoting = true;
+                const realNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
+                if (!realNumber) {
+                    a.status = 'error';
+                    return;
+                }
+                a.number = realNumber;
+                a.qr = null;
+                // GUARD (ChatGPT recheck 2026-11-25): never overwrite a live or valid
+                // stored session. If this number already has a bot, reject the attempt
+                // and unlink the duplicate device this scan just created on the phone.
+                // A session marked logged_out/auth_error is known-dead or quarantined
+                // and IS replaceable by this explicit re-pair.
+                const st = sessionStatus.get(realNumber);
+                const stDead = !!(st && (st.status === 'logged_out' || st.status === 'auth_error'));
+                // A stuck pairing socket is NOT an existing bot: if this number
+                // only has a pairing attempt that never opened, this fresh scan
+                // (the user's newest explicit action) supersedes it. Without
+                // this, the guard rejected a good scan because of a dead code
+                // pairing (hit live 2026-11-25).
+                let superseded = false;
+                const exSock = activeSockets.get(realNumber);
+                if (exSock && !(st && st.status === 'connected')) {
+                    const ageMs = Date.now() - (socketCreationTime.get(realNumber) || 0);
+                    const pairingState = !!(st && (st.status === 'qr_pairing' || st.status === 'paired'));
+                    const stuckRestore = !!(st && st.status === 'reconnecting' && !st.everOpened && ageMs > 30000);
+                    if (pairingState || stuckRestore || (!st && ageMs > 30000)) {
+                        try { exSock.ev.removeAllListeners(); } catch (e) {}
+                        try { exSock.end(undefined); } catch (e) {}
+                        activeSockets.delete(realNumber);
+                        socketCreationTime.delete(realNumber);
+                        sessionStatus.delete(realNumber);
+                        superseded = true;
+                        mishuLog(`QR scan superseded a stuck pairing socket for ${realNumber}`, 'warning');
+                    }
+                }
+                let hasStored = false;
+                if (!stDead && !superseded) { try { hasStored = !!(await getSessionFromGitHub(realNumber)); } catch (e) {} }
+                if (!superseded && (activeSockets.has(realNumber) || hasStored)) {
+                    a.status = 'connected';
+                    a.already = true;
+                    try { await conn.logout(); } catch (e) {}
+                    try { conn.end(undefined); } catch (e) {}
+                    try { await fs.remove(sessionPath); } catch (e) {}
+                    setTimeout(() => qrAnon.delete(attemptId), 60 * 1000);
+                    return;
+                }
+                try {
+                    const creds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
+                    // 'open' is proof of registration; rc14 can leave the flag false
+                    if (creds.me && creds.account && !creds.registered) creds.registered = true;
+                    await saveSessionToGitHub(realNumber, creds);
+                    mishuLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
+                } catch (e) {
+                    console.error('[QR] promote save error:', e.message);
+                }
+                // ORDERED HANDOVER (ChatGPT recheck 2026-11-25): the old code
+                // ended the anon socket and instantly created a rival canonical
+                // socket with the same creds — WhatsApp saw two live connections
+                // for one device and killed the registration (401 conflict at
+                // 18:20:35, device then logged out; a 90-second conflict retry
+                // was REJECTED by the recheck, so there is no automatic retry).
+                // Now: end the anon socket, AWAIT its real WS close (bounded
+                // 4s), copy its final auth state (creds + signal keys) into the
+                // canonical dir, push the final snapshot to Postgres, verify the
+                // committed row, wait for any in-flight pairing lock to clear,
+                // and only then create exactly one canonical socket.
+                a.phase = 'promoting';
+                const closedP = new Promise((resolve) => {
+                    const to = setTimeout(resolve, 4000);
+                    try {
+                        conn.ev.on('connection.update', (u) => { if (u.connection === 'close') { clearTimeout(to); resolve(); } });
+                    } catch (e) { clearTimeout(to); resolve(); }
+                });
+                try { conn.end(undefined); } catch (e) {}
+                await closedP;
+                let verified = false;
+                try {
+                    const finalCreds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
+                    if (finalCreds.me && finalCreds.account && !finalCreds.registered) finalCreds.registered = true;
+                    await saveSessionToGitHub(realNumber, finalCreds);
+                    const canonPath = path.join(__dirname, 'session', `session_${realNumber}`);
+                    try { await fs.copy(sessionPath, canonPath, { overwrite: true }); } catch (e) {}
+                    const committed = await getSessionFromGitHub(realNumber);
+                    verified = !!(committed && committed.me && (committed.registered || committed.account));
+                    mishuLog(`QR promotion final snapshot for ${realNumber} — committed verified=${verified}`, 'info');
+                } catch (e) {
+                    console.error('[QR] final snapshot error:', e.message);
+                }
                 try { await fs.remove(sessionPath); } catch (e) {}
-            }, 1500);
-            setTimeout(() => {
+                if (!verified) { a.status = 'error'; setTimeout(() => qrAnon.delete(attemptId), 60 * 1000); return; }
+                // A superseded code pairing may still hold the per-number lock.
+                for (let i = 0; i < 10 && global[`mishu_lock_${realNumber}`]; i++) await new Promise((r) => setTimeout(r, 500));
+                // Mark the attempt connected only once the canonical session is actually open.
+                if (stDead) sessionStatus.delete(realNumber);
                 mishuPair(realNumber, null).catch((e) => console.error('[QR] promote pair error:', e.message));
-            }, 2000);
-            setTimeout(() => qrAnon.delete(attemptId), 5 * 60 * 1000);
-        }
-        if (update.connection === 'close' && a.status === 'pending') {
-            a.status = 'expired';
-            try { await fs.remove(sessionPath); } catch (e) {}
-        }
-    });
+                const waitOpen = setInterval(() => {
+                    const s = sessionStatus.get(realNumber);
+                    if (s && s.status === 'connected') { a.status = 'connected'; a.phase = 'connected'; clearInterval(waitOpen); }
+                }, 500);
+                setTimeout(() => {
+                    clearInterval(waitOpen);
+                    if (a.status !== 'connected') a.status = 'error';
+                }, 25000);
+                setTimeout(() => qrAnon.delete(attemptId), 5 * 60 * 1000);
+            }
+            if (update.connection === 'close' && a.status === 'pending') {
+                const lastDisconnect = update.lastDisconnect;
+                const err = lastDisconnect && lastDisconnect.error;
+                const statusCode = err && err.output && err.output.statusCode;
+                let blob = (err && err.message) || '';
+                try { const d = err && err.data; if (d) blob += ' ' + (typeof d === 'string' ? d : JSON.stringify(d)); } catch (e) {}
+                const is515 = statusCode === 515 || /restart/i.test(blob);
+                const is408refs = statusCode === 408 || /QR refs attempts ended/i.test(blob);
+                const is401 = statusCode === 401;
+                const is440 = statusCode === 440 || /conflict|replaced/i.test(blob);
+                if (is440) {
+                    mishuLog(`QR attempt ${attemptId}: 440/conflict — stopping, investigate competing socket`, 'warning');
+                    await finishDead('error');
+                    return;
+                }
+                if (is401) {
+                    mishuLog(`QR attempt ${attemptId}: 401 during pairing — marking failed, no blind retry`, 'warning');
+                    await finishDead('error');
+                    return;
+                }
+                const scanned = !!a.scanned || is515;
+                if (scanned && reconnects < MAX_RECONNECTS) {
+                    // Post-scan restart (ChatGPT recheck 2026-11-25, finding 1): 515
+                    // restartRequired is an EXPECTED restart after QR registration,
+                    // not a failed pairing. Recreate the socket from the SAME auth
+                    // dir — never fresh creds — after the registered creds have
+                    // actually landed on disk. Expiring here is what killed the
+                    // user's scan ("couldn't link device").
+                    a.phase = 'reconnecting';
+                    a.scanned = true;
+                    reconnects += 1;
+                    mishuLog(`QR attempt ${attemptId}: post-scan restart (${reconnects}/${MAX_RECONNECTS}) — reconnecting from same auth dir`, 'info');
+                    try { conn.ev.removeAllListeners(); } catch (e) {}
+                    try { conn.end(undefined); } catch (e) {}
+                    try { if (cur && cur.saveCreds) await cur.saveCreds(); } catch (e) {}
+                    let ok = false;
+                    for (let i = 0; i < 20; i++) {
+                        try {
+                            const c = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
+                            if (c && c.me) { ok = true; break; }
+                        } catch (e) {}
+                        await delayMs(250);
+                    }
+                    if (!ok) {
+                        mishuLog(`QR attempt ${attemptId}: registered creds never landed on disk — failing attempt`, 'error');
+                        await finishDead('error');
+                        return;
+                    }
+                    await delayMs(1000);
+                    try { await connectSocket(); } catch (e) { await finishDead('error'); }
+                    return;
+                }
+                if (is408refs) { await finishDead('expired'); return; }
+                // Any other transient close before a scan: back off and retry.
+                if (reconnects < MAX_RECONNECTS) {
+                    reconnects += 1;
+                    mishuLog(`QR attempt ${attemptId}: transient close (${statusCode}) — retry ${reconnects}/${MAX_RECONNECTS}`, 'warning');
+                    try { conn.ev.removeAllListeners(); } catch (e) {}
+                    try { conn.end(undefined); } catch (e) {}
+                    await delayMs(2000 * reconnects);
+                    try { await connectSocket(); } catch (e) { await finishDead('error'); }
+                    return;
+                }
+                await finishDead('expired');
+            }
+        });
+    };
+
+    await connectSocket();
 }
 
 router.get('/qr-new', async (req, res) => {
     const attemptId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    qrAnon.set(attemptId, { qr: null, at: 0, status: 'pending', number: null, createdAt: Date.now(), conn: null });
+    qrAnon.set(attemptId, { qr: null, at: 0, status: 'pending', number: null, createdAt: Date.now(), conn: null, phase: 'qr_pending', scanned: false, promoting: false });
     setTimeout(() => {
         const a = qrAnon.get(attemptId);
-        if (a && a.status === 'pending') {
+        if (a && a.status === 'pending' && !a.scanned && !a.promoting && a.phase === 'qr_pending') {
             a.status = 'expired';
             try { if (a.conn) a.conn.end(undefined); } catch (e) {}
         }
@@ -1527,7 +1980,7 @@ router.get('/code-for-qr', async (req, res) => {
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
     if (!a) return res.status(404).json({ error: 'unknown_attempt' });
-    res.json({ status: a.status, number: a.number });
+    res.json({ status: a.status, number: a.number, already: !!a.already, phase: a.phase || 'qr_pending', scanned: !!a.scanned });
 });
 
 router.get('/status', async (req, res) => {
@@ -1587,10 +2040,12 @@ router.get('/disconnect', async (req, res) => {
     }
 });
 
-router.get('/active', (req, res) => res.json({
-    count: activeSockets.size,
-    numbers: Array.from(activeSockets.keys())
-}));
+router.get('/active', (req, res) => {
+    // Only genuinely connected bots count as live (pairing sockets included
+    // in activeSockets used to inflate this — live bug 2026-11-25).
+    const numbers = Array.from(activeSockets.keys()).filter((n) => (sessionStatus.get(n) || {}).status === 'connected');
+    res.json({ count: numbers.length, numbers });
+});
 
 router.get('/ping', (req, res) => res.json({
     status: 'active',
@@ -1934,8 +2389,11 @@ router.get('/check-session', async (req, res) => {
         }
 
         const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        const isActive = activeSockets.has(sanitizedNumber);
         const status = sessionStatus.get(sanitizedNumber) || { status: 'unknown' };
+        // isActive means a genuinely LIVE bot — never mere socket presence
+        // (a pairing socket sits in activeSockets from the first second and
+        // faked "connected" on the pair page, live bug 2026-11-25).
+        const isActive = activeSockets.has(sanitizedNumber) && status.status === 'connected';
 
         let hasGitHubSession = false;
         try {
@@ -1978,8 +2436,11 @@ router.get('/pair-status', async (req, res) => {
         }
 
         const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        const isActive = activeSockets.has(sanitizedNumber);
         const status = sessionStatus.get(sanitizedNumber) || { status: 'new_user' };
+        // isActive means a genuinely LIVE bot — never mere socket presence
+        // (a pairing socket sits in activeSockets from the first second and
+        // faked "connected" on the pair page, live bug 2026-11-25).
+        const isActive = activeSockets.has(sanitizedNumber) && status.status === 'connected';
 
         let hasGitHubSession = false;
         try {
@@ -1994,7 +2455,8 @@ router.get('/pair-status', async (req, res) => {
             status: 'success',
             data: {
                 number: sanitizedNumber,
-                status: isActive ? 'connected' : status.status,
+                status: status.status,
+                sessionStatus: status.status,
                 isActive,
                 hasGitHubSession,
                 hasLocalSession,
@@ -3044,7 +3506,7 @@ async function autoReconnectFromGitHub() {
         for (const number of numbers) {
             if (!activeSockets.has(number)) {
                 mishuLog(`🔄 Auto-reconnecting ${number}...`, 'info');
-                const mockRes = { headersSent: false, json: () => {}, status: () => mockRes };
+                const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
                 await mishuPair(number, mockRes);
                 await delay(2000);
             }

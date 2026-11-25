@@ -1,5 +1,5 @@
 // ============================================
-// 🌸 MEDIA COMMANDS - AHMED XMD (FIXED)
+// MEDIA COMMANDS - AHMED XMD (FIXED)
 // 👑 Developer: AHMED X
 // 🔥 Reply System Fixed - Audio Editor Style
 // ============================================
@@ -35,15 +35,15 @@ ${body}
 mishu({
     pattern: 'photo',
     alias: ['sticker2img', 'stoimg', 'stickertoimage', 's2i'],
-    desc: '🌸 Convert stickers to images',
+    desc: 'Convert stickers to images',
     category: 'media',
-    react: '🌸',
+    react: '',
     filename: __filename
 }, async (mishu, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
     try {
         // ── FIXED: Check reply using isReply ──
         if (!isReply || !quoted) {
-            return reply(`🌸 Reply to a sticker message!\nExample: .photo (reply to sticker) 💕`);
+            return reply(`Reply to a sticker message!\nExample: .photo (reply to sticker)`);
         }
 
         // ── Get quoted message ──
@@ -55,11 +55,11 @@ mishu({
                           quotedMsg?.stickerMessage;
 
         if (!isSticker) {
-            return reply(`🌸 Only sticker messages can be converted! 💕`);
+            return reply(`Only sticker messages can be converted!`);
         }
 
         // ── Show processing ──
-        await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
+        await mishu.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
         // ── Download sticker ──
         let stickerBuffer = null;
@@ -71,14 +71,14 @@ mishu({
         }
 
         if (!stickerBuffer || stickerBuffer.length === 0) {
-            return reply(`🌸 Failed to download sticker! 💕`);
+            return reply(`Failed to download sticker!`);
         }
 
         // ── Convert sticker to image ──
         const imageBuffer = await stickerConverter.convertStickerToImage(stickerBuffer);
 
         if (!imageBuffer || imageBuffer.length === 0) {
-            return reply(`🌸 Failed to convert sticker! 💕`);
+            return reply(`Failed to convert sticker!`);
         }
 
         // ── Send image ──
@@ -86,7 +86,7 @@ mishu({
             image: imageBuffer,
             caption: girlBox('🖼️ STICKER CONVERTED', [
                 ['✅', 'Status', 'Converted successfully'],
-                ['👑', 'By', 'Ahmed XMD Queen']
+                ['👑', 'By', 'AHMED XMD']
             ]),
             mimetype: 'image/png'
         }, { quoted: fakevCard });
@@ -94,8 +94,8 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 Sticker conversion error:', error);
-        reply(`🌸 Failed to convert sticker: ${error.message} 💕`);
+        console.error('Sticker conversion error:', error);
+        reply(`Failed to convert sticker: ${error.message}`);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -107,15 +107,15 @@ mishu({
 mishu({
     pattern: 'tomp3',
     alias: ['mp3', 'toaudio'],
-    desc: '🌸 Convert media to audio (MP3)',
+    desc: 'Convert media to audio (MP3)',
     category: 'media',
-    react: '🌸',
+    react: '',
     filename: __filename
 }, async (mishu, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
     try {
         // ── FIXED: Check reply using isReply ──
         if (!isReply || !quoted) {
-            return reply(`🌸 Reply to a video/audio message!\nExample: .tomp3 (reply to video) 💕`);
+            return reply(`Reply to a video/audio message!\nExample: .tomp3 (reply to video)`);
         }
 
         // ── Get quoted message ──
@@ -131,14 +131,14 @@ mishu({
                         quotedMsg?.audioMessage;
 
         if (!isVideo && !isAudio) {
-            return reply(`🌸 Only video/audio messages can be converted! 💕`);
+            return reply(`Only video/audio messages can be converted!`);
         }
 
         // ── Get duration ──
         const duration = quotedMsg?.seconds || quotedMsg?.videoMessage?.seconds || quotedMsg?.audioMessage?.seconds || 0;
 
         if (duration > 300) {
-            return reply(`🌸 Media too long! Max 5 minutes allowed. 💕`);
+            return reply(`Media too long! Max 5 minutes allowed.`);
         }
 
         // ── Show processing ──
@@ -154,7 +154,7 @@ mishu({
         }
 
         if (!buffer || buffer.length === 0) {
-            return reply(`🌸 Failed to download media! 💕`);
+            return reply(`Failed to download media!`);
         }
 
         // ── Convert to audio ──
@@ -162,7 +162,7 @@ mishu({
         const audio = await converter.toAudio(buffer, ext);
 
         if (!audio || audio.length === 0) {
-            return reply(`🌸 Failed to convert to audio! 💕`);
+            return reply(`Failed to convert to audio!`);
         }
 
         // ── Send audio ──
@@ -179,8 +179,8 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 MP3 Error:', error);
-        reply(`🌸 Failed to convert audio: ${error.message} 💕`);
+        console.error('MP3 Error:', error);
+        reply(`Failed to convert audio: ${error.message}`);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -192,15 +192,15 @@ mishu({
 mishu({
     pattern: 'toptt',
     alias: ['voice', 'ptt', 'tovoice'],
-    desc: '🌸 Convert media to voice message',
+    desc: 'Convert media to voice message',
     category: 'media',
-    react: '🌸',
+    react: '',
     filename: __filename
 }, async (mishu, mek, m, { from, reply, isReply, quoted, quotedMessage, repliedType }) => {
     try {
         // ── FIXED: Check reply using isReply ──
         if (!isReply || !quoted) {
-            return reply(`🌸 Reply to a video/audio message!\nExample: .toptt (reply to video) 💕`);
+            return reply(`Reply to a video/audio message!\nExample: .toptt (reply to video)`);
         }
 
         // ── Get quoted message ──
@@ -216,14 +216,14 @@ mishu({
                         quotedMsg?.audioMessage;
 
         if (!isVideo && !isAudio) {
-            return reply(`🌸 Only video/audio messages can be converted! 💕`);
+            return reply(`Only video/audio messages can be converted!`);
         }
 
         // ── Get duration ──
         const duration = quotedMsg?.seconds || quotedMsg?.videoMessage?.seconds || quotedMsg?.audioMessage?.seconds || 0;
 
         if (duration > 60) {
-            return reply(`🌸 Media too long! Max 1 minute for voice. 💕`);
+            return reply(`Media too long! Max 1 minute for voice.`);
         }
 
         // ── Show processing ──
@@ -239,7 +239,7 @@ mishu({
         }
 
         if (!buffer || buffer.length === 0) {
-            return reply(`🌸 Failed to download media! 💕`);
+            return reply(`Failed to download media!`);
         }
 
         // ── Convert to voice ──
@@ -247,7 +247,7 @@ mishu({
         const ptt = await converter.toPTT(buffer, ext);
 
         if (!ptt || ptt.length === 0) {
-            return reply(`🌸 Failed to create voice message! 💕`);
+            return reply(`Failed to create voice message!`);
         }
 
         // ── Send voice message ──
@@ -265,10 +265,10 @@ mishu({
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
 
     } catch (error) {
-        console.error('🌸 PTT Error:', error);
-        reply(`🌸 Failed to create voice message: ${error.message} 💕`);
+        console.error('PTT Error:', error);
+        reply(`Failed to create voice message: ${error.message}`);
         await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
 
-console.log('🌸 AHMED XMD - Media plugins loaded! 💖');
+console.log('AHMED XMD - Media plugins loaded! 💖');

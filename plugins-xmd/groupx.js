@@ -27,6 +27,59 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const isAdminEntry = (p) => !!(p && (p.admin === 'admin' || p.admin === 'superadmin'))
 
+// ---------- native invite cards (shared by .linktest and .tsend) ----------
+// A hand-built linkPreview does NOT reproduce WhatsApp's native
+// invite card (ChatGPT recheck 2026-11-26) — these build the real
+// groupInviteMessage / newsletterFollowerInviteMessage protos.
+// Each returns a proto content object, or null when unresolvable.
+async function dlBuf(u) {
+  const r = await fetch(u)
+  if (!r.ok) throw new Error('picture download ' + r.status)
+  return Buffer.from(await r.arrayBuffer())
+}
+async function buildGroupCard(sock, code) {
+  const info = await sock.groupGetInviteInfo(code)
+  if (!info || !info.id) return null
+  let thumb
+  try {
+    const pu = await sock.profilePictureUrl(info.id, 'preview')
+    if (pu) thumb = await dlBuf(pu)
+  } catch (e) {}
+  return {
+    groupInviteMessage: {
+      groupJid: info.id,
+      inviteCode: code,
+      ...(info.inviteExpiration ? { inviteExpiration: info.inviteExpiration } : {}),
+      groupName: info.subject || 'WhatsApp Group',
+      ...(thumb ? { jpegThumbnail: thumb } : {}),
+      groupType: 'DEFAULT',
+    },
+  }
+}
+async function buildChannelCard(sock, code, caption) {
+  const meta = await sock.newsletterMetadata('invite', code)
+  if (!meta || !meta.id) return null
+  const nameOf = (v) => (!v ? '' : typeof v === 'string' ? v : v.text || v.name || '')
+  const cname = nameOf(meta.name) || nameOf(meta.thread_metadata && meta.thread_metadata.name) || 'WhatsApp Channel'
+  let thumb
+  try {
+    const pu = await sock.profilePictureUrl(meta.id, 'preview')
+    if (pu) thumb = await dlBuf(pu)
+  } catch (e) {}
+  return {
+    newsletterFollowerInviteMessage: {
+      newsletterJid: meta.id,
+      newsletterName: cname,
+      ...(thumb ? { jpegThumbnail: thumb } : {}),
+      caption: caption || 'AHMED XMD',
+    },
+  }
+}
+async function relayCard(sock, jid, content) {
+  const waMsg = generateWAMessageFromContent(jid, content, { userJid: sock.user.id })
+  await sock.relayMessage(jid, waMsg.message, { messageId: waMsg.key.id })
+}
+
 async function needGroup(ctx) {
   if (!ctx.isGroup) {
     await ctx.reply('❌ Group only command.')
@@ -395,6 +448,127 @@ module.exports = {
       },
     },
     {
+      pattern: 'tsend',
+      fromMe: true,
+      desc: 'send a message to ALL groups, tagging every member (owner)',
+      usage: '.tsend <message>',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        const text = (typeof args === 'string' && args.trim()) || (ctx.quotedText || '').trim()
+        if (!text) return ctx.reply('❌ *Use:* .tsend <message> — or reply to a message with .tsend')
+        if (ctx.session._tsendRunning) return ctx.reply('⏳ A .tsend is already running — let it finish first.')
+        ctx.session._tsendRunning = true
+        try {
+          const groups = await sock.groupFetchAllParticipating().catch(() => null)
+          if (!groups) return ctx.reply('❌ Could not fetch the group list, please try again.')
+          // Real chats only: community announce containers are skipped
+          // (ChatGPT recheck 2026-11-26).
+          const list = Object.values(groups).filter((g) => g && g.id && !g.isCommunityAnnounce)
+          if (!list.length) return ctx.reply('ℹ️ The bot is not in any group.')
+          // Native invite card (ChatGPT recheck 2026-11-26): if the
+          // broadcast text carries a group/channel invite link, build
+          // the native card ONCE and relay it to every group before
+          // the tagged text — a plain text link shows no preview.
+          let card = null
+          let cardKind = null
+          const gMatch = text.match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/)
+          const cMatch = text.match(/whatsapp\.com\/channel\/([A-Za-z0-9]+)/)
+          try {
+            if (gMatch) { card = await buildGroupCard(sock, gMatch[1]); cardKind = 'group' }
+            else if (cMatch) { card = await buildChannelCard(sock, cMatch[1], text); cardKind = 'channel' }
+          } catch (e) {
+            console.log('[tsend] card build failed:', shortErr(e))
+          }
+          await ctx.reply(`📣 *Broadcast started* — sending to ${list.length} groups...`)
+          let sent = 0
+          let failed = 0
+          let skipped = 0
+          let cardSent = 0
+          let cardFailed = 0
+          let stopped = false
+          for (const g of list.slice(0, 300)) {
+            // Mentions keep each participant's own identity form (@lid
+            // stays @lid, number JID stays) — ChatGPT recheck 2026-11-26.
+            const mentions = [...new Set((Array.isArray(g.participants) ? g.participants : []).map((p) => p && p.id).filter((j) => typeof j === 'string' && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid'))))]
+            if (!mentions.length) { skipped++; continue }
+            if (card) {
+              try { await relayCard(sock, g.id, card); cardSent++ } catch (e) { cardFailed++ }
+            }
+            try {
+              await sock.sendMessage(g.id, { text, mentions })
+              sent++
+            } catch (e) {
+              failed++
+              console.log('[tsend]', JSON.stringify({ group: g.id, reason: shortErr(e) }))
+              // Stop the whole run on any rate/restriction signal —
+              // never push through a limit (ChatGPT recheck).
+              if (/rate|overlimit|restrict|429/i.test(String((e && e.message) || ''))) { stopped = true; break }
+            }
+            await sleep(1500 + Math.floor(Math.random() * 1500))
+          }
+          // Honest report (NO FAKE rule): "sent" = the server accepted
+          // the send, nothing more.
+          let report = `📣 *Broadcast Report*\n\n✅ Sent: ${sent} groups\n❌ Failed: ${failed}\n⏭️ Skipped (empty member list): ${skipped}`
+          if (cardKind) report += `\n🪧 Link card (${cardKind}): sent ${cardSent}, failed ${cardFailed}`
+          if (stopped) report += '\n🛑 Stopped early on a rate limit signal.'
+          report += '\n\n_Note: "sent" means the server accepted the messages — appearing in every group is up to WhatsApp._'
+          await ctx.reply(report)
+        } finally {
+          ctx.session._tsendRunning = false
+        }
+      },
+    },
+    {
+      pattern: 'linktest',
+      fromMe: true,
+      desc: 'TEMP test: native invite card for a group/channel link (owner)',
+      usage: '.linktest <group or channel link>',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        const url = ((typeof args === 'string' ? args : '').match(/https?:\/\/\S+/) || [])[0] || ''
+        if (!url) return ctx.reply('❌ *Use:* .linktest <WhatsApp group or channel link>')
+        try {
+          if (url.includes('chat.whatsapp.com/')) {
+            const code = url.split('chat.whatsapp.com/')[1].split(/[^A-Za-z0-9]/)[0]
+            const card = await buildGroupCard(sock, code)
+            if (!card) return ctx.reply('❌ Could not fetch the group info.')
+            await relayCard(sock, ctx.jid, card)
+            return ctx.reply('✅ Group invite card sent — check if the card appeared.')
+          }
+          if (url.includes('whatsapp.com/channel/')) {
+            const code = url.split('whatsapp.com/channel/')[1].split(/[^A-Za-z0-9]/)[0]
+            const card = await buildChannelCard(sock, code, 'AHMED XMD')
+            if (!card) return ctx.reply('❌ Could not fetch the channel info.')
+            await relayCard(sock, ctx.jid, card)
+            return ctx.reply('✅ Channel invite card sent — check if the card appeared.')
+          }
+          return ctx.reply('❌ That link does not look like a group or channel link.')
+        } catch (e) {
+          console.log('[linktest]', shortErr(e))
+          return ctx.reply('❌ Could not build the card: ' + shortErr(e))
+        }
+      },
+    },
+    {
+      pattern: 'followch',
+      fromMe: false,
+      desc: 'follow the AHMED X channel',
+      usage: '.followch',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        // The welcome's Follow Channel button lands here.
+        let ok = true
+        try {
+          await sock.newsletterFollow('120363401537659292@newsletter')
+        } catch (e) {
+          ok = false
+        }
+        return ctx.reply(ok
+          ? '✅ *AHMED X* channel followed.\n\n🔗 https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V'
+          : '🔗 AHMED X channel: https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V')
+      },
+    },
+    {
       pattern: 'gst',
       fromMe: true,
       desc: 'post a group status in ALL joined groups (owner)',
@@ -432,7 +606,7 @@ module.exports = {
         // actually appeared in the group — the 2026-11-25 live run
         // showed some groups degrade it to a plain/empty message
         // or drop it. Never report 'posted' for a mass send.
-        let report = `📤 Group status bhej diya ${sent}/${list.length} groups ko — server nay accept kar liya, lekin har group mai status lagna abhi pakka nahi hai`
+        let report = `📤 Group status sent to ${sent}/${list.length} groups — the server accepted it, but it is not yet certain that the status appeared in every group`
         if (failed.length) {
           report += `\n❌ *Failed (${failed.length}):* ${failed.slice(0, 10).join(', ')}${failed.length > 10 ? ' …' : ''}`
         }

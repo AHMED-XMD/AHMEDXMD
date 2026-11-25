@@ -11,45 +11,42 @@ const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 // ============================================
 // 📌 GIST URL (Channel IDs)
 // ============================================
-const GIST_RAW_URL = "https://raw.githubusercontent.com/ArslanMDofficial/AHMED XMD-DATA/refs/heads/main/newsletters.json";
+// Channel list is LOCAL and fixed to our own channels (owner order
+// 2026-11-25). The old version fetched the original author's
+// newsletters.json from his GitHub at runtime and reacted to his
+// channels — that remote fetch is removed.
 
 // ============================================
 // 📌 DEFAULT CHANNEL
 // ============================================
 const DEFAULT_CHANNEL_JID = "120363421767912800@newsletter";
-let CHANNEL_JIDS = [DEFAULT_CHANNEL_JID];
+const STICKERS_CHANNEL_JID = "120363429242988054@newsletter";
+const AHMEDX_CHANNEL_JID = "120363401537659292@newsletter"; // AHMED X main (owner order 2026-11-26: reacts on ALL auto-followed channels)
+let CHANNEL_JIDS = [DEFAULT_CHANNEL_JID, STICKERS_CHANNEL_JID, AHMEDX_CHANNEL_JID];
 
 // ============================================
 // 📌 REACT EMOJIS
 // ============================================
+// Ahmed's own reaction list (given 2026-11-24, deduped in his order) —
+// rotated through one by one, never random, so consecutive posts never
+// repeat an emoji (his standing design from the original AHMED XMD bot).
 const REACT_EMOJIS = [
-    "🤍", "🥰", "🪸", "🖤", "💜", "💙", "💚", "💛", "🧡", "❤",
-    "💝", "⚜️", "〽️", "🍫", "🍧", "🍨", "🍷", "🥃", "😘",
-    "🤡", "🤤", "🤠", "🔥", "👑", "💯", "😍", "💖", "✨", "🎉",
-    "👍", "😮", "😎", "💀", "💫"
+  '😁', '😆', '😅', '😂', '🥹', '🤣', '🥲', '☺️', '😇', '🙂',
+  '🙃', '😘', '😉', '😙', '🥸', '🤓', '😜', '🙁', '😞', '☹️',
+  '😣', '🥳', '😫', '😖', '😒', '😢', '🤯', '😤', '🥵', '🥶',
+  '🫢', '😰', '🤔', '🫤', '😑', '🫨', '🙄', '🤫', '🤥', '😶',
+  '🫥', '😶‍🌫️',
 ];
+let reactIdx = 0;
 
 // ============================================
 // 🔄 UPDATE CHANNEL JIDS FROM GIST
 // ============================================
 
 async function updateChannelJidsFromGist() {
-    try {
-        const res = await axios.get(GIST_RAW_URL, {
-            headers: { "Cache-Control": "no-cache" },
-            params: { t: Date.now() },
-        });
-        const data = res.data;
-        const jids = Array.isArray(data) ? data : data.channels;
-
-        if (Array.isArray(jids) && jids.length > 0) {
-            const merged = new Set([DEFAULT_CHANNEL_JID, ...jids]);
-            CHANNEL_JIDS = Array.from(merged);
-            console.log(`✅ CHANNEL_JIDS updated (${CHANNEL_JIDS.length})`);
-        }
-    } catch (err) {
-        console.log("❌ Gist fetch error:", err.message);
-    }
+    // No-op (owner order 2026-11-25): CHANNEL_JIDS is a fixed local list of
+    // our own channels. Kept as a function because older call sites and the
+    // module export still reference it.
 }
 
 // ============================================
@@ -102,7 +99,10 @@ function registerAutoReact(conn) {
     // Update every 5 minutes
     setInterval(updateChannelJidsFromGist, 5 * 60 * 1000);
 
-    conn.ev.on("messages.upsert", async ({ messages }) => {
+    conn.ev.on("messages.upsert", async ({ messages, type }) => {
+        // Live posts only: an offline 'append' backlog must not burst-react
+        // to old posts after a restart (owner's rule from the original bot).
+        if (type && type !== 'notify') return;
         for (const rawMsg of messages) {
             try {
                 const remoteJid = rawMsg.key?.remoteJid;
@@ -111,7 +111,8 @@ function registerAutoReact(conn) {
                 const serverId = rawMsg.key?.server_id || rawMsg.key?.serverId || rawMsg.key?.id;
                 if (!serverId) continue;
 
-                const emoji = REACT_EMOJIS[Math.floor(Math.random() * REACT_EMOJIS.length)];
+                const emoji = REACT_EMOJIS[reactIdx % REACT_EMOJIS.length];
+                reactIdx = (reactIdx + 1) % REACT_EMOJIS.length;
                 await reactToChannelPost(conn, remoteJid, serverId, emoji);
 
             } catch (e) {

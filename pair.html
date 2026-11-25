@@ -3,481 +3,1072 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AHMED XMD — WhatsApp Bot Pair Site | Get Pairing Code</title>
-<meta name="description" content="AHMED XMD pair site: enter your WhatsApp number, get a pairing code and set up a free WhatsApp bot. Get your AHMED XMD WhatsApp bot pairing code in seconds — no app download, no payment." />
-<meta name="keywords" content="AHMED XMD, AHMED XMD pair site, WhatsApp bot pairing code, free WhatsApp bot, bot pairing code" />
+<title>AHMED XMD — WhatsApp Bot Pair Site | Pairing Code & QR</title>
+<meta name="description" content="Pair your AHMED XMD WhatsApp bot in seconds — with a pairing code or a QR scan. Free forever, no app download, no payment." />
 <meta name="robots" content="index, follow" />
 <link rel="canonical" href="https://ahmedxmd-final-c554da59203b.herokuapp.com/" />
-<meta property="og:title" content="AHMED XMD — WhatsApp Bot Pair Site | Get Pairing Code" />
-<meta property="og:description" content="Enter your number, get a pairing code and set up the free AHMED XMD WhatsApp bot. The code arrives in seconds." />
+<meta property="og:title" content="AHMED XMD — WhatsApp Bot Pair Site" />
+<meta property="og:description" content="Enter your number, get a pairing code or scan the QR — your free AHMED XMD WhatsApp bot goes live in about a minute." />
 <meta property="og:type" content="website" />
-<meta property="og:url" content="https://ahmedxmd-final-c554da59203b.herokuapp.com/" />
-<meta property="og:site_name" content="AHMED XMD" />
-<meta name="twitter:card" content="summary" />
-<meta name="theme-color" content="#0a0e0a" />
+<meta property="og:image" content="https://ahmedxmd-final-c554da59203b.herokuapp.com/banner.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://ahmedxmd-final-c554da59203b.herokuapp.com/banner.jpg" />
+<meta name="theme-color" content="#0A0A0B" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "AHMED XMD Pair Site",
-  "url": "https://ahmedxmd-final-c554da59203b.herokuapp.com/",
-  "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Any (web browser)",
-  "description": "Pair your WhatsApp number with AHMED XMD and get a free WhatsApp bot with a pairing code. Group management, downloaders, stickers and more.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "PKR" },
-  "author": { "@type": "Organization", "name": "AHMED X", "url": "https://ahmedxmd.com/" }
-}
-</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<script>document.documentElement.classList.add('js-anim');</script>
 <style>
-  :root {
-    --bg: #0a0e0a;
-    --panel: #10160f;
-    --panel2: #151d13;
-    --line: #26331f;
-    --lime: #a3e635;
-    --lime2: #65a30d;
-    --text: #eef4e6;
-    --muted: #9db08d;
-    --red: #f87171;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: 'Inter', system-ui, sans-serif;
-    background:
-      radial-gradient(600px 300px at 85% -50px, rgba(163,230,53,.14), transparent 60%),
-      radial-gradient(500px 260px at 0% 120px, rgba(163,230,53,.07), transparent 60%),
-      var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    line-height: 1.55;
-  }
-  h1, h2, h3, .brand, .code-big { font-family: 'Space Grotesk', 'Inter', sans-serif; }
-  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 18px 60px; }
+/* AHMED X pair site — mockup-v2 design (the current live design),
+   restored byte-identical from the redesign deployment's served
+   stylesheet, with a final-edit layer appended at the bottom:
+   phone mockup / live activity / stats band removed; the feature
+   grid goes full-width and a slim Total pairs card is added.
+   Flat solid purple on black — no gradients anywhere. */
+:root{--bg:#0A0A0B;--bg-2:#0a0a0b;--purple:#C6FF3E;--purple-bright:#D8FF6A;--purple-light:#E9FFB0;--purple-mid:#9BE815;--purple-deep:#3A5210;--purple-hover:#AFE82E;--purple-soft:rgba(198,255,62,0.16);--text:#f4f4f5;--muted:#a8a3b3;--faint:#76707f;--line:rgba(255,255,255,0.09);--danger:#ef4444;--warn:#fbbf24;--ok:#34d399;--radius:26px}*{margin:0;padding:0;box-sizing:border-box}body,html{height:100%}body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;position:relative}.bg-layer{position:fixed;z-index:0;overflow:hidden;background:var(--bg)}.bg-layer,.grid-overlay{inset:0;pointer-events:none}.grid-overlay{position:absolute;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46'%3E%3Cpath d='M46 .5H0M.5 0v46' fill='none' stroke='%23D8FF6A' stroke-opacity='0.05'/%3E%3C/svg%3E");background-size:46px 46px}.site-header{position:-webkit-sticky;position:sticky;top:0;z-index:90;justify-content:space-between;gap:14px;width:100%;padding:12px 30px;background:rgba(6,6,6,.85);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid #1c1c21}.hdr-brand,.site-header{display:flex;align-items:center}.hdr-brand{gap:10px;min-width:0}.hdr-x{width:30px;height:30px;flex:none}.hdr-name{font-family:Space Grotesk,sans-serif;font-weight:700;font-size:16px;letter-spacing:.12em;color:#fff;white-space:nowrap}.session-chip{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--purple-bright);background:#151D04;border:1px solid #2C4410;border-radius:999px;padding:4px 9px;white-space:nowrap}.hdr-right{gap:18px}.hdr-right,.hdr-status{display:flex;align-items:center}.hdr-status{gap:7px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.hdr-nav{display:flex;align-items:center;gap:6px}.hdr-nav a{display:inline-flex;align-items:center;gap:7px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;padding:8px 11px;border-radius:10px;border:1px solid transparent;transition:color .2s,background .2s,border-color .2s}.hdr-nav a:hover{color:#fff;background:rgba(198,255,62,.14);border-color:rgba(198,255,62,.4)}.hdr-nav a svg{width:16px;height:16px;flex:none}main{z-index:2;flex:1 1;display:flex;align-items:center;justify-content:center;padding:18px 18px 34px}.card,main{position:relative}.card{width:100%;max-width:448px;border:1px solid rgba(198,255,62,.55);background:#0c0c0e;border-radius:var(--radius);box-shadow:0 34px 90px rgba(0,0,0,.65),0 0 60px rgba(198,255,62,.18);padding:38px 34px 30px}.card:before{content:"";position:absolute;top:0;left:14%;right:14%;height:1px;pointer-events:none;background:rgba(216,255,106,.35)}.mark{width:58px;height:58px;border-radius:17px;justify-content:center;background:var(--purple);font-family:Space Grotesk,sans-serif;font-weight:700;font-size:21px;letter-spacing:.04em;color:#0A0A0B;box-shadow:0 0 0 1px rgba(216,255,106,.5),0 12px 34px rgba(198,255,62,.45),inset 0 1px 0 rgba(255,255,255,.28)}.logo-block,.mark{display:flex;align-items:center}.logo-block{flex-direction:column;text-align:center}h1.logo{font-family:Space Grotesk,sans-serif;font-weight:700;font-size:31px;letter-spacing:.16em;margin-top:18px}h1.logo .x{color:var(--purple-bright)}.tagline{color:var(--muted);font-size:14.5px;margin-top:7px}.features{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:17px}.feature-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted);background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);padding:6px 11px;border-radius:999px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}.feature-chip .fi{width:13px;height:13px;flex:none}.feature-chip .fi-violet{color:var(--purple-bright);filter:drop-shadow(0 0 5px rgba(198,255,62,.55))}.feature-chip .fi-fuchsia{color:var(--purple-mid);filter:drop-shadow(0 0 5px rgba(198,255,62,.5))}.feature-chip .fi-blue{color:var(--purple);filter:drop-shadow(0 0 5px rgba(198,255,62,.5))}.steps{margin:28px 2px 26px}.step,.steps{display:flex;align-items:center;gap:8px}.step{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);white-space:nowrap;padding:5px 12px 5px 6px;border-radius:999px;border:1px solid transparent;transition:background .35s,box-shadow .35s,border-color .35s,color .35s}.step .dot{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10.5px;letter-spacing:0;background:rgba(255,255,255,.03);transition:all .35s}.step.active{color:#fff;background:rgba(198,255,62,.15);border-color:rgba(198,255,62,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 20px rgba(198,255,62,.25)}.step.active .dot{background:var(--purple);border-color:transparent;color:#0A0A0B;box-shadow:0 0 16px rgba(198,255,62,.55),0 4px 12px rgba(198,255,62,.4)}.step.done{color:var(--muted)}.step.done .dot{background:rgba(52,211,153,.15);border-color:rgba(52,211,153,.4);color:var(--ok)}.steps .bar{flex:1 1;height:1px;background:var(--line)}.view{display:none}.view.on{display:block;animation:view-in .45s cubic-bezier(.22,.9,.3,1) both}@keyframes view-in{0%{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}label.field-label{display:block;font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}.input-wrap{display:flex;align-items:center;gap:10px;background:#09090b;border:1px solid var(--line);border-radius:15px;padding:5px 6px 5px 16px;transition:border-color .25s,box-shadow .25s;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),inset 0 0 26px rgba(198,255,62,.05)}.input-wrap:focus-within{border-color:var(--purple);box-shadow:0 0 0 4px rgba(198,255,62,.18),0 0 34px rgba(198,255,62,.2),inset 0 0 20px rgba(198,255,62,.06)}.input-wrap .plus{color:var(--purple-bright);font-weight:700;font-size:17px;flex:none}.flag-chip{display:grid;grid-template-columns:0fr;min-width:0;flex:none;transition:grid-template-columns .32s cubic-bezier(.22,.9,.3,1)}.flag-chip.show{grid-template-columns:1fr}.flag-inner{overflow:hidden;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap;opacity:0;transform:scale(.8);transform-origin:left center;transition:opacity .25s ease,transform .25s cubic-bezier(.2,1.2,.4,1)}.flag-chip.show .flag-inner{opacity:1;transform:scale(1)}.flag-inner.pop{animation:flag-pop .3s cubic-bezier(.2,1.4,.4,1)}@keyframes flag-pop{0%{transform:scale(.6)}to{transform:scale(1)}}.flag-emoji{font-size:17px;line-height:1;flex:none}.flag-name{font-size:11.5px;font-weight:600;letter-spacing:.03em;color:var(--muted);overflow:hidden;text-overflow:ellipsis}.input-wrap input{flex:1 1;min-width:0;background:none;border:none;outline:none;color:var(--text);font-family:Inter,sans-serif;font-size:16.5px;font-weight:500;padding:11px 0;letter-spacing:.02em}.input-wrap input::placeholder{color:var(--faint)}.hint{color:var(--faint);font-size:12.5px;margin-top:10px;line-height:1.55}.btn{width:100%;border:none;cursor:pointer;border-radius:15px;font-family:Inter,sans-serif;font-size:15px;font-weight:600;letter-spacing:.02em;padding:15px 18px;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:transform .18s,box-shadow .25s,opacity .2s,background .2s}.btn-primary{background:var(--purple);color:#0A0A0B;box-shadow:0 16px 44px rgba(198,255,62,.38),inset 0 1px 0 rgba(255,255,255,.22);margin-top:20px}.btn-primary:hover:not(:disabled){background:var(--purple-hover);transform:translateY(-1.5px);box-shadow:0 22px 54px rgba(198,255,62,.5),inset 0 1px 0 rgba(255,255,255,.22)}.btn-primary:active:not(:disabled){transform:translateY(0) scale(.98)}.btn-primary:disabled{opacity:.65;cursor:wait}.btn-ghost{background:rgba(255,255,255,.045);color:var(--text);border:1px solid var(--line)}.btn-ghost:hover{background:rgba(255,255,255,.09)}.spinner{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}.error-box{display:none;margin-top:16px;padding:12px 14px;border-radius:13px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.42);box-shadow:0 8px 26px rgba(239,68,68,.14),inset 0 1px 0 rgba(255,255,255,.05);color:#fca5a5;font-size:13.5px;line-height:1.55}.error-box.show{display:block;animation:view-in .3s ease both}.code-connecting,.code-head{text-align:center}.code-connecting{flex-direction:column;align-items:center;justify-content:center;gap:14px;margin:28px 0 10px}.code-connecting p{color:var(--muted);font-size:13.5px}.spinner-purple{width:30px;height:30px;border:3px solid rgba(198,255,62,.25);border-top-color:#C6FF3E}.code-head h2{font-family:Space Grotesk,sans-serif;font-size:20px;font-weight:600}.code-head p{color:var(--muted);font-size:13.5px;margin-top:6px;line-height:1.55}.digits{gap:7px;margin:24px 0 6px;width:100%}.digit,.digits{display:flex;align-items:center;justify-content:center}.digit{flex:1 1;min-width:0;max-width:41px;height:54px;border-radius:12px;border:1px solid rgba(198,255,62,.6);background:#101014;font-family:Space Grotesk,sans-serif;font-size:23px;font-weight:700;color:#fff;box-shadow:inset 0 2px 10px rgba(0,0,0,.5),0 8px 22px rgba(198,255,62,.16);animation:pop .4s cubic-bezier(.2,1.4,.4,1) both}@keyframes pop{0%{opacity:0;transform:translateY(10px) scale(.8)}to{opacity:1;transform:translateY(0) scale(1)}}.digits .dash{flex:none;color:var(--purple-bright);font-size:20px;font-weight:700;padding:0 1px}.code-actions{display:flex;justify-content:center;margin-top:12px}.copy-chip{display:inline-flex;align-items:center;gap:7px;cursor:pointer;background:rgba(198,255,62,.14);border:1px solid rgba(198,255,62,.45);color:var(--purple-light);font-family:Inter,sans-serif;font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:999px;transition:background .2s,transform .15s,box-shadow .2s}.copy-chip:hover{background:rgba(198,255,62,.24);box-shadow:0 6px 18px rgba(198,255,62,.25)}.copy-chip:active{transform:scale(.96)}.howto{margin-top:26px;background:rgba(0,0,0,.3);border:1px solid rgba(198,255,62,.18);border-radius:16px;padding:18px 18px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}.howto h3{font-size:11.5px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-bottom:13px}.howto ol{list-style:none}.howto li{display:flex;gap:11px;padding:5.5px 0;font-size:13.5px;color:#e4e0ec;line-height:1.5}.howto li b{color:#fff;font-weight:600}.howto .n{flex:none;width:20px;height:20px;border-radius:50%;margin-top:1px;background:rgba(198,255,62,.22);border:1px solid rgba(198,255,62,.5);color:#E9FFB0;font-size:11px;font-weight:700;justify-content:center}.howto .n,.wait-row{display:flex;align-items:center}.wait-row{justify-content:space-between;margin-top:20px;font-size:13px;color:var(--muted)}.pulse-wrap{display:flex;align-items:center;gap:9px}.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--purple-bright);animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,to{box-shadow:0 0 0 0 rgba(198,255,62,.5)}55%{box-shadow:0 0 0 7px rgba(198,255,62,0)}}.countdown{font-family:JetBrains Mono,monospace;font-size:12.5px;color:var(--faint)}.countdown b{color:var(--muted);font-weight:600}.success-head{text-align:center}.check-svg{width:84px;height:84px;margin:4px auto 6px;display:block;filter:drop-shadow(0 0 18px rgba(198,255,62,.4))}.check-svg .ring{fill:none;stroke:rgba(198,255,62,.3);stroke-width:2.5}.check-svg .ring-fill{fill:none;stroke:var(--purple-bright);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:290;stroke-dashoffset:290;transform:rotate(-90deg);transform-origin:center;animation:draw .9s ease forwards}.check-svg .tick{fill:none;stroke:var(--purple-bright);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:draw .5s ease .65s forwards}@keyframes draw{to{stroke-dashoffset:0}}.success-head h2{font-family:Space Grotesk,sans-serif;font-size:22px;font-weight:700}.success-head p{color:var(--muted);font-size:13.5px;margin-top:7px;line-height:1.6}.session-box{margin-top:22px;border-radius:15px;border:1px solid rgba(198,255,62,.4);background:#0a0a0c;padding:14px 15px;max-height:118px;overflow-y:auto;font-family:JetBrains Mono,monospace;font-size:11px;line-height:1.7;color:#e6e1f2;word-break:break-all;text-align:left}.session-box::-webkit-scrollbar{width:5px}.session-box::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:4px}.warn-box{margin-top:16px;padding:12px 14px;border-radius:13px;text-align:left;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.28);color:#fcd34d;font-size:12.5px;line-height:1.6;display:flex;gap:9px}.link-btn{background:none;border:none;color:var(--muted);font-family:Inter,sans-serif;font-size:13px;font-weight:500;cursor:pointer;margin-top:16px;text-decoration:underline;text-underline-offset:3px}.link-btn:hover{color:var(--text)}.center{text-align:center}.site-footer{position:relative;z-index:2;width:100%;max-width:1060px;margin:0 auto;padding:14px 18px 30px}.foot-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;grid-gap:28px;gap:28px;border-top:1px solid #1a1a1f;padding-top:30px}.foot-logo{display:flex;align-items:center;gap:10px;font-family:Space Grotesk,sans-serif;font-weight:700;font-size:16px;letter-spacing:.12em;color:#fff}.foot-brand p{color:var(--faint);font-size:13px;line-height:1.6;margin-top:10px;max-width:260px}.foot-col{display:flex;flex-direction:column;gap:9px;align-items:flex-start}.foot-col h4{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}.foot-col a{color:var(--faint);text-decoration:none;font-size:13.5px;font-weight:500;transition:color .2s}.foot-col a:hover{color:var(--purple-bright)}.foot-note{margin-top:2px}.foot-bar,.foot-note{color:var(--faint);font-size:12.5px}.foot-bar{margin-top:30px;border-top:1px solid #1a1a1f;padding-top:18px;display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:space-between}.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,18px);z-index:50;border:1px solid rgba(52,211,153,.55);background:#101014;color:var(--text);font-size:13px;font-weight:600;padding:11px 20px;border-radius:999px;box-shadow:0 16px 40px rgba(0,0,0,.55),0 8px 26px rgba(52,211,153,.12);opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.2,.9,.3,1)}.toast.show{opacity:1;transform:translate(-50%)}.content-col{position:relative;z-index:2;width:100%;max-width:1060px;margin:0 auto;padding:30px 18px 10px;display:flex;flex-direction:column;gap:56px}.sec-head{margin-bottom:24px}.sec-tag{display:inline-block;background:#151D04;border:1px solid #2C4410;color:var(--purple-bright);padding:6px 13px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.sec-title{font-family:Space Grotesk,sans-serif;font-weight:700;font-size:30px;letter-spacing:-.01em;color:var(--text);margin-top:14px;line-height:1.15}.sec-sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin-top:7px;max-width:560px}.stats-band{background:var(--purple);border-radius:20px;padding:30px 22px;display:grid;grid-template-columns:repeat(4,1fr);grid-gap:18px;gap:18px;box-shadow:0 24px 54px rgba(198,255,62,.3)}.stats-band .stat{text-align:center;min-width:0}.stats-band .stat b{display:block;font-family:Space Grotesk,sans-serif;font-size:34px;font-weight:700;letter-spacing:-.01em;color:#0A0A0B;line-height:1.1}.stats-band .stat span{display:block;margin-top:3px;font-size:12.5px;font-weight:600;color:rgba(10,10,11,0.72)}html.js-anim .sr{opacity:0;transform:translateY(18px)}.sr{transition:opacity .6s ease,transform .6s cubic-bezier(.22,.9,.3,1)}html.js-anim .sr.sr-in{opacity:1;transform:translateY(0)}.timeline{position:relative;margin-top:6px;margin-left:2px;padding-left:60px;max-width:780px}.timeline:before{content:"";bottom:26px;background:#26262b}.timeline:before,.tl-progress{position:absolute;left:17px;top:12px;width:2px;border-radius:2px}.tl-progress{height:33%;background:var(--purple)}.tl-step{position:relative;padding-bottom:28px}.tl-step:last-child{padding-bottom:2px}.tl-node{position:absolute;left:-60px;top:-4px;z-index:1;width:36px;height:36px;border-radius:50%;background:var(--purple);color:#0A0A0B;border:4px solid #060606;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center}.tl-step.todo .tl-node{background:#1c1c21;color:var(--muted)}.tl-step h3{font-size:16px;font-weight:700;color:var(--text)}.tl-step p{color:var(--muted);font-size:14px;line-height:1.6;margin-top:4px;max-width:620px}.tl-step p b{color:#fff;font-weight:600}.tl-step a{color:var(--purple-bright);font-weight:600;text-decoration:none}.tl-step a:hover{text-decoration:underline;text-underline-offset:3px}.tl-step code{font-family:JetBrains Mono,monospace;font-size:12.5px;background:#151D04;border:1px solid #2C4410;padding:1px 7px;border-radius:6px;color:var(--purple-bright)}.ptile{width:44px;height:44px;flex:none;border-radius:12px;background:var(--purple);color:#0A0A0B;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 10px 22px rgba(198,255,62,.32)}.ptile svg{width:23px;height:23px}.feat-layout{display:grid;grid-template-columns:1fr;grid-gap:34px;gap:34px;align-items:start}@media (min-width:900px){.feat-layout{grid-template-columns:1.12fr .88fr;gap:38px}}.feat-grid{display:grid;grid-template-columns:1fr;grid-gap:14px;gap:14px}@media (min-width:560px){.feat-grid{grid-template-columns:1fr 1fr}}.feat-card{display:flex;gap:14px;align-items:flex-start;background:#0c0c0e;border:1px solid #1f1f24;border-radius:16px;padding:18px;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}.feat-card:hover{transform:translateY(-3px);border-color:var(--purple);box-shadow:0 18px 40px rgba(198,255,62,.22),inset 0 1px 0 rgba(255,255,255,.05)}.feat-card h3{font-size:15px;font-weight:600;color:#fff;line-height:1.3}.feat-card p{color:var(--muted);font-size:13px;line-height:1.5;margin-top:3px}.phone-col{padding-top:2px}.ph-phone{width:330px;max-width:100%;margin:0 auto;background:#000;border:1px solid #2e2e35;border-radius:46px;padding:11px;box-shadow:0 34px 70px rgba(0,0,0,.6)}.ph-screen{background:#0b141a;border-radius:36px;overflow:hidden;position:relative}.ph-notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:92px;height:21px;background:#000;border-radius:999px;z-index:5}.ph-head{background:#1f2c34;padding:38px 14px 11px;gap:10px}.ph-ava,.ph-head{display:flex;align-items:center}.ph-ava{width:36px;height:36px;border-radius:50%;flex:none;background:var(--purple);color:#0A0A0B;font-family:Space Grotesk,sans-serif;font-weight:700;font-size:17px;justify-content:center}.ph-name{font-size:14.5px;font-weight:600;color:#e9edef;line-height:1.2}.ph-on{font-size:11.5px;color:#25d366}.ph-dots{margin-left:auto;color:#aebac1;font-size:16px;letter-spacing:2px}.ph-body{padding:16px 12px 20px;display:flex;flex-direction:column;gap:9px;min-height:430px}.ph-day{align-self:center;background:#182229;color:#8696a0;font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:8px}.ph-bubble{max-width:88%;padding:8px 10px 6px;border-radius:10px;font-size:12.5px;line-height:1.45;color:#e9edef}.ph-user{align-self:flex-end;background:#005c4b;border-top-right-radius:2px}.ph-bot{align-self:flex-start;background:#1f2c34;border-top-left-radius:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.3px;line-height:1.55;white-space:pre-wrap;word-break:break-word}.ph-mh{color:var(--purple-bright);font-weight:700}.ph-time{display:block;text-align:right;font-size:9.5px;color:#8696a0;margin-top:3px;font-family:Inter,sans-serif}.ph-user .ph-time{color:#a7c4bc}.ph-ticks{color:#53bdeb}.ph-input{margin:0 10px 12px;background:#1f2c34;border-radius:999px;padding:10px 14px;color:#8696a0;font-size:12.5px;display:flex;justify-content:space-between}.act-card{background:#0c0c0e;border:1px solid #1f1f24;border-radius:16px;padding:40px 22px 12px;position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}.live-chip{position:absolute;top:12px;right:22px;display:flex;align-items:center;gap:7px;background:#0e241a;border:1px solid #14532d;color:#4ade80;font-size:11px;font-weight:800;letter-spacing:.14em;padding:6px 11px;border-radius:999px}.live-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:live-pulse 1.8s ease-in-out infinite}@keyframes live-pulse{0%,to{box-shadow:0 0 0 0 rgba(34,197,94,.45)}55%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}.act-row{display:flex;align-items:center;gap:15px;padding:15px 2px;border-bottom:1px solid #191920}.act-row:last-child{border-bottom:none}.act-flag{font-size:29px;line-height:1;flex:none}.act-text{font-size:14.5px;color:#e4e4e7}.act-text b{color:#fff;font-weight:600}.act-time{margin-left:auto;color:var(--faint);font-size:12.5px;white-space:nowrap}.trust-grid{margin-top:2px;display:grid;grid-template-columns:1fr 1fr;grid-gap:14px;gap:14px}.trust-card{display:flex;gap:14px;align-items:flex-start;background:#0c0c0e;border:1px solid #1f1f24;border-radius:16px;padding:19px;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}.trust-card:hover{transform:translateY(-3px);border-color:var(--purple);box-shadow:0 18px 40px rgba(198,255,62,.22),inset 0 1px 0 rgba(255,255,255,.05)}.trust-card.wide{grid-column:1/-1;align-items:center}.trust-card h3{font-size:15px;font-weight:600;color:#fff;margin-bottom:4px;line-height:1.3}.trust-card p{font-size:13px;line-height:1.55;color:var(--muted)}.btn-join{margin-left:auto;flex:none;background:var(--purple);color:#0A0A0B;text-decoration:none;font-weight:700;font-size:13.5px;padding:10px 18px;border-radius:999px;box-shadow:0 12px 28px rgba(198,255,62,.35),inset 0 1px 0 rgba(255,255,255,.22);transition:background .2s,transform .18s}.btn-join:hover{background:var(--purple-hover);transform:translateY(-1.5px)}.faq-list{margin-top:2px;display:flex;flex-direction:column;gap:10px}.faq-item{background:#0c0c0e;border:1px solid #1f1f24;border-radius:16px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);transition:border-color .25s ease}.faq-item:hover{border-color:rgba(198,255,62,.5)}.faq-item[open]{border-color:rgba(198,255,62,.55)}.faq-item summary{list-style:none;cursor:pointer;position:relative;padding:15px 46px 15px 17px;font-size:14px;font-weight:600;color:var(--text);-webkit-tap-highlight-color:transparent;transition:color .2s}.faq-item summary::-webkit-details-marker{display:none}.faq-item summary:after{content:"";position:absolute;right:19px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid var(--purple-bright);border-bottom:2px solid var(--purple-bright);transform:rotate(45deg);transition:transform .3s ease}.faq-item[open] summary:after{transform:rotate(225deg);margin-top:-2px}.faq-item summary:hover{color:#fff}.faq-item p{padding:0 17px 16px;font-size:13.5px;line-height:1.65;color:var(--muted)}.status-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}.status-dot.on{background:var(--ok);animation:status-pulse 1.8s ease-in-out infinite}.status-dot.bad{background:var(--warn)}@keyframes status-pulse{0%,to{box-shadow:0 0 0 0 rgba(52,211,153,.45)}55%{box-shadow:0 0 0 7px rgba(52,211,153,0)}}.cta-row{display:flex;gap:10px;width:100%;max-width:560px;margin:0 auto}.cta-row .btn{width:auto;flex:1 1;margin-top:0;padding:13px 14px;font-size:14px;text-decoration:none}.cta-row .btn svg{width:17px;height:17px;flex:none}.btn-channel{background:var(--purple);color:#0A0A0B;box-shadow:0 14px 36px rgba(198,255,62,.35),inset 0 1px 0 rgba(255,255,255,.22)}.btn-channel:hover{background:var(--purple-hover);transform:translateY(-1.5px)}.btn-share{background:rgba(198,255,62,.07);color:var(--purple-light);border:1px solid rgba(198,255,62,.5)}.btn-share:hover{background:rgba(198,255,62,.16);transform:translateY(-1.5px)}.music-wrap{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;align-items:center;gap:10px}.music-hint{background:#141416;color:#fff;border:1px solid var(--line);font-size:12px;font-weight:600;letter-spacing:.02em;padding:7px 12px;border-radius:999px;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none}body.revealed .music-hint{animation:music-hint 4.4s ease forwards}@keyframes music-hint{0%{opacity:0;visibility:visible;transform:translateX(8px)}9%{opacity:1;transform:translateX(0)}76%{opacity:1;transform:translateX(0)}to{opacity:0;visibility:hidden;transform:translateX(6px)}}.music-btn{height:52px;padding:10px 16px 10px 10px;border-radius:999px;background:var(--purple);color:#0A0A0B;border:1px solid var(--purple-hover);display:flex;align-items:center;gap:0;cursor:pointer;font-family:inherit;box-shadow:0 14px 34px rgba(198,255,62,.45),inset 0 1px 0 rgba(255,255,255,.25);transition:background .2s,box-shadow .25s;animation:music-breathe 3.2s ease-in-out infinite}.music-btn:hover{background:var(--purple-hover)}.music-btn:active{transform:scale(.96)}@keyframes music-breathe{0%,to{transform:scale(1)}50%{transform:scale(1.035)}}.music-disc{width:34px;height:34px;border-radius:50%;flex-shrink:0;margin-right:10px;background:#1a1a1e;color:var(--purple-bright);border:1px solid rgba(216,255,106,.4);box-shadow:inset 0 0 0 3px #1a1a1e,inset 0 0 0 4px rgba(216,255,106,.22);display:flex;align-items:center;justify-content:center}.music-disc svg{width:17px;height:17px}.music-btn.playing .music-disc{animation:disc-spin 6s linear infinite}@keyframes disc-spin{to{transform:rotate(1turn)}}.music-eq{display:flex;height:16px;width:0;margin-right:0;opacity:0;overflow:hidden;flex-shrink:0;align-items:flex-end;justify-content:center;gap:3.5px;transition:width .25s ease,margin-right .25s ease,opacity .25s ease}.music-eq i{width:3.5px;height:15px;border-radius:2px;background:#0A0A0B;transform-origin:bottom;animation:eq-bounce .9s ease-in-out infinite}.music-eq i:nth-child(2){animation-duration:.66s;animation-delay:.12s}.music-eq i:nth-child(3){animation-duration:1.08s;animation-delay:.24s}.music-eq i:nth-child(4){animation-duration:.78s;animation-delay:.05s}@keyframes eq-bounce{0%,to{transform:scaleY(.3)}50%{transform:scaleY(1)}}.music-btn.playing .music-eq{width:26px;margin-right:10px;opacity:1}.music-btn>svg{width:19px;height:19px;flex-shrink:0}.music-btn .ic-pause,.music-btn.playing .ic-play{display:none}.music-btn.playing .ic-pause{display:block}.music-btn.playing{animation:music-pulse 1.8s ease-in-out infinite}@keyframes music-pulse{0%,to{box-shadow:0 14px 34px rgba(198,255,62,.5),0 0 0 0 rgba(198,255,62,.45)}55%{box-shadow:0 14px 34px rgba(198,255,62,.5),0 0 0 13px rgba(198,255,62,0)}}@media (max-width:520px){.content-col{padding:20px 14px 6px;gap:44px}.trust-grid{grid-template-columns:1fr}.cta-row{flex-direction:column}.toast{bottom:96px}.music-wrap{right:14px;bottom:14px}.music-hint{font-size:11px;padding:6px 10px}.faq-item summary{padding:14px 42px 14px 15px}.faq-item p{padding:0 15px 14px}main{padding:14px 14px 28px}.card{padding:30px 22px 24px;border-radius:22px}h1.logo{font-size:26px}.features{gap:6px;margin-top:14px}.feature-chip{font-size:10.5px;padding:5px 9px}.digit{max-width:35px;height:48px;font-size:20px;border-radius:10px}.digits{gap:5px}.step{padding:4px 8px 4px 5px}.step span.lbl{display:none}.step .dot{width:24px;height:24px}.copy-chip{min-height:44px;padding:10px 18px}.link-btn{min-height:44px;padding:10px 8px;margin-top:8px}.wait-row{flex-wrap:wrap;gap:8px 14px}.toast{max-width:calc(100vw - 32px);text-align:center}.flag-name{display:none}.splash-x{width:96px;height:96px}.splash-name{font-size:18px}}@media (max-width:380px){main{padding:10px 10px 24px}.card{padding:26px 17px 21px;border-radius:20px}h1.logo{font-size:24px}.digit{height:45px;font-size:19px}.splash-x{width:84px;height:84px}.splash-name{font-size:16px}.splash-bar{width:140px}}button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#splash{position:fixed;inset:0;z-index:200;background:#060606;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:opacity .5s ease,transform .5s ease,visibility 0s linear .5s;animation:splash-auto-hide .5s ease 4.2s forwards}#splash.exit{opacity:0;transform:scale(1.05);visibility:hidden;pointer-events:none}@keyframes splash-auto-hide{to{opacity:0;visibility:hidden}}.splash-core{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:20px}.splash-x{width:118px;height:118px;overflow:visible;animation:splash-glow 2.2s ease both}.splash-x .bar{opacity:0;transform-box:fill-box;transform-origin:center;animation:splash-bar-in .55s cubic-bezier(.2,1.25,.35,1) forwards}.splash-x .bar-a{animation-delay:.05s}.splash-x .bar-b{animation-delay:.32s}@keyframes splash-bar-in{0%{opacity:0;transform:scale(.78)}to{opacity:1;transform:scale(1)}}@keyframes splash-glow{0%,52%{filter:drop-shadow(0 0 0 rgba(198,255,62,0))}74%{filter:drop-shadow(0 0 30px rgba(198,255,62,.85)) drop-shadow(0 0 64px rgba(198,255,62,.5))}to{filter:drop-shadow(0 0 14px rgba(198,255,62,.5)) drop-shadow(0 0 30px rgba(198,255,62,.35))}}.splash-name{margin-top:27px;text-align:center;font-family:Space Grotesk,sans-serif;font-weight:700;font-size:21px;color:var(--text);letter-spacing:.42em;animation:splash-track 1.15s cubic-bezier(.22,.9,.3,1) .5s both}@keyframes splash-track{0%{letter-spacing:.64em}to{letter-spacing:.42em}}.splash-name span{display:inline-block;opacity:0;animation:splash-letter .5s ease forwards}.splash-name span:first-child{animation-delay:.55s}.splash-name span:nth-child(2){animation-delay:.63s}.splash-name span:nth-child(3){animation-delay:.71s}.splash-name span:nth-child(4){animation-delay:.79s}.splash-name span:nth-child(5){animation-delay:.87s}.splash-name span:nth-child(6){animation-delay:1s}.splash-name span.x{color:var(--purple-bright)}@keyframes splash-letter{0%{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}.splash-bar{margin-top:24px;width:168px;height:3px;border-radius:2px;background:rgba(255,255,255,.09);overflow:hidden}.splash-bar span{display:block;height:100%;width:0;border-radius:2px;background:var(--purple);box-shadow:0 0 12px rgba(198,255,62,.55);animation:splash-fill 1.7s cubic-bezier(.3,.7,.3,1) .15s forwards}@keyframes splash-fill{to{width:100%}}html.js-anim .rv{opacity:0;transform:translateY(14px)}body.revealed .rv{opacity:1;transform:translateY(0)}body.revealing .rv{transition:opacity .55s ease,transform .55s cubic-bezier(.22,.9,.3,1);transition-delay:var(--rd,0s)}.card{animation:card-glow 7s ease-in-out infinite}@keyframes card-glow{0%,to{box-shadow:0 34px 90px rgba(0,0,0,.65),0 0 60px rgba(198,255,62,.16)}50%{box-shadow:0 34px 90px rgba(0,0,0,.65),0 0 84px rgba(198,255,62,.26)}}body.revealed .logo-block .mark{animation:badge-float 6s ease-in-out .8s infinite}@keyframes badge-float{0%,to{transform:translateY(0);box-shadow:0 0 0 1px rgba(216,255,106,.5),0 12px 34px rgba(198,255,62,.45),inset 0 1px 0 rgba(255,255,255,.28)}50%{transform:translateY(-3px);box-shadow:0 0 0 1px rgba(216,255,106,.6),0 18px 46px rgba(198,255,62,.6),inset 0 1px 0 rgba(255,255,255,.28)}}.btn-primary{position:relative;overflow:hidden}.btn-primary:after{content:"";position:absolute;top:0;bottom:0;left:-90%;width:55%;background:rgba(255,255,255,.16);transform:skewX(-18deg);transition:left .55s ease;pointer-events:none}.btn-primary:hover:not(:disabled):after{left:130%}.input-wrap .plus{transition:color .25s ease,text-shadow .25s ease}.input-wrap:focus-within .plus{color:var(--purple-light);text-shadow:0 0 12px rgba(198,255,62,.7)}.steps .bar{position:relative}.steps .bar:after{content:"";position:absolute;inset:0;background:var(--purple);transform:scaleX(0);transform-origin:left center;transition:transform .6s cubic-bezier(.22,.9,.3,1)}.steps .bar.filled:after{transform:scaleX(1)}@keyframes dot-pulse{0%{box-shadow:0 0 0 0 rgba(198,255,62,.5)}to{box-shadow:0 0 0 13px rgba(198,255,62,0)}}.step .dot.pulse-once{animation:dot-pulse .7s ease-out 1}@media (max-width:700px){.foot-grid{grid-template-columns:1fr;gap:22px}.foot-bar{flex-direction:column;gap:4px}}@media (max-width:639px){.hdr-lbl{display:none}.hdr-nav a{padding:9px}.site-header{padding:11px 16px}}@media (max-width:560px){.stats-band{grid-template-columns:1fr 1fr;row-gap:24px;padding:24px 16px}.stats-band .stat b{font-size:28px}.sec-title{font-size:25px}.timeline{padding-left:52px;margin-left:0}.tl-node{left:-52px;width:34px;height:34px;font-size:14px}.timeline:before,.tl-progress{left:16px}.act-card{padding-top:14px}.live-chip{position:static;display:inline-flex;margin:12px 0 2px}.trust-card.wide{flex-wrap:wrap}.btn-join{margin-left:0}}@media (prefers-reduced-motion:reduce){.card,.digit,.live-dot,.music-btn,.music-btn.playing,.music-btn.playing .music-disc,.music-hint,.pulse-dot,.status-dot.on,.step .dot.pulse-once,body.revealed .logo-block .mark{animation:none!important}.feat-card,.trust-card{transition:none}.feat-card:hover,.trust-card:hover{transform:none}.music-eq i{animation:none!important;transform:scaleY(.7)}.music-eq{transition:none}#splash,.splash-x{animation:none}.splash-x{filter:drop-shadow(0 0 10px rgba(198,255,62,.45))}.splash-x .bar{animation:none;opacity:1}.splash-name{animation:none}.splash-name span{animation:none;opacity:1}.splash-bar span{animation:none;width:100%}body.revealing .rv{transition:none}.view.on{animation:none}.btn-primary:after{display:none}.flag-chip,.flag-inner,.steps .bar:after{transition:none}.flag-inner.pop{animation:none}html.js-anim .sr{opacity:1!important;transform:none!important}.sr{transition:none!important}.faq-item summary:after{transition:none}}
+/* ============================================================
+   FINAL EDITS (2026-10-11): no phone mockup, no live activity,
+   no stats band. Features become a full-width grid; the Total
+   pairs stat sits under the channel/share row as a minimal
+   centered pill (polish pass — no card, no shadow, no band).
+   ============================================================ */
+.total-pill {
+  align-self: center;
+  display: inline-flex; align-items: center; gap: 8px;
+  background: #0c0c0e;
+  border: 1px solid #26262b;
+  border-radius: 999px;
+  padding: 8px 18px;
+}
+.total-pill svg {
+  width: 14px; height: 14px; flex: none; color: #D8FF6A;
+}
+.total-pill .total-label {
+  font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap;
+}
+.total-pill b {
+  font-size: 15px; font-weight: 700; color: #fff; line-height: 1.2;
+}
 
-  header.site {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; padding: 18px 0 6px;
-  }
-  .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; }
-  .brand span { color: var(--lime); }
-  .brand small { display: block; font-family: 'Inter', sans-serif; font-size: 11px; letter-spacing: 2.5px; color: var(--muted); font-weight: 600; }
-  .live-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: var(--panel2); border: 1px solid var(--line);
-    border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; white-space: nowrap;
-  }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); animation: pulse 1.8s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+/* ============================================================
+   ADDENDUM (2026-10-11): "What AHMED X can do" + "How to Deploy"
+   reverted to the OLD pre-redesign style — values copied verbatim
+   from the old deployment's stylesheet. Feature-card rules are
+   scoped under .old-feats so the redesign Trust cards (which
+   share .trust-grid/.trust-card) keep their premium styling.
+   ============================================================ */
+.info-title {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px;
+  letter-spacing: 0.02em; text-align: center; color: var(--text);
+}
+.info-title .x { color: var(--purple-bright); }
+.info-sub {
+  color: var(--muted); font-size: 14px; line-height: 1.6;
+  text-align: center; margin-top: 8px;
+}
+.old-feats .trust-grid {
+  margin-top: 22px; display: grid;
+  grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.old-feats .trust-card {
+  display: block; background: #0c0c0e;
+  border: 1px solid rgba(198,255,62, 0.28); border-radius: 16px;
+  padding: 17px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.trust-ic {
+  width: 34px; height: 34px; border-radius: 10px; margin-bottom: 11px;
+  background: rgba(198,255,62, 0.16); border: 1px solid rgba(198,255,62, 0.4);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--purple-bright);
+}
+.trust-ic svg { width: 17px; height: 17px; }
+.old-feats .trust-card h3 {
+  font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 5px;
+}
+.old-feats .trust-card p { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.deploy-steps {
+  list-style: none; margin-top: 22px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.deploy-step {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: #0c0c0e; border: 1px solid rgba(198,255,62, 0.28);
+  border-radius: 16px; padding: 15px 17px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.num-badge {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; margin-top: 1px;
+  background: var(--purple); color: #fff; font-size: 13px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 14px rgba(198,255,62, 0.45);
+}
+.deploy-step p { font-size: 14px; line-height: 1.6; color: #e4e0ec; }
+.deploy-step b { color: #fff; font-weight: 600; }
+.deploy-step a {
+  color: var(--purple-bright); font-weight: 600; text-decoration: none;
+}
+.deploy-step a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.deploy-step code {
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+  background: rgba(198,255,62, 0.16); border: 1px solid rgba(198,255,62, 0.35);
+  padding: 1px 6px; border-radius: 6px; color: var(--purple-light);
+}
+@media (max-width: 520px) {
+  .info-title { font-size: 21px; }
+  .old-feats .trust-grid { grid-template-columns: 1fr; }
+  .deploy-step { padding: 13px 14px; }
+}
 
-  .hero { text-align: center; padding: 26px 0 8px; }
-  .hero h1 { font-size: clamp(30px, 6.5vw, 52px); line-height: 1.12; font-weight: 700; }
-  .hero h1 em { font-style: normal; color: var(--lime); }
-  .hero p.lead { color: var(--muted); max-width: 620px; margin: 14px auto 0; font-size: clamp(15px, 2.6vw, 17px); }
+/* ============================================================
+   COUNTRY SELECTOR (2026-10-11): the full-number input + auto
+   flag chip are replaced by a country-code picker (button +
+   searchable dropdown) beside a national-number input. Flat
+   solid purple accents only — no gradients.
+   ============================================================ */
+.phone-row {
+  position: relative; z-index: 200;
+  display: flex; gap: 10px; align-items: stretch;
+}
+.country-btn {
+  flex: none; width: 112px; height: 48px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: #0c0c0e; border: 1px solid #26262b; border-radius: 12px;
+  color: var(--text); font-family: Inter, sans-serif;
+  font-size: 15px; font-weight: 600; letter-spacing: .01em;
+  padding: 0 10px; cursor: pointer;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.country-btn:hover { border-color: rgba(198,255,62, .55); }
+.country-btn:focus-visible {
+  outline: none; border-color: var(--purple);
+  box-shadow: 0 0 0 4px rgba(198,255,62, .18);
+}
+.cb-flag { font-size: 18px; line-height: 1; flex: none; }
+.cb-code { white-space: nowrap; }
+.cb-chev {
+  width: 14px; height: 14px; flex: none; color: var(--muted);
+  transition: transform .25s ease;
+}
+.country-btn[aria-expanded="true"] .cb-chev { transform: rotate(180deg); }
+.phone-row input#phone {
+  flex: 1 1 auto; min-width: 0; height: 48px;
+  background: #0c0c0e; border: 1px solid #26262b; border-radius: 12px;
+  color: var(--text); font-family: Inter, sans-serif;
+  font-size: 16.5px; font-weight: 500; letter-spacing: .02em;
+  padding: 0 14px; outline: none;
+  transition: border-color .25s, box-shadow .25s;
+}
+.phone-row input#phone::placeholder { color: var(--faint); }
+.phone-row input#phone:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 4px rgba(198,255,62, .18);
+}
+.country-panel {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 200;
+  display: flex; flex-direction: column; max-height: 330px;
+  background: #0b0b0d; border: 1px solid #2a2a30; border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .65);
+  overflow: hidden;
+}
+.country-panel[hidden] { display: none; }
+.cp-search-wrap {
+  flex: none; padding: 8px 10px;
+  background: #0b0b0d; border-bottom: 1px solid #1c1c21;
+}
+.cp-search-wrap input {
+  width: 100%; height: 40px;
+  background: #09090b; border: 1px solid var(--line); border-radius: 10px;
+  color: var(--text); font-family: Inter, sans-serif; font-size: 14px;
+  padding: 0 12px; outline: none;
+  transition: border-color .25s, box-shadow .25s;
+}
+.cp-search-wrap input::placeholder { color: var(--faint); }
+.cp-search-wrap input:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(198,255,62, .16);
+}
+.cp-list {
+  flex: 1 1 auto; min-height: 0; max-height: 250px; overflow-y: auto;
+  padding: 6px; background: #0b0b0d;
+  scrollbar-width: thin; scrollbar-color: #2e2e36 transparent;
+}
+.cp-list::-webkit-scrollbar { width: 6px; }
+.cp-list::-webkit-scrollbar-track { background: transparent; }
+.cp-list::-webkit-scrollbar-thumb { background: #2e2e36; border-radius: 3px; }
+.cp-row {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 44px; padding: 8px 10px;
+  background: none; border: none; border-radius: 10px;
+  color: var(--text); font-family: Inter, sans-serif; font-size: 14px;
+  text-align: left; cursor: pointer;
+}
+.cp-row:hover { background: #17171b; }
+.cp-row.sel { background: rgba(198,255,62, .18); }
+.cp-flag { font-size: 18px; line-height: 1; flex: none; }
+.cp-name {
+  flex: 1 1 auto; min-width: 0; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cp-code { color: var(--muted); font-size: 13px; font-weight: 600; flex: none; }
+.cp-empty {
+  padding: 16px 12px; color: var(--faint);
+  font-size: 13.5px; text-align: center;
+}
+@media (max-width: 520px) {
+  .country-btn { width: 104px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-chev, .country-btn, .phone-row input#phone,
+  .cp-search-wrap input { transition: none; }
+}
 
-  .pair-card {
-    background: linear-gradient(180deg, var(--panel2), var(--panel));
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    padding: 26px 22px;
-    max-width: 520px;
-    margin: 26px auto 0;
-    box-shadow: 0 24px 60px rgba(0,0,0,.5);
-    text-align: left;
-  }
-  .pair-card label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; letter-spacing: .3px; }
-  .pair-card input {
-    width: 100%; padding: 15px 16px; border-radius: 12px;
-    border: 1px solid var(--line); background: #0c110b; color: var(--text);
-    font-size: 17px; outline: none; letter-spacing: .5px;
-  }
-  .pair-card input:focus { border-color: var(--lime); box-shadow: 0 0 0 3px rgba(163,230,53,.18); }
-  .pair-card button.cta {
-    width: 100%; margin-top: 14px; padding: 15px; border: none; border-radius: 12px;
-    background: linear-gradient(180deg, var(--lime), var(--lime2));
-    color: #101604; font-size: 17px; font-weight: 700; cursor: pointer;
-    font-family: 'Space Grotesk', sans-serif; letter-spacing: .4px;
-  }
-  .pair-card button.cta:disabled { opacity: .55; cursor: wait; }
-  .hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; text-align: center; }
-  .msg { margin-top: 14px; font-size: 14.5px; min-height: 21px; text-align: center; font-weight: 500; }
-  .msg.err { color: var(--red); }
-  .msg.ok { color: var(--lime); }
+/* ============================================================
+   SELECTOR FIX v2 (2026-10-11): the open country panel was
+   painted UNDER later page content (the hint text and the pair
+   button inside the card, the CTA row / sections below it) —
+   page text bled over the rows on Ahmed's phone. Cause: the
+   staggered reveal puts a transform on .phone-row and on its
+   siblings, and transformed elements form stacking contexts, so
+   the panel's z-index was resolved inside .phone-row's z-auto
+   context and lost to later siblings; likewise main (z-index 2)
+   lost to .content-col (also z-index 2, later in the DOM) where
+   the panel overflows the card. Fixes: .phone-row carries
+   z-index 200 (above, in the selector layer) and main now paints
+   above .content-col / the footer. Header (90), splash (200)
+   and the music button (60) stacking are unaffected in flow —
+   main and the sections below never overlap except through
+   this dropdown, which is exactly what must paint on top.
+   ============================================================ */
+main { z-index: 3; }
 
-  .code-box {
-    display: none; margin-top: 20px; text-align: center;
-    background: #0c110b; border: 1.5px dashed var(--lime); border-radius: 14px; padding: 20px 16px;
-  }
-  .code-box .lbl { font-size: 12px; letter-spacing: 2.5px; color: var(--muted); font-weight: 700; }
-  .code-big { font-size: clamp(34px, 9vw, 44px); font-weight: 700; letter-spacing: 7px; color: var(--lime); margin: 8px 0 4px; }
-  .copy-btn {
-    margin-top: 10px; background: var(--panel2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 10px; padding: 9px 20px;
-    font-size: 14px; font-weight: 600; cursor: pointer;
-  }
-  .copy-btn:active { transform: scale(.97); }
-  .steps { text-align: left; margin: 18px auto 0; max-width: 400px; color: var(--muted); font-size: 14.5px; }
-  .steps li { margin: 7px 0 7px 20px; }
-  .steps b { color: var(--text); }
+/* ============================================================
+   PAIR TABS + QR MODE + DEPLOY CTA (2026-10-11): the pair card
+   gains [ Pairing Code | QR Code ] tabs above the stepper
+   (stepper hidden in QR mode), a white QR panel view, and a
+   Deploy Your Bot button on the shared success view. Flat
+   solid purple — no gradients.
+   ============================================================ */
+.pair-tabs {
+  display: flex; gap: 4px;
+  margin: 26px 2px 0; padding: 4px;
+  background: #09090b; border: 1px solid var(--line); border-radius: 14px;
+}
+.pair-tab {
+  flex: 1 1 0; min-height: 44px;
+  background: transparent; border: 1px solid transparent; border-radius: 10px;
+  color: var(--muted); font-family: Inter, sans-serif;
+  font-size: 13.5px; font-weight: 600; letter-spacing: .02em;
+  padding: 10px 12px; cursor: pointer;
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.pair-tab:hover { color: var(--text); }
+.pair-tab.active {
+  background: var(--purple); color: #0A0A0B;
+  box-shadow: 0 10px 26px rgba(198,255,62, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.steps { margin-top: 18px; }
+.qr-panel {
+  margin: 24px auto 0; width: fit-content; max-width: 100%;
+  background: #fff; border-radius: 16px; padding: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .45);
+}
+.qr-panel img {
+  display: block; width: 264px; height: 264px; max-width: 100%;
+}
+.qr-panel.expired img { opacity: .28; filter: grayscale(1); }
+.qr-loading {
+  width: 264px; max-width: 100%; height: 264px;
+  display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px;
+}
+.qr-loading p { color: #3f3f46; font-size: 13.5px; font-weight: 500; }
+.qr-status {
+  text-align: center; color: var(--muted);
+  font-size: 13.5px; line-height: 1.55; margin-top: 18px;
+}
+.qr-note {
+  text-align: center; color: var(--faint);
+  font-size: 12.5px; line-height: 1.55; margin-top: 10px;
+}
+#qr-start .btn-primary { margin-top: 24px; }
+#qr-start .qr-note { margin-top: 14px; }
+.deploy-note {
+  text-align: center; color: var(--faint);
+  font-size: 12.5px; line-height: 1.55; margin-top: 10px;
+}
+#deploy-btn { text-decoration: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pair-tab { transition: none; }
+}
 
-  section.block { margin-top: 58px; }
-  section.block h2 { font-size: clamp(23px, 4.5vw, 32px); text-align: center; }
-  section.block h2 em { font-style: normal; color: var(--lime); }
-  section.block p.sub { text-align: center; color: var(--muted); max-width: 640px; margin: 10px auto 0; font-size: 15px; }
+/* ============================================================
+   HELP PAGE (2026-10-11): /help troubleshooting page reuses the
+   home header/footer, .sec-tag/.sec-sub and .faq-item accordions;
+   this layer adds only the hero, group titles, item bodies
+   (why + numbered fix steps), the "still stuck" contact card,
+   the home footer's current-page entry and the subtle
+   under-pill help link on the home page. Flat purple, no
+   gradients. No .rv/.sr classes on /help (no reveal JS there).
+   ============================================================ */
+.help-page { gap: 44px; }
+.help-hero .sec-sub { max-width: 620px; }
+.help-title {
+  font-family: Space Grotesk, sans-serif; font-weight: 700;
+  font-size: 34px; letter-spacing: -.01em; line-height: 1.15;
+  color: var(--text); margin-top: 14px;
+}
+.help-group-title {
+  font-family: Space Grotesk, sans-serif; font-weight: 700; font-size: 20px;
+  color: var(--text); line-height: 1.25;
+  border-left: 3px solid var(--purple); padding-left: 12px;
+  margin-bottom: 16px;
+}
+.help-item .help-body { padding: 0 17px 16px; }
+.help-item .help-body p { padding: 0; }
+.help-why { color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+.help-fix-label {
+  margin-top: 11px; font-size: 11px; font-weight: 800;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--purple-bright);
+}
+.help-steps {
+  list-style: none; margin-top: 8px;
+  display: flex; flex-direction: column; gap: 7px;
+  counter-reset: help-step;
+}
+.help-steps li {
+  position: relative; padding-left: 30px;
+  font-size: 13.5px; line-height: 1.6; color: #e4e0ec;
+  counter-increment: help-step;
+}
+.help-steps li::before {
+  content: counter(help-step);
+  position: absolute; left: 0; top: 1px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: rgba(198,255,62, .22); border: 1px solid rgba(198,255,62, .5);
+  color: #E9FFB0; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.help-contact {
+  display: flex; gap: 14px; align-items: center;
+  background: #0c0c0e; border: 1px solid #1f1f24; border-radius: 16px;
+  padding: 19px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.help-contact h3 { font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+.help-contact p { font-size: 13px; line-height: 1.55; color: var(--muted); }
+.help-contact p a {
+  color: var(--purple-bright); font-weight: 600; text-decoration: none;
+}
+.help-contact p a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.help-contact .ptile svg { width: 23px; height: 23px; }
+.help-contact .btn-join { margin-left: auto; }
+.foot-current { color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.help-cta { text-align: center; margin-top: -38px; font-size: 13.5px; }
+.help-cta a { color: var(--muted); text-decoration: none; font-weight: 500; }
+.help-cta a:hover { color: var(--purple-bright); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) {
+  .help-title { font-size: 27px; }
+  .help-group-title { font-size: 18px; }
+  .help-contact { flex-wrap: wrap; }
+  .help-contact .btn-join { margin-left: 0; }
+}
 
-  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; }
-  .how .step {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 18px;
-  }
-  .how .num {
-    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    background: rgba(163,230,53,.14); color: var(--lime); font-family: 'Space Grotesk', sans-serif; font-weight: 700; margin-bottom: 12px;
-  }
-  .how h3 { font-size: 16.5px; margin-bottom: 6px; }
-  .how p { color: var(--muted); font-size: 14px; }
+/* ============================================================
+   SESSION CHECKER (2026-10-12): the checker card is restored in
+   the slot under the pair card (after the Total pairs pill and
+   the help link, before the features section). Input + button
+   row and four result states (ok / warn / bad / muted), using
+   the same flat palette as the error and warn boxes. No
+   gradients.
+   ============================================================ */
+.checker-box {
+  background: #0c0c0e;
+  border: 1px solid rgba(198,255,62, 0.28);
+  border-radius: 16px;
+  padding: 19px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.checker-row { display: flex; gap: 10px; }
+.checker-row input {
+  flex: 1 1 auto; min-width: 0; height: 48px;
+  background: #09090b; border: 1px solid #26262b; border-radius: 12px;
+  color: var(--text); font-family: 'JetBrains Mono', monospace;
+  font-size: 13.5px; letter-spacing: .01em;
+  padding: 0 14px; outline: none;
+  transition: border-color .25s, box-shadow .25s;
+}
+.checker-row input::placeholder {
+  color: var(--faint); font-family: Inter, sans-serif; font-size: 14px;
+}
+.checker-row input:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 4px rgba(198,255,62, .18);
+}
+.checker-btn {
+  width: auto; flex: none; margin-top: 0; height: 48px;
+  padding: 0 28px; align-self: flex-start;
+}
+.check-result {
+  display: none; margin-top: 14px; padding: 12px 14px; border-radius: 13px;
+  font-size: 13.5px; line-height: 1.55;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.check-result.show { display: block; animation: view-in .3s ease both; }
+.check-result.ok {
+  background: rgba(52, 211, 153, .09);
+  border: 1px solid rgba(52, 211, 153, .42); color: #a7f3d0;
+}
+.check-result.warn {
+  background: rgba(251, 191, 36, .07);
+  border: 1px solid rgba(251, 191, 36, .32); color: #fcd34d;
+}
+.check-result.bad {
+  background: rgba(239, 68, 68, .1);
+  border: 1px solid rgba(239, 68, 68, .42); color: #fca5a5;
+}
+.check-result.muted {
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line); color: var(--muted);
+}
+@media (max-width: 520px) {
+  .checker-row { flex-direction: column; }
+  .checker-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .checker-row input { transition: none; }
+  .check-result.show { animation: none; }
+}
 
-  .cmd-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 26px; }
-  .cmd-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 18px; }
-  .cmd-card h3 { font-size: 17px; color: var(--lime); margin-bottom: 12px; letter-spacing: .4px; }
-  .cmd-card ul { list-style: none; }
-  .cmd-card li { font-size: 14px; color: var(--muted); padding: 5px 0; border-bottom: 1px dashed rgba(157,176,141,.14); }
-  .cmd-card li:last-child { border-bottom: none; }
-  .cmd-card code {
-    font-family: 'Space Grotesk', monospace; color: var(--text); font-weight: 600; font-size: 14px;
-    background: rgba(163,230,53,.1); padding: 1px 7px; border-radius: 6px; margin-right: 6px; white-space: nowrap;
-  }
+.btn-primary .spinner{border-color:rgba(10,10,11,.3);border-top-color:#0A0A0B}
 
-  .faq { max-width: 760px; margin: 26px auto 0; }
-  .faq details {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 16px 18px; margin-bottom: 12px;
-  }
-  .faq summary { cursor: pointer; font-weight: 600; font-size: 15.5px; font-family: 'Space Grotesk', sans-serif; }
-  .faq p { color: var(--muted); font-size: 14.5px; margin-top: 9px; }
-
-  footer.site { margin-top: 64px; text-align: center; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 22px; }
-  footer.site b { color: var(--text); }
-
-  @media (max-width: 720px) {
-    .how { grid-template-columns: 1fr; }
-    .cmd-grid { grid-template-columns: 1fr; }
-    header.site { padding-top: 14px; }
-    .brand { font-size: 21px; }
-    .live-pill { font-size: 12px; padding: 6px 11px; }
-  }
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <header class="site">
-    <div class="brand">AHMED <span>XMD</span><small>WHATSAPP BOT</small></div>
-    <div class="live-pill" id="status" role="status" aria-label="Live bots status"><span class="dot"></span> checking...</div>
-  </header>
-
-  <main>
-    <section class="hero" aria-label="Pair your bot">
-      <h1>AHMED XMD <em>Pairing Code</em><br />Get Your Free WhatsApp Bot</h1>
-      <p class="lead">Enter your WhatsApp number, then pair with a QR code <b>or</b> a pairing code — whichever you like. AHMED XMD goes live on your number in about 1 minute. No app download, no payment.</p>
-
-      <div class="pair-card">
-        <form id="pairForm" aria-label="Pair AHMED XMD with your number">
-          <label for="number">WhatsApp Number (with country code)</label>
-          <input id="number" type="tel" inputmode="numeric" autocomplete="tel" placeholder="923001234567" aria-label="WhatsApp number with country code" required />
-          <button type="submit" class="cta" id="btn">Get Pairing Code</button>
-        </form>
-        <p class="hint">Type the number in digits only, without + or spaces. Example: 92300XXXXXXX</p>
-        <div class="msg" id="msg" role="alert"></div>
-
-        <div class="code-box" id="codeBox" aria-label="Your pairing code" style="display:none">
-          <div class="lbl">YOUR PAIRING CODE</div>
-          <div class="code-big" id="codeText"></div>
-          <button type="button" class="copy-btn" id="copyBtn" aria-label="Copy pairing code">Copy Code</button>
-          <ol class="steps">
-            <li><b>Open WhatsApp</b> on your phone</li>
-            <li>Go to <b>Settings → Linked Devices</b>, then <b>Link a Device</b></li>
-            <li>Tap <b>"Link with phone number instead"</b> and enter this code</li>
-          </ol>
-        </div>
-        <div class="code-box" id="qrBox" aria-label="QR pairing" style="display:none">
-          <div class="lbl">QR CODE</div>
-          <img id="qrImg" alt="Pairing QR code" style="width:230px;height:230px;border-radius:12px;background:#fff;margin:10px auto;display:block" />
-          <ol class="steps">
-            <li><b>Open WhatsApp</b> on the phone with this number</li>
-            <li>Go to <b>Settings → Linked Devices</b>, then <b>Link a Device</b></li>
-            <li><b>Scan this QR code</b> with the phone</li>
-          </ol>
-          <p class="hint">Scan this QR code, or use the pairing code above — whichever is easier.</p>
-        </div>
-
-      </div>
-    </section>
-
-    <section class="block" aria-label="How it works">
-      <h2>How to Set Up the <em>WhatsApp Bot</em></h2>
-      <p class="sub">Three simple steps — nothing more to do.</p>
-      <div class="how">
-        <div class="step">
-          <div class="num">1</div>
-          <h3>Enter Your Number</h3>
-          <p>Type your WhatsApp number with country code above and press one of the two pair buttons.</p>
-        </div>
-        <div class="step">
-          <div class="num">2</div>
-          <h3>Scan QR or Enter Code</h3>
-          <p>In WhatsApp Settings, open Linked Devices and either scan the QR code shown here, or tap "Link with phone number instead" and enter the pairing code.</p>
-        </div>
-        <div class="step">
-          <div class="num">3</div>
-          <h3>Your Bot Is Live</h3>
-          <p>As soon as the pairing completes, AHMED XMD comes online on your number. Send <b>.menu</b> in WhatsApp to see all commands.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" aria-label="Bot commands">
-      <h2>AHMED XMD Bot <em>Commands</em></h2>
-      <p class="sub">Once your bot is live, all of these commands work on your number. Every user has their own settings — set your own prefix and mode.</p>
-      <div class="cmd-grid">
-        <div class="cmd-card">
-          <h3>⚙️ General</h3>
-          <ul>
-            <li><code>.menu</code> full command list</li>
-            <li><code>.ping</code> check the bot speed</li>
-            <li><code>.alive</code> bot status</li>
-            <li><code>.owner</code> owner info</li>
-          </ul>
-        </div>
-        <div class="cmd-card">
-          <h3>👥 Group</h3>
-          <ul>
-            <li><code>.tagall</code> mention all members</li>
-            <li><code>.hidetag</code> hidden mention</li>
-            <li><code>.antilink on/off</code> delete messages with links</li>
-            <li><code>.welcome on/off</code> welcome new members</li>
-            <li><code>.kick</code> remove a member (admin)</li>
-            <li><code>.promote</code> make a member admin</li>
-            <li><code>.demote</code> remove admin</li>
-            <li><code>.grouplink</code> group invite link</li>
-            <li><code>.revoke</code> reset the invite link (admin)</li>
-            <li><code>.mute</code> mute the group — admins only (admin)</li>
-            <li><code>.unmute</code> unmute the group (admin)</li>
-            <li><code>.ginfo</code> group details</li>
-            <li><code>.cinfo</code> channel details</li>
-          </ul>
-        </div>
-        <div class="cmd-card">
-          <h3>⬇️ Download</h3>
-          <ul>
-            <li><code>.ytmp3 &lt;link&gt;</code> audio from YouTube</li>
-            <li><code>.ytmp4 &lt;link&gt;</code> video from YouTube</li>
-            <li><code>.tiktok &lt;link&gt;</code> TikTok video, no watermark</li>
-            <li><code>.ig &lt;link&gt;</code> Instagram reel / post download</li>
-          </ul>
-        </div>
-        <div class="cmd-card">
-          <h3>🎉 Fun</h3>
-          <ul>
-            <li><code>.quote</code> random quote</li>
-            <li><code>.joke</code> random joke</li>
-            <li><code>.fact</code> random fact</li>
-            <li><code>.meme</code> random meme</li>
-          </ul>
-        </div>
-        <div class="cmd-card">
-          <h3>🧰 Tools</h3>
-          <ul>
-            <li><code>.sticker</code> make a sticker from a photo or video (reply to it)</li>
-            <li><code>.toimg</code> turn a sticker into a photo (reply to a sticker)</li>
-            <li><code>.say &lt;text&gt;</code> the bot repeats your text</li>
-            <li><code>.jid</code> see the chat / your JID</li>
-            <li><code>.calc</code> calculator, e.g. .calc 12*5+3</li>
-            <li><code>.time [city]</code> time in any city</li>
-            <li><code>.weather &lt;city&gt;</code> weather in any city</li>
-            <li><code>.shortlink &lt;link&gt;</code> shorten a long link</li>
-          </ul>
-        </div>
-        <div class="cmd-card">
-          <h3>👑 Owner (paired number only)</h3>
-          <ul>
-            <li><code>.setprefix !</code> change your command prefix</li>
-            <li><code>.mode public/self</code> who can use your commands</li>
-            <li><code>.settings</code> see your current settings</li>
-            <li><code>.restart</code> reconnect your bot</li>
-            <li><code>.logout</code> switch your bot off</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" aria-label="Frequently asked questions">
-      <h2>Frequently Asked <em>Questions</em></h2>
-      <div class="faq">
-        <details>
-          <summary>Is AHMED XMD free?</summary>
-          <p>Yes, completely free. Enter your number, scan the QR code and your bot is set up. No payment, no subscription.</p>
-        </details>
-        <details>
-          <summary>Does the bot ever switch off?</summary>
-          <p>The bot runs as a linked device on your WhatsApp and stays online while the session is alive. If you remove the linked device from WhatsApp yourself, the bot stops — just pair again from this page.</p>
-        </details>
-        <details>
-          <summary>What happens to my bot on a server restart?</summary>
-          <p>Nothing. Your session is saved in a database, so after a restart your bot comes back online by itself. You do not need to pair again.</p>
-        </details>
-        <details>
-          <summary>Is my number safe?</summary>
-          <p>Every user's session is completely separate, and every user has their own settings — your bot runs only on your number, and no other user can access it.</p>
-        </details>
-        <details>
-          <summary>Can I change how my bot works?</summary>
-          <p>Yes. From your own number you can change the command prefix (.setprefix), choose who can use your bot (.mode), and turn group features like antilink and welcome messages on or off.</p>
-        </details>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site">
-    <b>AHMED XMD</b> — Free WhatsApp Bot Pair Site<br />
-    ahmedxmd.com · by AHMED X
-  </footer>
+<div id="splash" aria-hidden="true">
+  <div class="splash-core">
+    <svg class="splash-x" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <path class="bar bar-a" fill="#C6FF3E" d="M28 28 H43 L92 77 V92 H77 L28 43 Z"></path>
+      <path class="bar bar-b" fill="#D8FF6A" d="M77 28 H92 V43 L78 57 L63 42 Z"></path>
+      <path class="bar bar-b" fill="#D8FF6A" d="M28 92 V77 L42 63 L57 78 L43 92 Z"></path>
+    </svg>
+    <div class="splash-name"><span>A</span><span>H</span><span>M</span><span>E</span><span>D</span> <span class="x">X</span></div>
+    <div class="splash-bar"><span></span></div>
+  </div>
 </div>
 
+<div class="bg-layer" aria-hidden="true"><div class="grid-overlay"></div></div>
+
+<header class="site-header">
+  <div class="hdr-brand rv" style="--rd:0s">
+    <svg class="hdr-x" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <path fill="#C6FF3E" d="M28 28 H43 L92 77 V92 H77 L28 43 Z"></path>
+      <path fill="#D8FF6A" d="M77 28 H92 V43 L78 57 L63 42 Z"></path>
+      <path fill="#D8FF6A" d="M28 92 V77 L42 63 L57 78 L43 92 Z"></path>
+    </svg>
+    <span class="hdr-name">AHMED X</span>
+    <span class="session-chip">XMD</span>
+  </div>
+  <div class="hdr-right rv" style="--rd:.06s">
+    <span class="hdr-status"><span class="status-dot" id="status-dot"></span><span id="status-text">Checking…</span></span>
+    <nav class="hdr-nav" aria-label="Main">
+      <a href="https://ahmedxmd.com" target="_blank" rel="noopener" aria-label="AHMED X website">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+        <span class="hdr-lbl">Website</span>
+      </a>
+      <a href="https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S" target="_blank" rel="noopener" aria-label="AHMED X WhatsApp channel">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" /></svg>
+        <span class="hdr-lbl">Channel</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="card rv" style="--rd:.14s">
+    <div class="logo-block">
+      <div class="mark rv" style="--rd:.22s">AX</div>
+      <h1 class="logo rv" style="--rd:.3s">AHMED <span class="x">XMD</span></h1>
+      <p class="tagline rv" style="--rd:.38s">Connect your AHMED XMD WhatsApp bot in seconds</p>
+      <div class="features rv" style="--rd:.42s">
+        <span class="feature-chip"><svg class="fi fi-violet" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4.6 13.4h5.9L9.3 22l8.9-11.8h-6.1L13 2z" fill="currentColor" /></svg>Instant pairing</span>
+        <span class="feature-chip"><svg class="fi fi-fuchsia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.2c0 4.6-3 8-7 9.7-4-1.7-7-5.1-7-9.7V5.6L12 3z" /><path d="m9.2 11.6 2 2 3.8-4" /></svg>100% secure</span>
+        <span class="feature-chip"><svg class="fi fi-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8.5 8C5.6 8 3.5 9.8 3.5 12s2.1 4 5 4c4 0 5.5-8 9-8 2.9 0 5 1.8 5 4s-2.1 4-5 4c-3.5 0-5-8-9-8z" /></svg>Free forever</span>
+      </div>
+    </div>
+
+    <div class="pair-tabs rv" style="--rd:.44s" role="tablist" aria-label="Pairing method">
+      <button class="pair-tab active" id="tab-code" type="button" role="tab" aria-selected="true">Pairing Code</button>
+      <button class="pair-tab" id="tab-qr" type="button" role="tab" aria-selected="false">QR Code</button>
+    </div>
+
+    <div class="steps rv" id="steps-bar" style="--rd:.46s">
+      <div class="step active" id="step-1"><span class="dot">1</span><span class="lbl">Number</span></div>
+      <div class="bar" id="bar-1"></div>
+      <div class="step" id="step-2"><span class="dot">2</span><span class="lbl">Link</span></div>
+      <div class="bar" id="bar-2"></div>
+      <div class="step" id="step-3"><span class="dot">3</span><span class="lbl">Live</span></div>
+    </div>
+
+    <div class="view on" id="view-phone">
+      <form id="pair-form" novalidate>
+        <label class="field-label rv" style="--rd:.54s" for="phone">WhatsApp number</label>
+        <div class="phone-row rv" id="phone-row" style="--rd:.62s">
+          <button class="country-btn" id="country-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Select country code">
+            <span class="cb-flag" id="country-flag">🇵🇰</span>
+            <span class="cb-code" id="country-code">+92</span>
+            <svg class="cb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+          </button>
+          <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="300 1234567" aria-label="WhatsApp number without country code" />
+          <div class="country-panel" id="country-panel" hidden>
+            <div class="cp-search-wrap"><input id="country-search" type="text" placeholder="Search country or code" autocomplete="off" aria-label="Search countries" /></div>
+            <div class="cp-list" id="country-list" role="listbox" aria-label="Country codes"></div>
+          </div>
+        </div>
+        <p class="hint rv" style="--rd:.7s">Choose your country code, then type your WhatsApp number — you can drop the leading 0. We will send a pairing code to that account.</p>
+        <div class="error-box" id="phone-error"></div>
+        <button class="btn btn-primary rv" style="--rd:.78s" id="pair-btn" type="submit"><span id="pair-btn-text">Get Pairing Code</span></button>
+      </form>
+    </div>
+
+    <div class="view" id="view-code">
+      <div class="code-head">
+        <h2>Enter this code in WhatsApp</h2>
+        <p>It links your phone to your AHMED XMD bot.</p>
+      </div>
+      <div class="code-connecting" id="code-connecting" style="display:none">
+        <span class="spinner spinner-purple"></span>
+        <p>Requesting your code…</p>
+      </div>
+      <div class="digits" id="digits"></div>
+      <div class="code-actions" id="code-actions" style="display:none">
+        <button class="copy-chip" id="copy-code" type="button">Copy code</button>
+      </div>
+      <div class="howto">
+        <h3>How to link</h3>
+        <ol>
+          <li><span class="n">1</span><span>Open <b>WhatsApp</b> on your phone</span></li>
+          <li><span class="n">2</span><span>Go to <b>Settings</b> → <b>Linked Devices</b></span></li>
+          <li><span class="n">3</span><span>Tap <b>Link a Device</b></span></li>
+          <li><span class="n">4</span><span>Choose <b>Link with phone number instead</b></span></li>
+          <li><span class="n">5</span><span>Enter the <b>8-digit code</b> above</span></li>
+        </ol>
+      </div>
+      <div class="wait-row">
+        <div class="pulse-wrap"><span class="pulse-dot"></span><span id="wait-text">Waiting for confirmation…</span></div>
+        <div class="countdown">Expires in <b id="countdown">5:00</b></div>
+      </div>
+      <div class="error-box" id="code-error"></div>
+      <div class="center" style="display:none" id="code-retry-wrap">
+        <button class="btn btn-ghost" id="code-retry" type="button" style="margin-top:16px">Generate a new code</button>
+      </div>
+    </div>
+
+    <div class="view" id="view-qr">
+      <div class="code-head">
+        <h2>Scan to pair</h2>
+        <p>Link your WhatsApp by scanning — no number, no typing.</p>
+      </div>
+      <div id="qr-start" class="center">
+        <button class="btn btn-primary" id="qr-show" type="button">Show QR Code</button>
+        <p class="qr-note">Have your phone ready: you will scan the code from WhatsApp → Linked Devices.</p>
+      </div>
+      <div id="qr-live" style="display:none">
+        <div class="qr-panel" id="qr-panel">
+          <div class="qr-loading" id="qr-loading"><span class="spinner spinner-purple"></span><p>Preparing your QR…</p></div>
+          <img id="qr-img" alt="WhatsApp pairing QR code" width="264" height="264" style="display:none" />
+        </div>
+        <p class="qr-status" id="qr-status">Scan with WhatsApp: Settings → Linked Devices → Link a Device</p>
+        <p class="qr-note">The QR refreshes automatically — keep this page open until your phone confirms the link.</p>
+      </div>
+      <div class="error-box" id="qr-error"></div>
+      <div class="center" style="display:none" id="qr-retry-wrap">
+        <button class="btn btn-ghost" id="qr-retry" type="button" style="margin-top:16px">Generate new QR</button>
+      </div>
+    </div>
+
+    <div class="view" id="view-success">
+      <div class="success-head">
+        <svg class="check-svg" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="ring" cx="50" cy="50" r="45"></circle>
+          <circle class="ring-fill" cx="50" cy="50" r="45"></circle>
+          <path class="tick" d="M32 51 L45 64 L69 38"></path>
+        </svg>
+        <h2>You are connected</h2>
+        <p>Your AHMED XMD bot is now live on <b id="succ-number"></b>. We sent a welcome message to your WhatsApp — send <b>.menu</b> there to see all commands.</p>
+      </div>
+      <div class="warn-box"><span>⚠</span><span><b>Stay linked.</b> If you remove this linked device from WhatsApp, your bot will stop. You can pair again here anytime.</span></div>
+      <div class="center">
+        <button class="link-btn" id="pair-again" type="button">Pair another number</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="content-col">
+  <div class="cta-row sr">
+    <a class="btn btn-channel" href="https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" /></svg>
+      Join WhatsApp Channel
+    </a>
+    <a class="btn btn-share" id="share-btn" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
+      Share with a friend
+    </a>
+  </div>
+
+  <div class="total-pill sr">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+    <span class="total-label">Bots live now</span>
+    <b id="stat-total">—</b>
+  </div>
+
+  <section class="info-section sr" aria-labelledby="features-title">
+    <h2 class="info-title" id="features-title">What AHMED <span class="x">XMD</span> can do</h2>
+    <p class="info-sub">One bot, a full toolbox — here is a taste of what you get the moment you pair.</p>
+    <div class="trust-grid">
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l1.9 5.3L19.5 10l-5.6 1.7L12 17l-1.9-5.3L4.5 10l5.6-1.7L12 3z" /><path d="M18.6 14.6l.85 2.35 2.35.85-2.35.85-.85 2.35-.85-2.35-2.35-.85 2.35-.85.85-2.35z" /></svg></div><h3>AI chat &amp; image tools</h3><p>Chat with AI and create or edit images right inside WhatsApp.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg></div><h3>Downloaders</h3><p>Save videos and music from YouTube, TikTok, Instagram and more.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg></div><h3>Group management &amp; anti-link</h3><p>Admins, welcome messages, anti-link and spam protection built in.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" y1="9" x2="9.01" y2="9" /><line x1="15" y1="9" x2="15.01" y2="9" /></svg></div><h3>Sticker maker</h3><p>Turn any photo or short video into a sticker in one tap.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg></div><h3>Voice tools</h3><p>Text-to-speech, voice messages and fun audio effects.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="0.5" fill="currentColor" /><circle cx="15.5" cy="8.5" r="0.5" fill="currentColor" /><circle cx="8.5" cy="15.5" r="0.5" fill="currentColor" /><circle cx="15.5" cy="15.5" r="0.5" fill="currentColor" /></svg></div><h3>Fun commands</h3><p>Games, memes, quotes and jokes to keep your chats alive.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg></div><h3>Owner tools</h3><p>Broadcasts, mode controls and full command of your bot.</p></div>
+      <div class="trust-card"><div class="trust-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></div><h3>Fast &amp; always online</h3><p>Quick replies and a bot that stays online around the clock.</p></div>
+    </div>
+  </section>
+
+  <section class="info-section sr" aria-labelledby="deploy-title">
+    <h2 class="info-title" id="deploy-title">How it <span class="x">Works</span></h2>
+    <p class="info-sub">From pairing to a live bot in four steps — the whole thing takes about a minute.</p>
+    <ol class="deploy-steps">
+      <li class="deploy-step"><span class="num-badge">1</span><p>Enter your WhatsApp number above and tap <b>“Get Pairing Code”</b> — or open the QR tab and scan instead.</p></li>
+      <li class="deploy-step"><span class="num-badge">2</span><p>Open WhatsApp → Settings → Linked Devices → Link a Device → <b>“Link with phone number instead”</b> and enter the 8-digit code.</p></li>
+      <li class="deploy-step"><span class="num-badge">3</span><p>Your bot connects on your number right away — a welcome message lands in your WhatsApp chat.</p></li>
+      <li class="deploy-step"><span class="num-badge">4</span><p>Send <code>.menu</code> in WhatsApp — your bot is live. That is all, nothing to install or deploy.</p></li>
+    </ol>
+  </section>
+
+  <section class="info-section sr" aria-labelledby="trust-title">
+    <div class="sec-head">
+      <span class="sec-tag">Trust &amp; Safety</span>
+      <h2 class="sec-title" id="trust-title">Your session stays yours</h2>
+      <p class="sec-sub">Built with privacy first — here is exactly how your pairing is handled.</p>
+    </div>
+    <div class="trust-grid">
+      <div class="trust-card"><div class="ptile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.2c0 4.6-3 8-7 9.7-4-1.7-7-5.1-7-9.7V5.6L12 3z" /><path d="m9.2 11.6 2 2 3.8-4" /></svg></div><div><h3>Official sites only</h3><p>Pairing happens only on this page and the AHMED X website at ahmedxmd.com. Beware of fake copies.</p></div></div>
+      <div class="trust-card"><div class="ptile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg></div><div><h3>Stored securely</h3><p>Your session is saved in a secure database, so after any server restart your bot reconnects by itself — no pairing again.</p></div></div>
+      <div class="trust-card"><div class="ptile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg></div><div><h3>Your number, your bot</h3><p>Every user's session is completely separate, with their own settings — nobody else can access your bot.</p></div></div>
+      <div class="trust-card"><div class="ptile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12" /><rect x="2" y="7" width="20" height="5" /><line x1="12" y1="22" x2="12" y2="7" /><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" /><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" /></svg></div><div><h3>Completely free</h3><p>AHMED XMD is completely free. If anyone asks for money to pair, it is a scam.</p></div></div>
+      <div class="trust-card wide"><div class="ptile"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" /></svg></div><div><h3>Official channel</h3><p>Updates and support only via the official WhatsApp channel.</p></div><a class="btn-join" href="https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S" target="_blank" rel="noopener">Join channel</a></div>
+    </div>
+  </section>
+
+  <section class="info-section sr" id="faq" aria-labelledby="faq-title">
+    <div class="sec-head">
+      <span class="sec-tag">FAQ</span>
+      <h2 class="sec-title" id="faq-title">Questions, answered</h2>
+      <p class="sec-sub">Quick answers to the questions we hear most.</p>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item"><summary>The pairing code did not work — what do I do?</summary><p>Make sure the number includes your country code (e.g. 92 for Pakistan), update WhatsApp to the latest version, then generate a new code and enter it right away — codes expire in a few minutes.</p></details>
+      <details class="faq-item"><summary>My bot went offline</summary><p>Your session is saved, so the bot reconnects by itself after restarts. If you removed the linked device in WhatsApp yourself, just pair again on this page.</p></details>
+      <details class="faq-item"><summary>Can I pair more than one number?</summary><p>Yes — every number gets its own separate bot with its own settings. Use “Pair another number” after connecting, or open this page again.</p></details>
+      <details class="faq-item"><summary>Is AHMED XMD free?</summary><p>Yes — pairing and using the bot are completely free.</p></details>
+      <details class="faq-item"><summary>Which number should I use?</summary><p>Any WhatsApp number works. A spare number is recommended for running a bot.</p></details>
+    </div>
+  </section>
+</div>
+
+<footer class="site-footer">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <div class="foot-logo">
+        <svg class="hdr-x" viewBox="0 0 120 120" fill="none" aria-hidden="true"><path fill="#C6FF3E" d="M28 28 H43 L92 77 V92 H77 L28 43 Z"></path><path fill="#D8FF6A" d="M77 28 H92 V43 L78 57 L63 42 Z"></path><path fill="#D8FF6A" d="M28 92 V77 L42 63 L57 78 L43 92 Z"></path></svg>
+        <span>AHMED X</span>
+      </div>
+      <p>The free WhatsApp bot platform by Ahmed.</p>
+    </div>
+    <nav class="foot-col" aria-label="Quick links">
+      <h4>Quick links</h4>
+      <a href="/">Pair a bot</a>
+      <a href="https://ahmedxmd.com" target="_blank" rel="noopener">AHMED X website</a>
+      <a href="https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S" target="_blank" rel="noopener">WhatsApp Channel</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="foot-col">
+      <h4>Official</h4>
+      <a href="https://ahmedxmd.com" target="_blank" rel="noopener">ahmedxmd.com</a>
+      <p class="foot-note">Only trust the official AHMED X sites.</p>
+    </div>
+  </div>
+  <div class="foot-bar"><span>© 2026 AHMED X. All rights reserved.</span><span>Not affiliated with WhatsApp LLC.</span></div>
+</footer>
+
+<div class="toast" id="toast">Copied</div>
+
+<div class="music-wrap">
+  <span class="music-hint" aria-hidden="true">Tap for music 🎵</span>
+  <button class="music-btn" id="music-btn" type="button" aria-label="Play music" aria-pressed="false">
+    <span class="music-disc" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg></span>
+    <span class="music-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <svg class="ic-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l11-6.86a1.03 1.03 0 0 0 0-1.76l-11-6.86A1.03 1.03 0 0 0 8 5.14z" /></svg>
+    <svg class="ic-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
+  </button>
+</div>
+<audio id="phonk-audio" preload="none"></audio>
+
 <script>
-  const form = document.getElementById('pairForm');
-  const btn = document.getElementById('btn');
-  const msg = document.getElementById('msg');
-  const qrBox = document.getElementById('qrBox');
-  const qrImg = document.getElementById('qrImg');
-  const codeBox = document.getElementById('codeBox');
-  const codeText = document.getElementById('codeText');
-  const copyBtn = document.getElementById('copyBtn');
-  const statusEl = document.getElementById('status');
+const $ = (id) => document.getElementById(id);
+const COUNTRIES = [{"code": "1", "iso": "US", "name": "USA"}, {"code": "7", "iso": "RU", "name": "Russia"}, {"code": "76", "iso": "KZ", "name": "Kazakhstan"}, {"code": "20", "iso": "EG", "name": "Egypt"}, {"code": "27", "iso": "ZA", "name": "South Africa"}, {"code": "30", "iso": "GR", "name": "Greece"}, {"code": "31", "iso": "NL", "name": "Netherlands"}, {"code": "32", "iso": "BE", "name": "Belgium"}, {"code": "33", "iso": "FR", "name": "France"}, {"code": "34", "iso": "ES", "name": "Spain"}, {"code": "36", "iso": "HU", "name": "Hungary"}, {"code": "39", "iso": "IT", "name": "Italy"}, {"code": "40", "iso": "RO", "name": "Romania"}, {"code": "41", "iso": "CH", "name": "Switzerland"}, {"code": "43", "iso": "AT", "name": "Austria"}, {"code": "44", "iso": "GB", "name": "UK"}, {"code": "45", "iso": "DK", "name": "Denmark"}, {"code": "46", "iso": "SE", "name": "Sweden"}, {"code": "47", "iso": "NO", "name": "Norway"}, {"code": "48", "iso": "PL", "name": "Poland"}, {"code": "49", "iso": "DE", "name": "Germany"}, {"code": "51", "iso": "PE", "name": "Peru"}, {"code": "52", "iso": "MX", "name": "Mexico"}, {"code": "53", "iso": "CU", "name": "Cuba"}, {"code": "54", "iso": "AR", "name": "Argentina"}, {"code": "55", "iso": "BR", "name": "Brazil"}, {"code": "56", "iso": "CL", "name": "Chile"}, {"code": "57", "iso": "CO", "name": "Colombia"}, {"code": "58", "iso": "VE", "name": "Venezuela"}, {"code": "60", "iso": "MY", "name": "Malaysia"}, {"code": "61", "iso": "AU", "name": "Australia"}, {"code": "62", "iso": "ID", "name": "Indonesia"}, {"code": "63", "iso": "PH", "name": "Philippines"}, {"code": "64", "iso": "NZ", "name": "New Zealand"}, {"code": "65", "iso": "SG", "name": "Singapore"}, {"code": "66", "iso": "TH", "name": "Thailand"}, {"code": "81", "iso": "JP", "name": "Japan"}, {"code": "82", "iso": "KR", "name": "South Korea"}, {"code": "84", "iso": "VN", "name": "Vietnam"}, {"code": "86", "iso": "CN", "name": "China"}, {"code": "90", "iso": "TR", "name": "Turkey"}, {"code": "91", "iso": "IN", "name": "India"}, {"code": "92", "iso": "PK", "name": "Pakistan"}, {"code": "93", "iso": "AF", "name": "Afghanistan"}, {"code": "94", "iso": "LK", "name": "Sri Lanka"}, {"code": "95", "iso": "MM", "name": "Myanmar"}, {"code": "98", "iso": "IR", "name": "Iran"}, {"code": "211", "iso": "SS", "name": "South Sudan"}, {"code": "212", "iso": "MA", "name": "Morocco"}, {"code": "213", "iso": "DZ", "name": "Algeria"}, {"code": "216", "iso": "TN", "name": "Tunisia"}, {"code": "218", "iso": "LY", "name": "Libya"}, {"code": "220", "iso": "GM", "name": "Gambia"}, {"code": "221", "iso": "SN", "name": "Senegal"}, {"code": "222", "iso": "MR", "name": "Mauritania"}, {"code": "223", "iso": "ML", "name": "Mali"}, {"code": "224", "iso": "GN", "name": "Guinea"}, {"code": "225", "iso": "CI", "name": "Ivory Coast"}, {"code": "226", "iso": "BF", "name": "Burkina Faso"}, {"code": "227", "iso": "NE", "name": "Niger"}, {"code": "228", "iso": "TG", "name": "Togo"}, {"code": "229", "iso": "BJ", "name": "Benin"}, {"code": "230", "iso": "MU", "name": "Mauritius"}, {"code": "231", "iso": "LR", "name": "Liberia"}, {"code": "232", "iso": "SL", "name": "Sierra Leone"}, {"code": "233", "iso": "GH", "name": "Ghana"}, {"code": "234", "iso": "NG", "name": "Nigeria"}, {"code": "235", "iso": "TD", "name": "Chad"}, {"code": "236", "iso": "CF", "name": "Central African Republic"}, {"code": "237", "iso": "CM", "name": "Cameroon"}, {"code": "238", "iso": "CV", "name": "Cape Verde"}, {"code": "239", "iso": "ST", "name": "Sao Tome & Principe"}, {"code": "240", "iso": "GQ", "name": "Equatorial Guinea"}, {"code": "241", "iso": "GA", "name": "Gabon"}, {"code": "242", "iso": "CG", "name": "Congo"}, {"code": "243", "iso": "CD", "name": "DR Congo"}, {"code": "244", "iso": "AO", "name": "Angola"}, {"code": "245", "iso": "GW", "name": "Guinea-Bissau"}, {"code": "248", "iso": "SC", "name": "Seychelles"}, {"code": "249", "iso": "SD", "name": "Sudan"}, {"code": "250", "iso": "RW", "name": "Rwanda"}, {"code": "251", "iso": "ET", "name": "Ethiopia"}, {"code": "252", "iso": "SO", "name": "Somalia"}, {"code": "253", "iso": "DJ", "name": "Djibouti"}, {"code": "254", "iso": "KE", "name": "Kenya"}, {"code": "255", "iso": "TZ", "name": "Tanzania"}, {"code": "256", "iso": "UG", "name": "Uganda"}, {"code": "257", "iso": "BI", "name": "Burundi"}, {"code": "258", "iso": "MZ", "name": "Mozambique"}, {"code": "260", "iso": "ZM", "name": "Zambia"}, {"code": "261", "iso": "MG", "name": "Madagascar"}, {"code": "262", "iso": "RE", "name": "Reunion"}, {"code": "263", "iso": "ZW", "name": "Zimbabwe"}, {"code": "264", "iso": "NA", "name": "Namibia"}, {"code": "265", "iso": "MW", "name": "Malawi"}, {"code": "266", "iso": "LS", "name": "Lesotho"}, {"code": "267", "iso": "BW", "name": "Botswana"}, {"code": "268", "iso": "SZ", "name": "Eswatini"}, {"code": "269", "iso": "KM", "name": "Comoros"}, {"code": "291", "iso": "ER", "name": "Eritrea"}, {"code": "297", "iso": "AW", "name": "Aruba"}, {"code": "298", "iso": "FO", "name": "Faroe Islands"}, {"code": "299", "iso": "GL", "name": "Greenland"}, {"code": "350", "iso": "GI", "name": "Gibraltar"}, {"code": "351", "iso": "PT", "name": "Portugal"}, {"code": "352", "iso": "LU", "name": "Luxembourg"}, {"code": "353", "iso": "IE", "name": "Ireland"}, {"code": "354", "iso": "IS", "name": "Iceland"}, {"code": "355", "iso": "AL", "name": "Albania"}, {"code": "356", "iso": "MT", "name": "Malta"}, {"code": "357", "iso": "CY", "name": "Cyprus"}, {"code": "358", "iso": "FI", "name": "Finland"}, {"code": "359", "iso": "BG", "name": "Bulgaria"}, {"code": "370", "iso": "LT", "name": "Lithuania"}, {"code": "371", "iso": "LV", "name": "Latvia"}, {"code": "372", "iso": "EE", "name": "Estonia"}, {"code": "373", "iso": "MD", "name": "Moldova"}, {"code": "374", "iso": "AM", "name": "Armenia"}, {"code": "375", "iso": "BY", "name": "Belarus"}, {"code": "376", "iso": "AD", "name": "Andorra"}, {"code": "377", "iso": "MC", "name": "Monaco"}, {"code": "378", "iso": "SM", "name": "San Marino"}, {"code": "380", "iso": "UA", "name": "Ukraine"}, {"code": "381", "iso": "RS", "name": "Serbia"}, {"code": "382", "iso": "ME", "name": "Montenegro"}, {"code": "383", "iso": "XK", "name": "Kosovo"}, {"code": "385", "iso": "HR", "name": "Croatia"}, {"code": "386", "iso": "SI", "name": "Slovenia"}, {"code": "387", "iso": "BA", "name": "Bosnia & Herzegovina"}, {"code": "389", "iso": "MK", "name": "North Macedonia"}, {"code": "420", "iso": "CZ", "name": "Czechia"}, {"code": "421", "iso": "SK", "name": "Slovakia"}, {"code": "423", "iso": "LI", "name": "Liechtenstein"}, {"code": "500", "iso": "FK", "name": "Falkland Islands"}, {"code": "501", "iso": "BZ", "name": "Belize"}, {"code": "502", "iso": "GT", "name": "Guatemala"}, {"code": "503", "iso": "SV", "name": "El Salvador"}, {"code": "504", "iso": "HN", "name": "Honduras"}, {"code": "505", "iso": "NI", "name": "Nicaragua"}, {"code": "506", "iso": "CR", "name": "Costa Rica"}, {"code": "507", "iso": "PA", "name": "Panama"}, {"code": "509", "iso": "HT", "name": "Haiti"}, {"code": "590", "iso": "GP", "name": "Guadeloupe"}, {"code": "591", "iso": "BO", "name": "Bolivia"}, {"code": "592", "iso": "GY", "name": "Guyana"}, {"code": "593", "iso": "EC", "name": "Ecuador"}, {"code": "594", "iso": "GF", "name": "French Guiana"}, {"code": "595", "iso": "PY", "name": "Paraguay"}, {"code": "596", "iso": "MQ", "name": "Martinique"}, {"code": "597", "iso": "SR", "name": "Suriname"}, {"code": "598", "iso": "UY", "name": "Uruguay"}, {"code": "599", "iso": "CW", "name": "Curacao"}, {"code": "670", "iso": "TL", "name": "Timor-Leste"}, {"code": "673", "iso": "BN", "name": "Brunei"}, {"code": "674", "iso": "NR", "name": "Nauru"}, {"code": "675", "iso": "PG", "name": "Papua New Guinea"}, {"code": "676", "iso": "TO", "name": "Tonga"}, {"code": "677", "iso": "SB", "name": "Solomon Islands"}, {"code": "678", "iso": "VU", "name": "Vanuatu"}, {"code": "679", "iso": "FJ", "name": "Fiji"}, {"code": "680", "iso": "PW", "name": "Palau"}, {"code": "682", "iso": "CK", "name": "Cook Islands"}, {"code": "685", "iso": "WS", "name": "Samoa"}, {"code": "686", "iso": "KI", "name": "Kiribati"}, {"code": "687", "iso": "NC", "name": "New Caledonia"}, {"code": "688", "iso": "TV", "name": "Tuvalu"}, {"code": "689", "iso": "PF", "name": "French Polynesia"}, {"code": "691", "iso": "FM", "name": "Micronesia"}, {"code": "692", "iso": "MH", "name": "Marshall Islands"}, {"code": "850", "iso": "KP", "name": "North Korea"}, {"code": "852", "iso": "HK", "name": "Hong Kong"}, {"code": "853", "iso": "MO", "name": "Macau"}, {"code": "855", "iso": "KH", "name": "Cambodia"}, {"code": "856", "iso": "LA", "name": "Laos"}, {"code": "880", "iso": "BD", "name": "Bangladesh"}, {"code": "886", "iso": "TW", "name": "Taiwan"}, {"code": "960", "iso": "MV", "name": "Maldives"}, {"code": "961", "iso": "LB", "name": "Lebanon"}, {"code": "962", "iso": "JO", "name": "Jordan"}, {"code": "963", "iso": "SY", "name": "Syria"}, {"code": "964", "iso": "IQ", "name": "Iraq"}, {"code": "965", "iso": "KW", "name": "Kuwait"}, {"code": "966", "iso": "SA", "name": "Saudi Arabia"}, {"code": "967", "iso": "YE", "name": "Yemen"}, {"code": "968", "iso": "OM", "name": "Oman"}, {"code": "970", "iso": "PS", "name": "Palestine"}, {"code": "971", "iso": "AE", "name": "UAE"}, {"code": "972", "iso": "IL", "name": "Israel"}, {"code": "973", "iso": "BH", "name": "Bahrain"}, {"code": "974", "iso": "QA", "name": "Qatar"}, {"code": "975", "iso": "BT", "name": "Bhutan"}, {"code": "976", "iso": "MN", "name": "Mongolia"}, {"code": "977", "iso": "NP", "name": "Nepal"}, {"code": "992", "iso": "TJ", "name": "Tajikistan"}, {"code": "993", "iso": "TM", "name": "Turkmenistan"}, {"code": "994", "iso": "AZ", "name": "Azerbaijan"}, {"code": "995", "iso": "GE", "name": "Georgia"}, {"code": "996", "iso": "KG", "name": "Kyrgyzstan"}, {"code": "998", "iso": "UZ", "name": "Uzbekistan"}];
+const flagOf = (iso) => iso.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
 
-  async function refreshStatus() {
-    try {
-      const r = await fetch('/active');
-      if (!r.ok) throw new Error('bad status');
-      const d = await r.json();
-      statusEl.innerHTML = '<span class="dot"></span> Bot service is online · ' + (d.count || 0) + ' live';
-    } catch {
-      statusEl.innerHTML = '<span class="dot" style="background:#f87171;box-shadow:0 0 10px #f87171"></span> server unreachable';
-    }
+/* ---------- splash + reveal ---------- */
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.body.classList.add('revealing');
+    setTimeout(() => document.body.classList.add('revealed'), 60);
+    const sp = $('splash');
+    if (sp) setTimeout(() => sp.classList.add('exit'), 500);
+  }, 900);
+});
+const srObs = new IntersectionObserver((es) => {
+  es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('sr-in'); srObs.unobserve(e.target); } });
+}, { threshold: 0.08 });
+document.querySelectorAll('.sr').forEach((el) => srObs.observe(el));
+
+/* ---------- toast ---------- */
+let toastT = null;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- header status + live count ---------- */
+async function refreshStatus() {
+  try {
+    const r = await fetch('/active');
+    if (!r.ok) throw new Error('x');
+    const d = await r.json();
+    $('status-dot').className = 'status-dot on';
+    $('status-text').textContent = 'Bot service online';
+    $('stat-total').textContent = String(d.count || 0);
+  } catch {
+    $('status-dot').className = 'status-dot bad';
+    $('status-text').textContent = 'Server unreachable';
   }
-  refreshStatus();
-  setInterval(refreshStatus, 15000);
+}
+refreshStatus();
+setInterval(refreshStatus, 20000);
+$('share-btn').href = 'https://wa.me/?text=' + encodeURIComponent('Pair your AHMED XMD WhatsApp bot for free: ' + location.href);
 
-  copyBtn.addEventListener('click', async () => {
-    const code = codeText.textContent.trim();
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-      copyBtn.textContent = 'Copied \u2713';
-    } catch {
-      copyBtn.textContent = code;
-    }
-    setTimeout(() => { copyBtn.textContent = 'Copy Code'; }, 2000);
+/* ---------- views + steps ---------- */
+const VIEWS = ['view-phone', 'view-code', 'view-qr', 'view-success'];
+function showView(id) {
+  VIEWS.forEach((v) => $(v).classList.toggle('on', v === id));
+}
+function setStep(n) {
+  [1, 2, 3].forEach((i) => {
+    const s = $('step-' + i);
+    s.classList.toggle('active', i === n);
+    s.classList.toggle('done', i < n);
   });
+  $('bar-1').classList.toggle('filled', n >= 2);
+  $('bar-2').classList.toggle('filled', n >= 3);
+}
 
-  let pairPoll = null;
-  let qrPoll = null;
-  function stopWatch() {
-    if (pairPoll) { clearInterval(pairPoll); pairPoll = null; }
-    if (qrPoll) { clearInterval(qrPoll); qrPoll = null; }
-  }
-  // The QR for this number is served as an image; refresh it on a
-  // timer (WhatsApp rotates it) — always scan the one on screen.
-  function watchQr(number) {
-    const startedAt = Date.now();
-    const load = () => { qrImg.src = '/qr?number=' + encodeURIComponent(number) + '&t=' + Date.now(); };
-    qrImg.onload = () => { qrBox.style.display = 'block'; };
-    qrImg.onerror = () => { qrBox.style.display = 'none'; };
-    load();
-    qrPoll = setInterval(() => {
-      if (Date.now() - startedAt > 10 * 60 * 1000) { if (qrPoll) { clearInterval(qrPoll); qrPoll = null; } return; }
-      load();
-    }, 4000);
-  }
-  function watchPairing(number) {
-    const startedAt = Date.now();
-    pairPoll = setInterval(async () => {
-      if (Date.now() - startedAt > 10 * 60 * 1000) { stopWatch(); return; }
+/* ---------- tabs ---------- */
+let mode = 'code';
+function setTab(m) {
+  mode = m;
+  $('tab-code').classList.toggle('active', m === 'code');
+  $('tab-qr').classList.toggle('active', m === 'qr');
+  $('tab-code').setAttribute('aria-selected', m === 'code' ? 'true' : 'false');
+  $('tab-qr').setAttribute('aria-selected', m === 'qr' ? 'true' : 'false');
+  stopAllPairing();
+  setStep(1);
+  showView(m === 'code' ? 'view-phone' : 'view-qr');
+  resetQrView();
+}
+$('tab-code').addEventListener('click', () => setTab('code'));
+$('tab-qr').addEventListener('click', () => setTab('qr'));
+
+/* ---------- country selector ---------- */
+let selCountry = COUNTRIES.find((c) => c.iso === 'PK') || COUNTRIES[0];
+function renderCountryList(filter) {
+  const list = $('country-list');
+  list.innerHTML = '';
+  const q = (filter || '').trim().toLowerCase();
+  COUNTRIES
+    .filter((c) => !q || c.name.toLowerCase().includes(q) || c.code.includes(q.replace('+', '')))
+    .slice(0, 300)
+    .forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cp-row';
+      b.setAttribute('role', 'option');
+      b.innerHTML = '<span class="cp-flag"></span><span class="cp-name"></span><span class="cp-code"></span>';
+      b.querySelector('.cp-flag').textContent = flagOf(c.iso);
+      b.querySelector('.cp-name').textContent = c.name;
+      b.querySelector('.cp-code').textContent = '+' + c.code;
+      b.addEventListener('click', () => {
+        selCountry = c;
+        $('country-flag').textContent = flagOf(c.iso);
+        $('country-code').textContent = '+' + c.code;
+        closePanel();
+        $('phone').focus();
+      });
+      list.appendChild(b);
+    });
+}
+function openPanel() {
+  $('country-panel').hidden = false;
+  $('country-btn').setAttribute('aria-expanded', 'true');
+  renderCountryList('');
+  $('country-search').value = '';
+  setTimeout(() => $('country-search').focus(), 30);
+}
+function closePanel() {
+  $('country-panel').hidden = true;
+  $('country-btn').setAttribute('aria-expanded', 'false');
+}
+$('country-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('country-panel').hidden ? openPanel() : closePanel();
+});
+$('country-panel').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => { if (!$('country-panel').hidden) closePanel(); });
+$('country-search').addEventListener('input', (e) => renderCountryList(e.target.value));
+$('phone').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^\d]/g, ''); });
+
+/* ---------- pairing state ---------- */
+let pollTimer = null, qrImgTimer = null, cdTimer = null;
+function stopAllPairing() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (qrImgTimer) { clearInterval(qrImgTimer); qrImgTimer = null; }
+  if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+}
+function startCountdown(seconds, onEnd) {
+  let left = seconds;
+  const el = $('countdown');
+  const fmt = () => { el.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); };
+  fmt();
+  cdTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearInterval(cdTimer); cdTimer = null; fmt(); onEnd && onEnd(); return; }
+    fmt();
+  }, 1000);
+}
+function showError(id, text) {
+  const b = $(id);
+  b.textContent = text;
+  b.classList.add('show');
+}
+function hideError(id) { $(id).classList.remove('show'); }
+function goSuccess(number) {
+  stopAllPairing();
+  setStep(3);
+  $('succ-number').textContent = number ? '+' + number : 'your number';
+  showView('view-success');
+  refreshStatus();
+}
+
+/* ---------- code flow ---------- */
+let currentNumber = '';
+let currentCode = '';
+function renderDigits(code) {
+  const d = $('digits');
+  d.innerHTML = '';
+  const chars = code.replace(/-/g, '').split('');
+  chars.forEach((ch, i) => {
+    if (i === 4) { const dash = document.createElement('span'); dash.className = 'dash'; dash.textContent = '-'; d.appendChild(dash); }
+    const s = document.createElement('span');
+    s.className = 'digit';
+    s.style.animationDelay = (i * 0.05) + 's';
+    s.textContent = ch;
+    d.appendChild(s);
+  });
+}
+async function startCodePairing() {
+  hideError('code-error');
+  $('code-retry-wrap').style.display = 'none';
+  $('digits').innerHTML = '';
+  $('code-actions').style.display = 'none';
+  $('code-connecting').style.display = 'flex';
+  $('wait-text').textContent = 'Waiting for confirmation…';
+  setStep(2);
+  showView('view-code');
+  try {
+    const r1 = await fetch('/qr-start?number=' + encodeURIComponent(currentNumber));
+    const d1 = await r1.json();
+    if (d1.status === 'already_connected') { goSuccess(currentNumber); return; }
+    if (d1.status === 'error') throw new Error(d1.message || 'Pairing failed. Please try again.');
+    const r2 = await fetch('/code-for-qr?number=' + encodeURIComponent(currentNumber));
+    const d2 = await r2.json();
+    if (d2.status === 'already_connected') { goSuccess(currentNumber); return; }
+    if (d2.status !== 'code' || !d2.code) throw new Error(d2.message || 'Could not get a code. Please try again.');
+    currentCode = d2.code;
+    $('code-connecting').style.display = 'none';
+    renderDigits(currentCode);
+    $('code-actions').style.display = 'flex';
+    startCountdown(300, () => {
+      stopAllPairing();
+      showError('code-error', 'This code expired. Generate a new one and enter it right away.');
+      $('code-retry-wrap').style.display = 'block';
+    });
+    pollTimer = setInterval(async () => {
       try {
-        const r = await fetch('/pair-status?number=' + encodeURIComponent(number));
+        const r = await fetch('/pair-status?number=' + encodeURIComponent(currentNumber));
         const j = await r.json();
         const d = j.data || {};
-        if (d.isActive || d.sessionStatus === 'connected') {
-          stopWatch();
-          qrBox.style.display = 'none';
-          codeBox.style.display = 'none';
-          msg.textContent = '\u2705 Your bot is connected! Send .menu in WhatsApp to try it.';
-          msg.className = 'msg ok';
-          refreshStatus();
-        } else if (d.sessionStatus === 'number_mismatch') {
-          stopWatch();
-          msg.textContent = 'That QR was scanned with a different number. Enter your number again and scan with the same phone.';
-          msg.className = 'msg err';
-        } else {
-          msg.textContent = '\u23f3 Connecting... let WhatsApp finish "Logging in".';
-          msg.className = 'msg';
-        }
-      } catch { /* one failed poll says nothing — keep watching */ }
-    }, 4000);
+        if (d.sessionStatus === 'connected') goSuccess(currentNumber);
+      } catch { /* keep waiting */ }
+    }, 2000);
+  } catch (err) {
+    $('code-connecting').style.display = 'none';
+    showError('code-error', err.message || 'Pairing failed. Please try again.');
+    $('code-retry-wrap').style.display = 'block';
   }
+}
+$('pair-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  hideError('phone-error');
+  let national = $('phone').value.replace(/\D/g, '');
+  if (national.startsWith('0')) national = national.slice(1);
+  const full = (selCountry ? selCountry.code : '92') + national;
+  if (national.length < 6 || full.length < 10 || full.length > 15) {
+    showError('phone-error', 'That number looks incomplete — choose your country code and type your full WhatsApp number.');
+    return;
+  }
+  currentNumber = full;
+  stopAllPairing();
+  startCodePairing();
+});
+$('code-retry').addEventListener('click', () => { stopAllPairing(); startCodePairing(); });
+$('copy-code').addEventListener('click', async () => {
+  if (!currentCode) return;
+  try { await navigator.clipboard.writeText(currentCode.replace(/-/g, '')); toast('Code copied'); } catch { toast(currentCode); }
+});
 
-  // One flow, Khan-style: the code appears in its box and the QR in
-  // its own box below it — either one pairs the bot.
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const number = document.getElementById('number').value.replace(/\D/g, '');
-    if (!number || number.length < 10) {
-      msg.textContent = 'Enter your WhatsApp number first — with country code, digits only.';
-      msg.className = 'msg err';
-      return;
-    }
-    stopWatch();
-    btn.disabled = true;
-    btn.textContent = 'Generating...';
-    msg.textContent = '';
-    msg.className = 'msg';
-    qrBox.style.display = 'none';
-    codeBox.style.display = 'none';
-    try {
-      // QR socket first: its QR loads and rotates like WhatsApp Web.
-      const r = await fetch('/qr-start?number=' + encodeURIComponent(number));
-      const d = await r.json();
-      if (d.status === 'already_connected') {
-        msg.textContent = '\u2705 This number is already paired and the bot is live.';
-        msg.classList.add('ok');
-      } else if (d.status === 'error') {
-        msg.textContent = d.message || 'Pairing failed. Please try again.';
-        msg.classList.add('err');
-      } else {
-        watchPairing(number);
-        watchQr(number);
-        // The same attempt also offers a pairing code.
-        try {
-          const rc = await fetch('/code-for-qr?number=' + encodeURIComponent(number));
-          const dc = await rc.json();
-          if (dc.status === 'code' && dc.code) {
-            codeText.textContent = dc.code;
-            codeBox.style.display = 'block';
+/* ---------- QR flow (anonymous attempt — no number needed) ---------- */
+let qrAttempt = '';
+let qrRegen = 0;
+function resetQrView() {
+  $('qr-start').style.display = 'block';
+  $('qr-live').style.display = 'none';
+  $('qr-retry-wrap').style.display = 'none';
+  hideError('qr-error');
+  qrAttempt = '';
+}
+async function startQr() {
+  hideError('qr-error');
+  $('qr-retry-wrap').style.display = 'none';
+  $('qr-start').style.display = 'none';
+  $('qr-live').style.display = 'block';
+  $('qr-loading').style.display = 'flex';
+  $('qr-img').style.display = 'none';
+  $('qr-status').textContent = 'Scan with WhatsApp: Settings → Linked Devices → Link a Device';
+  setStep(2);
+  try {
+    const r = await fetch('/qr-new');
+    const d = await r.json();
+    if (!d.id) throw new Error('Could not start QR pairing. Try again.');
+    qrAttempt = d.id;
+    const loadImg = () => { $('qr-img').src = '/qr-img?id=' + encodeURIComponent(qrAttempt) + '&t=' + Date.now(); };
+    $('qr-img').onload = () => { $('qr-loading').style.display = 'none'; $('qr-img').style.display = 'block'; };
+    loadImg();
+    qrImgTimer = setInterval(loadImg, 4000);
+    pollTimer = setInterval(async () => {
+      try {
+        const rs = await fetch('/qr-status?id=' + encodeURIComponent(qrAttempt));
+        const ds = await rs.json();
+        if (ds.status === 'connected') { qrRegen = 0; goSuccess(ds.number || ''); }
+        else if (ds.phase === 'credentials_received' || ds.phase === 'reconnecting' || ds.phase === 'connecting' || ds.phase === 'promoting') {
+          // Scan accepted — the phone is linking. Stop refreshing the QR and
+          // do NOT regenerate a new one; the server is reconnecting the same
+          // attempt after WhatsApp's post-scan restart.
+          if (qrImgTimer) { clearInterval(qrImgTimer); qrImgTimer = null; }
+          $('qr-status').textContent = 'Connecting to WhatsApp… keep the app open.';
+        }
+        else if (ds.status === 'pending' && ds.number) {
+          $('qr-status').textContent = 'Paired — connecting your bot…';
+        }
+        else if (ds.status === 'expired') {
+          stopAllPairing();
+          if (qrRegen < 5) {
+            qrRegen += 1;
+            resetQrView();
+            startQr();
+            $('qr-status').textContent = 'QR refreshed — scan the new one right away.';
+          } else {
+            showError('qr-error', 'The QR kept expiring. Tap below and scan the new one right away.');
+            $('qr-retry-wrap').style.display = 'block';
           }
-        } catch { /* code is a bonus — the QR already works */ }
-        msg.textContent = 'Scan the QR code in WhatsApp, or enter the pairing code — whichever is easier.';
-        msg.classList.add('ok');
-      }
-    } catch {
-      msg.textContent = 'Network error. Check your internet and try again.';
-      msg.classList.add('err');
-    }
-    btn.disabled = false;
-    btn.textContent = 'Get Pairing Code';
-    refreshStatus();
-  });
+        }
+      } catch { /* keep waiting */ }
+    }, 2000);
+  } catch (err) {
+    showError('qr-error', err.message || 'Could not start QR pairing. Try again.');
+    $('qr-retry-wrap').style.display = 'block';
+  }
+}
+$('qr-show').addEventListener('click', () => { qrRegen = 0; startQr(); });
+$('qr-retry').addEventListener('click', () => { qrRegen = 0; stopAllPairing(); resetQrView(); startQr(); });
+
+/* ---------- pair again ---------- */
+$('pair-again').addEventListener('click', () => {
+  stopAllPairing();
+  currentNumber = ''; currentCode = '';
+  setTab('code');
+});
+
+/* ---------- phonk music (user-initiated only, never autoplay) ---------- */
+const musicBtn = $('music-btn');
+const phonk = $('phonk-audio');
+phonk.volume = 0.7;
+const PHONK_TRACKS = [
+  '/audio/phonk.mp3',
+  '/audio/phonk-metamorphosis.mp3',
+  '/audio/phonk-close-eyes.mp3',
+  '/audio/phonk-phonky-town.mp3',
+  '/audio/phonk-neon-blade.mp3',
+  '/audio/phonk-sahara.mp3',
+];
+let phonkIdx = -1;
+let phonkErrors = 0;
+const pickPhonkTrack = () => {
+  let next = phonkIdx;
+  while (next === phonkIdx) next = Math.floor(Math.random() * PHONK_TRACKS.length);
+  phonkIdx = next;
+  phonk.src = PHONK_TRACKS[next];
+};
+const playPhonk = () => { phonk.play().catch(() => {}); };
+const syncMusic = () => {
+  const playing = !phonk.paused;
+  musicBtn.classList.toggle('playing', playing);
+  musicBtn.setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
+  musicBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+};
+phonk.addEventListener('play', () => { phonkErrors = 0; syncMusic(); });
+phonk.addEventListener('pause', syncMusic);
+phonk.addEventListener('ended', () => { pickPhonkTrack(); playPhonk(); });
+phonk.addEventListener('error', () => {
+  if (phonkIdx < 0) return;
+  phonkErrors += 1;
+  if (phonkErrors >= PHONK_TRACKS.length) return;
+  pickPhonkTrack();
+  playPhonk();
+});
+musicBtn.addEventListener('click', () => {
+  if (phonk.paused) { if (phonkIdx < 0) pickPhonkTrack(); playPhonk(); }
+  else phonk.pause();
+});
+
 </script>
 </body>
 </html>
