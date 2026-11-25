@@ -1,237 +1,481 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AHMED XMD — Connect Your Bot</title>
-<meta name="description" content="Connect your WhatsApp number to AHMED XMD with a pairing code or QR code.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AHMED XMD — WhatsApp Bot Pair Site | Get Pairing Code</title>
+<meta name="description" content="AHMED XMD pair site: enter your WhatsApp number, get a pairing code and set up a free WhatsApp bot. Get your AHMED XMD WhatsApp bot pairing code in seconds — no app download, no payment." />
+<meta name="keywords" content="AHMED XMD, AHMED XMD pair site, WhatsApp bot pairing code, free WhatsApp bot, bot pairing code" />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://ahmedxmd-final-c554da59203b.herokuapp.com/" />
+<meta property="og:title" content="AHMED XMD — WhatsApp Bot Pair Site | Get Pairing Code" />
+<meta property="og:description" content="Enter your number, get a pairing code and set up the free AHMED XMD WhatsApp bot. The code arrives in seconds." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ahmedxmd-final-c554da59203b.herokuapp.com/" />
+<meta property="og:site_name" content="AHMED XMD" />
+<meta name="twitter:card" content="summary" />
+<meta name="theme-color" content="#0a0e0a" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "AHMED XMD Pair Site",
+  "url": "https://ahmedxmd-final-c554da59203b.herokuapp.com/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any (web browser)",
+  "description": "Pair your WhatsApp number with AHMED XMD and get a free WhatsApp bot with a pairing code. Group management, downloaders, stickers and more.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "PKR" },
+  "author": { "@type": "Organization", "name": "AHMED X", "url": "https://ahmedxmd.com/" }
+}
+</script>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  :root{
-    --bg:#060807; --card:#0c100c; --line:#22301c; --lime:#a3e635; --lime-dim:#84cc16;
-    --text:#eaf3e4; --muted:#93a58b; --red:#f87171;
+  :root {
+    --bg: #0a0e0a;
+    --panel: #10160f;
+    --panel2: #151d13;
+    --line: #26331f;
+    --lime: #a3e635;
+    --lime2: #65a30d;
+    --text: #eef4e6;
+    --muted: #9db08d;
+    --red: #f87171;
   }
-  body{
-    font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text);
-    min-height:100vh; display:flex; flex-direction:column; align-items:center;
-    background-image:radial-gradient(600px 300px at 50% -80px, rgba(163,230,53,.14), transparent 70%);
-    padding:28px 16px 40px;
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background:
+      radial-gradient(600px 300px at 85% -50px, rgba(163,230,53,.14), transparent 60%),
+      radial-gradient(500px 260px at 0% 120px, rgba(163,230,53,.07), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.55;
   }
-  .logo{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:30px; letter-spacing:.5px; }
-  .logo span{ color:var(--lime); }
-  .tag{ color:var(--muted); font-size:14px; margin-top:6px; text-align:center; }
-  .card{
-    width:100%; max-width:430px; margin-top:26px; background:var(--card);
-    border:1px solid var(--line); border-radius:18px; padding:24px 22px 26px;
-    box-shadow:0 20px 50px rgba(0,0,0,.45);
+  h1, h2, h3, .brand, .code-big { font-family: 'Space Grotesk', 'Inter', sans-serif; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 18px 60px; }
+
+  header.site {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 18px 0 6px;
   }
-  .tabs{ display:grid; grid-template-columns:1fr 1fr; background:#080b08; border:1px solid var(--line); border-radius:12px; padding:4px; gap:4px; }
-  .tab{
-    cursor:pointer; border:none; background:transparent; color:var(--muted); border-radius:9px;
-    padding:11px 0; font-size:15px; font-weight:600; font-family:'Space Grotesk',sans-serif;
+  .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+  .brand span { color: var(--lime); }
+  .brand small { display: block; font-family: 'Inter', sans-serif; font-size: 11px; letter-spacing: 2.5px; color: var(--muted); font-weight: 600; }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; white-space: nowrap;
   }
-  .tab.active{ background:var(--lime); color:#101604; }
-  .section{ display:none; margin-top:22px; }
-  .section.show{ display:block; }
-  label{ display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:8px; letter-spacing:.3px; }
-  input{
-    width:100%; padding:14px 16px; border-radius:12px; border:1px solid var(--line);
-    background:#080b08; color:var(--text); font-size:17px; font-family:'JetBrains Mono',monospace;
-    outline:none; transition:border-color .15s;
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+  .hero { text-align: center; padding: 26px 0 8px; }
+  .hero h1 { font-size: clamp(30px, 6.5vw, 52px); line-height: 1.12; font-weight: 700; }
+  .hero h1 em { font-style: normal; color: var(--lime); }
+  .hero p.lead { color: var(--muted); max-width: 620px; margin: 14px auto 0; font-size: clamp(15px, 2.6vw, 17px); }
+
+  .pair-card {
+    background: linear-gradient(180deg, var(--panel2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 26px 22px;
+    max-width: 520px;
+    margin: 26px auto 0;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    text-align: left;
   }
-  input:focus{ border-color:var(--lime-dim); }
-  .hint{ font-size:12px; color:var(--muted); margin-top:7px; }
-  .big-btn{
-    width:100%; margin-top:16px; cursor:pointer; border:none; border-radius:12px; padding:14px 10px;
-    font-size:15px; font-weight:600; font-family:'Space Grotesk',sans-serif; background:var(--lime); color:#101604;
-    transition:transform .1s, opacity .15s;
+  .pair-card label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; letter-spacing: .3px; }
+  .pair-card input {
+    width: 100%; padding: 15px 16px; border-radius: 12px;
+    border: 1px solid var(--line); background: #0c110b; color: var(--text);
+    font-size: 17px; outline: none; letter-spacing: .5px;
   }
-  .big-btn:active{ transform:scale(.98); }
-  .big-btn:disabled{ opacity:.55; cursor:wait; }
-  .panel{ display:none; margin-top:22px; text-align:center; }
-  .panel.show{ display:block; }
-  .code-box{
-    font-family:'JetBrains Mono',monospace; font-size:34px; font-weight:700; letter-spacing:6px;
-    background:#080b08; border:1px dashed var(--lime-dim); border-radius:14px; padding:18px 8px; color:var(--lime);
+  .pair-card input:focus { border-color: var(--lime); box-shadow: 0 0 0 3px rgba(163,230,53,.18); }
+  .pair-card button.cta {
+    width: 100%; margin-top: 14px; padding: 15px; border: none; border-radius: 12px;
+    background: linear-gradient(180deg, var(--lime), var(--lime2));
+    color: #101604; font-size: 17px; font-weight: 700; cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif; letter-spacing: .4px;
   }
-  .qr-wrap{ background:#fff; border-radius:16px; padding:14px; width:fit-content; margin:0 auto; }
-  .qr-wrap img{ display:block; width:250px; height:250px; }
-  .qr-wait{ color:#333; font-size:14px; padding:100px 26px; font-weight:600; text-align:center; }
-  .steps{ text-align:left; margin:18px auto 0; max-width:340px; color:var(--muted); font-size:13.5px; line-height:1.75; }
-  .steps b{ color:var(--text); }
-  .status{ margin-top:16px; font-size:14px; font-weight:500; min-height:20px; text-align:center; }
-  .status.wait{ color:var(--muted); }
-  .status.err{ color:var(--red); }
-  .ok-icon{ font-size:52px; text-align:center; }
-  .ok-title{ font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; margin-top:8px; text-align:center; }
-  .copy{ margin-top:12px; background:#16210f; color:var(--lime); border:1px solid var(--line); border-radius:12px; padding:9px 18px; font-size:13px; cursor:pointer; font-weight:600; }
-  footer{ margin-top:30px; color:var(--muted); font-size:12.5px; text-align:center; }
-  footer a{ color:var(--lime); text-decoration:none; }
+  .pair-card button.cta:disabled { opacity: .55; cursor: wait; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; text-align: center; }
+  .msg { margin-top: 14px; font-size: 14.5px; min-height: 21px; text-align: center; font-weight: 500; }
+  .msg.err { color: var(--red); }
+  .msg.ok { color: var(--lime); }
+
+  .code-box {
+    display: none; margin-top: 20px; text-align: center;
+    background: #0c110b; border: 1.5px dashed var(--lime); border-radius: 14px; padding: 20px 16px;
+  }
+  .code-box .lbl { font-size: 12px; letter-spacing: 2.5px; color: var(--muted); font-weight: 700; }
+  .code-big { font-size: clamp(34px, 9vw, 44px); font-weight: 700; letter-spacing: 7px; color: var(--lime); margin: 8px 0 4px; }
+  .copy-btn {
+    margin-top: 10px; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 20px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .copy-btn:active { transform: scale(.97); }
+  .steps { text-align: left; margin: 18px auto 0; max-width: 400px; color: var(--muted); font-size: 14.5px; }
+  .steps li { margin: 7px 0 7px 20px; }
+  .steps b { color: var(--text); }
+
+  section.block { margin-top: 58px; }
+  section.block h2 { font-size: clamp(23px, 4.5vw, 32px); text-align: center; }
+  section.block h2 em { font-style: normal; color: var(--lime); }
+  section.block p.sub { text-align: center; color: var(--muted); max-width: 640px; margin: 10px auto 0; font-size: 15px; }
+
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; }
+  .how .step {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 18px;
+  }
+  .how .num {
+    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(163,230,53,.14); color: var(--lime); font-family: 'Space Grotesk', sans-serif; font-weight: 700; margin-bottom: 12px;
+  }
+  .how h3 { font-size: 16.5px; margin-bottom: 6px; }
+  .how p { color: var(--muted); font-size: 14px; }
+
+  .cmd-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 26px; }
+  .cmd-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 18px; }
+  .cmd-card h3 { font-size: 17px; color: var(--lime); margin-bottom: 12px; letter-spacing: .4px; }
+  .cmd-card ul { list-style: none; }
+  .cmd-card li { font-size: 14px; color: var(--muted); padding: 5px 0; border-bottom: 1px dashed rgba(157,176,141,.14); }
+  .cmd-card li:last-child { border-bottom: none; }
+  .cmd-card code {
+    font-family: 'Space Grotesk', monospace; color: var(--text); font-weight: 600; font-size: 14px;
+    background: rgba(163,230,53,.1); padding: 1px 7px; border-radius: 6px; margin-right: 6px; white-space: nowrap;
+  }
+
+  .faq { max-width: 760px; margin: 26px auto 0; }
+  .faq details {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 12px;
+  }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 15.5px; font-family: 'Space Grotesk', sans-serif; }
+  .faq p { color: var(--muted); font-size: 14.5px; margin-top: 9px; }
+
+  footer.site { margin-top: 64px; text-align: center; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 22px; }
+  footer.site b { color: var(--text); }
+
+  @media (max-width: 720px) {
+    .how { grid-template-columns: 1fr; }
+    .cmd-grid { grid-template-columns: 1fr; }
+    header.site { padding-top: 14px; }
+    .brand { font-size: 21px; }
+    .live-pill { font-size: 12px; padding: 6px 11px; }
+  }
 </style>
 </head>
 <body>
-  <div class="logo">AHMED <span>XMD</span></div>
-  <div class="tag">Connect your WhatsApp number and your bot goes live in seconds.</div>
+<div class="wrap">
 
-  <div class="card">
-    <div class="tabs">
-      <button class="tab active" id="tabPair">PAIR</button>
-      <button class="tab" id="tabQr">QR</button>
-    </div>
+  <header class="site">
+    <div class="brand">AHMED <span>XMD</span><small>WHATSAPP BOT</small></div>
+    <div class="live-pill" id="status" role="status" aria-label="Live bots status"><span class="dot"></span> checking...</div>
+  </header>
 
-    <div class="section show" id="secPair">
-      <label for="num">WHATSAPP NUMBER</label>
-      <input id="num" type="tel" inputmode="numeric" placeholder="923XXXXXXXXX" autocomplete="off">
-      <div class="hint">Country code kay sath likho — + ya 0 nahi lagana. Example: 923001234567</div>
-      <button class="big-btn" id="btnCode">Get Pairing Code</button>
+  <main>
+    <section class="hero" aria-label="Pair your bot">
+      <h1>AHMED XMD <em>Pairing Code</em><br />Get Your Free WhatsApp Bot</h1>
+      <p class="lead">Enter your WhatsApp number, then pair with a QR code <b>or</b> a pairing code — whichever you like. AHMED XMD goes live on your number in about 1 minute. No app download, no payment.</p>
 
-      <div class="panel" id="codePanel">
-        <div class="code-box" id="codeBox">--------</div>
-        <button class="copy" id="btnCopy">Copy Code</button>
-        <div class="steps">
-          1. WhatsApp kholo → <b>Settings → Linked Devices</b><br>
-          2. <b>Link a Device</b> → <b>Link with phone number instead</b><br>
-          3. Upar wala code wahan dalo.
+      <div class="pair-card">
+        <form id="pairForm" aria-label="Pair AHMED XMD with your number">
+          <label for="number">WhatsApp Number (with country code)</label>
+          <input id="number" type="tel" inputmode="numeric" autocomplete="tel" placeholder="923001234567" aria-label="WhatsApp number with country code" required />
+          <button type="submit" class="cta" id="btn">Get Pairing Code</button>
+        </form>
+        <p class="hint">Type the number in digits only, without + or spaces. Example: 92300XXXXXXX</p>
+        <div class="msg" id="msg" role="alert"></div>
+
+        <div class="code-box" id="codeBox" aria-label="Your pairing code" style="display:none">
+          <div class="lbl">YOUR PAIRING CODE</div>
+          <div class="code-big" id="codeText"></div>
+          <button type="button" class="copy-btn" id="copyBtn" aria-label="Copy pairing code">Copy Code</button>
+          <ol class="steps">
+            <li><b>Open WhatsApp</b> on your phone</li>
+            <li>Go to <b>Settings → Linked Devices</b>, then <b>Link a Device</b></li>
+            <li>Tap <b>"Link with phone number instead"</b> and enter this code</li>
+          </ol>
+        </div>
+        <div class="code-box" id="qrBox" aria-label="QR pairing" style="display:none">
+          <div class="lbl">QR CODE</div>
+          <img id="qrImg" alt="Pairing QR code" style="width:230px;height:230px;border-radius:12px;background:#fff;margin:10px auto;display:block" />
+          <ol class="steps">
+            <li><b>Open WhatsApp</b> on the phone with this number</li>
+            <li>Go to <b>Settings → Linked Devices</b>, then <b>Link a Device</b></li>
+            <li><b>Scan this QR code</b> with the phone</li>
+          </ol>
+          <p class="hint">The QR refreshes by itself — always scan the one on screen right now.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="block" aria-label="How it works">
+      <h2>How to Set Up the <em>WhatsApp Bot</em></h2>
+      <p class="sub">Three simple steps — nothing more to do.</p>
+      <div class="how">
+        <div class="step">
+          <div class="num">1</div>
+          <h3>Enter Your Number</h3>
+          <p>Type your WhatsApp number with country code above and press one of the two pair buttons.</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <h3>Scan QR or Enter Code</h3>
+          <p>In WhatsApp Settings, open Linked Devices and either scan the QR code shown here, or tap "Link with phone number instead" and enter the pairing code.</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <h3>Your Bot Is Live</h3>
+          <p>As soon as the pairing completes, AHMED XMD comes online on your number. Send <b>.menu</b> in WhatsApp to see all commands.</p>
         </div>
       </div>
-      <div class="status wait" id="statusPair"></div>
-    </div>
+    </section>
 
-    <div class="section" id="secQr">
-      <div class="qr-wrap"><div class="qr-wait" id="qrWait">QR load ho raha hai…</div><img id="qrImg" alt="Pairing QR code" style="display:none"></div>
-      <div class="steps">
-        1. WhatsApp kholo → <b>Settings → Linked Devices</b><br>
-        2. <b>Link a Device</b> dabao aur ye QR scan karo.<br>
-        3. QR khud refresh hota rehta hai — number dalne ki koi zaroorat nahi.
+    <section class="block" aria-label="Bot commands">
+      <h2>AHMED XMD Bot <em>Commands</em></h2>
+      <p class="sub">Once your bot is live, all of these commands work on your number. Every user has their own settings — set your own prefix and mode.</p>
+      <div class="cmd-grid">
+        <div class="cmd-card">
+          <h3>⚙️ General</h3>
+          <ul>
+            <li><code>.menu</code> full command list</li>
+            <li><code>.ping</code> check the bot speed</li>
+            <li><code>.alive</code> bot status</li>
+            <li><code>.owner</code> owner info</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <h3>👥 Group</h3>
+          <ul>
+            <li><code>.tagall</code> mention all members</li>
+            <li><code>.hidetag</code> hidden mention</li>
+            <li><code>.antilink on/off</code> delete messages with links</li>
+            <li><code>.welcome on/off</code> welcome new members</li>
+            <li><code>.kick</code> remove a member (admin)</li>
+            <li><code>.promote</code> make a member admin</li>
+            <li><code>.demote</code> remove admin</li>
+            <li><code>.grouplink</code> group invite link</li>
+            <li><code>.revoke</code> reset the invite link (admin)</li>
+            <li><code>.mute</code> mute the group — admins only (admin)</li>
+            <li><code>.unmute</code> unmute the group (admin)</li>
+            <li><code>.ginfo</code> group details</li>
+            <li><code>.cinfo</code> channel details</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <h3>⬇️ Download</h3>
+          <ul>
+            <li><code>.ytmp3 &lt;link&gt;</code> audio from YouTube</li>
+            <li><code>.ytmp4 &lt;link&gt;</code> video from YouTube</li>
+            <li><code>.tiktok &lt;link&gt;</code> TikTok video, no watermark</li>
+            <li><code>.ig &lt;link&gt;</code> Instagram reel / post download</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <h3>🎉 Fun</h3>
+          <ul>
+            <li><code>.quote</code> random quote</li>
+            <li><code>.joke</code> random joke</li>
+            <li><code>.fact</code> random fact</li>
+            <li><code>.meme</code> random meme</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <h3>🧰 Tools</h3>
+          <ul>
+            <li><code>.sticker</code> make a sticker from a photo or video (reply to it)</li>
+            <li><code>.toimg</code> turn a sticker into a photo (reply to a sticker)</li>
+            <li><code>.say &lt;text&gt;</code> the bot repeats your text</li>
+            <li><code>.jid</code> see the chat / your JID</li>
+            <li><code>.calc</code> calculator, e.g. .calc 12*5+3</li>
+            <li><code>.time [city]</code> time in any city</li>
+            <li><code>.weather &lt;city&gt;</code> weather in any city</li>
+            <li><code>.shortlink &lt;link&gt;</code> shorten a long link</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <h3>👑 Owner (paired number only)</h3>
+          <ul>
+            <li><code>.setprefix !</code> change your command prefix</li>
+            <li><code>.mode public/self</code> who can use your commands</li>
+            <li><code>.settings</code> see your current settings</li>
+            <li><code>.restart</code> reconnect your bot</li>
+            <li><code>.logout</code> switch your bot off</li>
+          </ul>
+        </div>
       </div>
-      <button class="big-btn" id="btnQrReload" style="display:none">New QR</button>
-      <div class="status wait" id="statusQr">QR scan karo — bot khud connect ho jayega.</div>
-    </div>
+    </section>
 
-    <div class="panel" id="okPanel">
-      <div class="ok-icon">✅</div>
-      <div class="ok-title">Bot Connected!</div>
-      <div class="steps" style="text-align:center" id="okText">Tumhara bot live hai. WhatsApp par <b>.menu</b> likh kar commands dekh lo.</div>
-    </div>
-  </div>
+    <section class="block" aria-label="Frequently asked questions">
+      <h2>Frequently Asked <em>Questions</em></h2>
+      <div class="faq">
+        <details>
+          <summary>Is AHMED XMD free?</summary>
+          <p>Yes, completely free. Enter your number, scan the QR code and your bot is set up. No payment, no subscription.</p>
+        </details>
+        <details>
+          <summary>Does the bot ever switch off?</summary>
+          <p>The bot runs as a linked device on your WhatsApp and stays online while the session is alive. If you remove the linked device from WhatsApp yourself, the bot stops — just pair again from this page.</p>
+        </details>
+        <details>
+          <summary>What happens to my bot on a server restart?</summary>
+          <p>Nothing. Your session is saved in a database, so after a restart your bot comes back online by itself. You do not need to pair again.</p>
+        </details>
+        <details>
+          <summary>Is my number safe?</summary>
+          <p>Every user's session is completely separate, and every user has their own settings — your bot runs only on your number, and no other user can access it.</p>
+        </details>
+        <details>
+          <summary>Can I change how my bot works?</summary>
+          <p>Yes. From your own number you can change the command prefix (.setprefix), choose who can use your bot (.mode), and turn group features like antilink and welcome messages on or off.</p>
+        </details>
+      </div>
+    </section>
+  </main>
 
-  <footer>AHMED XMD • <a href="https://ahmedxmd.com" target="_blank" rel="noopener">ahmedxmd.com</a></footer>
+  <footer class="site">
+    <b>AHMED XMD</b> — Free WhatsApp Bot Pair Site<br />
+    ahmedxmd.com · by AHMED X
+  </footer>
+</div>
 
 <script>
-  const $ = (id) => document.getElementById(id);
-  let pairPoll = null, currentNumber = '';
-  let qrAttempt = null, qrImgTimer = null, qrStatusTimer = null, qrStarted = false;
+  const form = document.getElementById('pairForm');
+  const btn = document.getElementById('btn');
+  const msg = document.getElementById('msg');
+  const qrBox = document.getElementById('qrBox');
+  const qrImg = document.getElementById('qrImg');
+  const codeBox = document.getElementById('codeBox');
+  const codeText = document.getElementById('codeText');
+  const copyBtn = document.getElementById('copyBtn');
+  const statusEl = document.getElementById('status');
 
-  function switchTab(qr) {
-    $('tabPair').classList.toggle('active', !qr);
-    $('tabQr').classList.toggle('active', qr);
-    $('secPair').classList.toggle('show', !qr);
-    $('secQr').classList.toggle('show', qr);
-    if (qr && !qrStarted) { qrStarted = true; startQrAttempt(); }
+  async function refreshStatus() {
+    try {
+      const r = await fetch('/active');
+      if (!r.ok) throw new Error('bad status');
+      const d = await r.json();
+      statusEl.innerHTML = '<span class="dot"></span> Bot service is online · ' + (d.count || 0) + ' live';
+    } catch {
+      statusEl.innerHTML = '<span class="dot" style="background:#f87171;box-shadow:0 0 10px #f87171"></span> server unreachable';
+    }
   }
-  $('tabPair').addEventListener('click', () => switchTab(false));
-  $('tabQr').addEventListener('click', () => switchTab(true));
+  refreshStatus();
+  setInterval(refreshStatus, 15000);
 
-  // ---------- PAIR (code) ----------
-  function setPairStatus(msg, cls) { const s = $('statusPair'); s.textContent = msg || ''; s.className = 'status ' + (cls || 'wait'); }
-  function cleanNumber() { return $('num').value.replace(/[^0-9]/g, ''); }
+  copyBtn.addEventListener('click', async () => {
+    const code = codeText.textContent.trim();
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      copyBtn.textContent = 'Copied \u2713';
+    } catch {
+      copyBtn.textContent = code;
+    }
+    setTimeout(() => { copyBtn.textContent = 'Copy Code'; }, 2000);
+  });
 
-  function startPairPoll() {
-    if (pairPoll) clearInterval(pairPoll);
+  let pairPoll = null;
+  let qrPoll = null;
+  function stopWatch() {
+    if (pairPoll) { clearInterval(pairPoll); pairPoll = null; }
+    if (qrPoll) { clearInterval(qrPoll); qrPoll = null; }
+  }
+  // The QR for this number is served as an image; refresh it on a
+  // timer (WhatsApp rotates it) — always scan the one on screen.
+  function watchQr(number) {
+    const startedAt = Date.now();
+    const load = () => { qrImg.src = '/qr?number=' + encodeURIComponent(number) + '&t=' + Date.now(); };
+    qrImg.onload = () => { qrBox.style.display = 'block'; };
+    qrImg.onerror = () => { qrBox.style.display = 'none'; };
+    load();
+    qrPoll = setInterval(() => {
+      if (Date.now() - startedAt > 10 * 60 * 1000) { if (qrPoll) { clearInterval(qrPoll); qrPoll = null; } return; }
+      load();
+    }, 4000);
+  }
+  function watchPairing(number) {
+    const startedAt = Date.now();
     pairPoll = setInterval(async () => {
+      if (Date.now() - startedAt > 10 * 60 * 1000) { stopWatch(); return; }
       try {
-        const r = await fetch('/pair-status?number=' + currentNumber);
+        const r = await fetch('/pair-status?number=' + encodeURIComponent(number));
         const j = await r.json();
         const d = j.data || {};
         if (d.isActive || d.sessionStatus === 'connected') {
-          clearInterval(pairPoll); pairPoll = null;
-          $('codePanel').classList.remove('show');
-          $('okPanel').classList.add('show');
-          setPairStatus('');
+          stopWatch();
+          qrBox.style.display = 'none';
+          codeBox.style.display = 'none';
+          msg.textContent = '\u2705 Your bot is connected! Send .menu in WhatsApp to try it.';
+          msg.className = 'msg ok';
+          refreshStatus();
+        } else if (d.sessionStatus === 'number_mismatch') {
+          stopWatch();
+          msg.textContent = 'That QR was scanned with a different number. Enter your number again and scan with the same phone.';
+          msg.className = 'msg err';
+        } else {
+          msg.textContent = '\u23f3 Connecting... let WhatsApp finish "Logging in".';
+          msg.className = 'msg';
         }
-      } catch (e) {}
-    }, 3000);
+      } catch { /* one failed poll says nothing — keep watching */ }
+    }, 4000);
   }
 
-  $('btnCode').addEventListener('click', async () => {
-    const n = cleanNumber();
-    if (n.length < 10) { setPairStatus('Sahi number likho — country code kay sath.', 'err'); return; }
-    currentNumber = n;
-    $('btnCode').disabled = true;
-    setPairStatus('Code ban raha hai…');
+  // One flow, Khan-style: the code appears in its box and the QR in
+  // its own box below it — either one pairs the bot.
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const number = document.getElementById('number').value.replace(/\D/g, '');
+    if (!number || number.length < 10) {
+      msg.textContent = 'Enter your WhatsApp number first — with country code, digits only.';
+      msg.className = 'msg err';
+      return;
+    }
+    stopWatch();
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+    msg.textContent = '';
+    msg.className = 'msg';
+    qrBox.style.display = 'none';
+    codeBox.style.display = 'none';
     try {
-      const r = await fetch('/code?number=' + n);
-      const j = await r.json();
-      if (j.code) {
-        $('codeBox').textContent = j.code;
-        $('codePanel').classList.add('show');
-        setPairStatus('Code WhatsApp mai dalo — bot khud connect ho jayega.');
-        startPairPoll();
-      } else if (j.status === 'already_connected') {
-        $('okPanel').classList.add('show'); setPairStatus('');
-      } else if (j.status === 'connection_in_progress') {
-        setPairStatus('Connection ban raha hai — kuch seconds ruk kar dobara try karo.');
+      const r = await fetch('/code?number=' + encodeURIComponent(number));
+      const d = await r.json();
+      if (d.status === 'already_connected') {
+        msg.textContent = '\u2705 This number is already paired and the bot is live.';
+        msg.classList.add('ok');
+      } else if (d.status === 'connection_in_progress') {
+        msg.textContent = 'A connection is already being made for this number — wait a few seconds and try again.';
+        msg.classList.add('err');
+      } else if (d.code) {
+        codeText.textContent = d.code;
+        codeBox.style.display = 'block';
+        msg.textContent = 'Enter the code in WhatsApp, or scan the QR code below — whichever is easier.';
+        msg.classList.add('ok');
+        codeBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        // One socket serves both: its QR is captured server-side
+        // and polled as an image — same as the original pair site.
+        watchPairing(number);
+        watchQr(number);
       } else {
-        setPairStatus(j.message || j.error || 'Code nahi ban saka — dobara try karo.', 'err');
+        msg.textContent = d.message || d.error || 'Pairing failed. Please try again.';
+        msg.classList.add('err');
       }
-    } catch (e) {
-      setPairStatus('Network error — dobara try karo.', 'err');
+    } catch {
+      msg.textContent = 'Network error. Check your internet and try again.';
+      msg.classList.add('err');
     }
-    $('btnCode').disabled = false;
+    btn.disabled = false;
+    btn.textContent = 'Get Pairing Code';
+    refreshStatus();
   });
-
-  $('btnCopy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('codeBox').textContent.trim()); $('btnCopy').textContent = 'Copied ✓'; setTimeout(() => $('btnCopy').textContent = 'Copy Code', 1500); } catch (e) {}
-  });
-
-  // ---------- QR (no number) ----------
-  function setQrStatus(msg, cls) { const s = $('statusQr'); s.textContent = msg || ''; s.className = 'status ' + (cls || 'wait'); }
-  function stopQrTimers() {
-    if (qrImgTimer) { clearInterval(qrImgTimer); qrImgTimer = null; }
-    if (qrStatusTimer) { clearInterval(qrStatusTimer); qrStatusTimer = null; }
-  }
-
-  async function startQrAttempt() {
-    stopQrTimers();
-    $('btnQrReload').style.display = 'none';
-    $('qrImg').style.display = 'none'; $('qrWait').style.display = 'block';
-    setQrStatus('QR load ho raha hai…');
-    try {
-      const r = await fetch('/qr-new');
-      const j = await r.json();
-      if (!j.id) { setQrStatus('QR nahi ban saka — New QR dabao.', 'err'); $('btnQrReload').style.display = 'block'; return; }
-      qrAttempt = j.id;
-      const loadImg = () => { $('qrImg').src = '/qr-img?id=' + qrAttempt + '&t=' + Date.now(); };
-      $('qrImg').onload = () => { $('qrImg').style.display = 'block'; $('qrWait').style.display = 'none'; };
-      $('qrImg').onerror = () => { $('qrImg').style.display = 'none'; $('qrWait').style.display = 'block'; };
-      loadImg();
-      qrImgTimer = setInterval(loadImg, 3000);
-      setQrStatus('QR scan karo — bot khud connect ho jayega.');
-      qrStatusTimer = setInterval(async () => {
-        try {
-          const rs = await fetch('/qr-status?id=' + qrAttempt);
-          const js = await rs.json();
-          if (js.status === 'connected') {
-            stopQrTimers();
-            $('secQr').classList.remove('show');
-            if (js.number) $('okText').innerHTML = '<b>' + js.number + '</b> connect ho gaya hai. WhatsApp par <b>.menu</b> likh kar commands dekh lo.';
-            $('okPanel').classList.add('show');
-          } else if (js.status === 'expired' || js.status === 'error') {
-            stopQrTimers();
-            setQrStatus('QR expire ho gaya — New QR bana lo.', 'err');
-            $('btnQrReload').style.display = 'block';
-          }
-        } catch (e) {}
-      }, 3000);
-    } catch (e) {
-      setQrStatus('Network error — New QR dabao.', 'err');
-      $('btnQrReload').style.display = 'block';
-    }
-  }
-  $('btnQrReload').addEventListener('click', startQrAttempt);
 </script>
 </body>
 </html>
