@@ -25,9 +25,17 @@
   .tag{ color:var(--muted); font-size:14px; margin-top:6px; text-align:center; }
   .card{
     width:100%; max-width:430px; margin-top:26px; background:var(--card);
-    border:1px solid var(--line); border-radius:18px; padding:26px 22px;
+    border:1px solid var(--line); border-radius:18px; padding:24px 22px 26px;
     box-shadow:0 20px 50px rgba(0,0,0,.45);
   }
+  .tabs{ display:grid; grid-template-columns:1fr 1fr; background:#080b08; border:1px solid var(--line); border-radius:12px; padding:4px; gap:4px; }
+  .tab{
+    cursor:pointer; border:none; background:transparent; color:var(--muted); border-radius:9px;
+    padding:11px 0; font-size:15px; font-weight:600; font-family:'Space Grotesk',sans-serif;
+  }
+  .tab.active{ background:var(--lime); color:#101604; }
+  .section{ display:none; margin-top:22px; }
+  .section.show{ display:block; }
   label{ display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:8px; letter-spacing:.3px; }
   input{
     width:100%; padding:14px 16px; border-radius:12px; border:1px solid var(--line);
@@ -36,16 +44,14 @@
   }
   input:focus{ border-color:var(--lime-dim); }
   .hint{ font-size:12px; color:var(--muted); margin-top:7px; }
-  .modes{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:20px; }
-  button{
-    cursor:pointer; border:none; border-radius:12px; padding:14px 10px; font-size:15px; font-weight:600;
-    font-family:'Space Grotesk',sans-serif; transition:transform .1s, opacity .15s;
+  .big-btn{
+    width:100%; margin-top:16px; cursor:pointer; border:none; border-radius:12px; padding:14px 10px;
+    font-size:15px; font-weight:600; font-family:'Space Grotesk',sans-serif; background:var(--lime); color:#101604;
+    transition:transform .1s, opacity .15s;
   }
-  button:active{ transform:scale(.98); }
-  button:disabled{ opacity:.55; cursor:wait; }
-  .btn-code{ background:var(--lime); color:#101604; }
-  .btn-qr{ background:transparent; color:var(--lime); border:1px solid var(--lime-dim); }
-  .panel{ display:none; margin-top:24px; text-align:center; }
+  .big-btn:active{ transform:scale(.98); }
+  .big-btn:disabled{ opacity:.55; cursor:wait; }
+  .panel{ display:none; margin-top:22px; text-align:center; }
   .panel.show{ display:block; }
   .code-box{
     font-family:'JetBrains Mono',monospace; font-size:34px; font-weight:700; letter-spacing:6px;
@@ -53,15 +59,15 @@
   }
   .qr-wrap{ background:#fff; border-radius:16px; padding:14px; width:fit-content; margin:0 auto; }
   .qr-wrap img{ display:block; width:250px; height:250px; }
-  .qr-wait{ color:#333; font-size:14px; padding:100px 10px; font-weight:600; }
+  .qr-wait{ color:#333; font-size:14px; padding:100px 26px; font-weight:600; text-align:center; }
   .steps{ text-align:left; margin:18px auto 0; max-width:340px; color:var(--muted); font-size:13.5px; line-height:1.75; }
   .steps b{ color:var(--text); }
-  .status{ margin-top:16px; font-size:14px; font-weight:500; min-height:20px; }
+  .status{ margin-top:16px; font-size:14px; font-weight:500; min-height:20px; text-align:center; }
   .status.wait{ color:var(--muted); }
   .status.err{ color:var(--red); }
-  .ok-icon{ font-size:52px; }
-  .ok-title{ font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; margin-top:8px; }
-  .copy{ margin-top:12px; background:#16210f; color:var(--lime); border:1px solid var(--line); padding:9px 18px; font-size:13px; }
+  .ok-icon{ font-size:52px; text-align:center; }
+  .ok-title{ font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; margin-top:8px; text-align:center; }
+  .copy{ margin-top:12px; background:#16210f; color:var(--lime); border:1px solid var(--line); border-radius:12px; padding:9px 18px; font-size:13px; cursor:pointer; font-weight:600; }
   footer{ margin-top:30px; color:var(--muted); font-size:12.5px; text-align:center; }
   footer a{ color:var(--lime); text-decoration:none; }
 </style>
@@ -71,148 +77,161 @@
   <div class="tag">Connect your WhatsApp number and your bot goes live in seconds.</div>
 
   <div class="card">
-    <label for="num">WHATSAPP NUMBER</label>
-    <input id="num" type="tel" inputmode="numeric" placeholder="923XXXXXXXXX" autocomplete="off">
-    <div class="hint">Country code kay sath likho — + ya 0 nahi lagana. Example: 923001234567</div>
-
-    <div class="modes">
-      <button class="btn-code" id="btnCode">Pairing Code</button>
-      <button class="btn-qr" id="btnQr">QR Code</button>
+    <div class="tabs">
+      <button class="tab active" id="tabPair">PAIR</button>
+      <button class="tab" id="tabQr">QR</button>
     </div>
 
-    <div class="panel" id="codePanel">
-      <div class="code-box" id="codeBox">--------</div>
-      <button class="copy" id="btnCopy">Copy Code</button>
-      <div class="steps">
-        1. WhatsApp kholo → <b>Settings → Linked Devices</b><br>
-        2. <b>Link a Device</b> → <b>Link with phone number instead</b><br>
-        3. Upar wala code wahan dalo.
+    <div class="section show" id="secPair">
+      <label for="num">WHATSAPP NUMBER</label>
+      <input id="num" type="tel" inputmode="numeric" placeholder="923XXXXXXXXX" autocomplete="off">
+      <div class="hint">Country code kay sath likho — + ya 0 nahi lagana. Example: 923001234567</div>
+      <button class="big-btn" id="btnCode">Get Pairing Code</button>
+
+      <div class="panel" id="codePanel">
+        <div class="code-box" id="codeBox">--------</div>
+        <button class="copy" id="btnCopy">Copy Code</button>
+        <div class="steps">
+          1. WhatsApp kholo → <b>Settings → Linked Devices</b><br>
+          2. <b>Link a Device</b> → <b>Link with phone number instead</b><br>
+          3. Upar wala code wahan dalo.
+        </div>
       </div>
+      <div class="status wait" id="statusPair"></div>
     </div>
 
-    <div class="panel" id="qrPanel">
-      <div class="qr-wrap"><div class="qr-wait" id="qrWait">QR bana raha hai…</div><img id="qrImg" alt="Pairing QR code" style="display:none"></div>
+    <div class="section" id="secQr">
+      <div class="qr-wrap"><div class="qr-wait" id="qrWait">QR load ho raha hai…</div><img id="qrImg" alt="Pairing QR code" style="display:none"></div>
       <div class="steps">
         1. WhatsApp kholo → <b>Settings → Linked Devices</b><br>
         2. <b>Link a Device</b> dabao aur ye QR scan karo.<br>
-        3. QR har kuch seconds mai refresh hota hai — jo screen par hai wahi scan karo.
+        3. QR khud refresh hota rehta hai — number dalne ki koi zaroorat nahi.
       </div>
+      <button class="big-btn" id="btnQrReload" style="display:none">New QR</button>
+      <div class="status wait" id="statusQr">QR scan karo — bot khud connect ho jayega.</div>
     </div>
 
     <div class="panel" id="okPanel">
       <div class="ok-icon">✅</div>
       <div class="ok-title">Bot Connected!</div>
-      <div class="steps" style="text-align:center">Tumhara bot live hai. WhatsApp par <b>.menu</b> likh kar commands dekh lo.</div>
+      <div class="steps" style="text-align:center" id="okText">Tumhara bot live hai. WhatsApp par <b>.menu</b> likh kar commands dekh lo.</div>
     </div>
-
-    <div class="status wait" id="status"></div>
   </div>
 
   <footer>AHMED XMD • <a href="https://ahmedxmd.com" target="_blank" rel="noopener">ahmedxmd.com</a></footer>
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const numEl = $('num'), statusEl = $('status');
-  let pollTimer = null, qrTimer = null, currentNumber = '';
+  let pairPoll = null, currentNumber = '';
+  let qrAttempt = null, qrImgTimer = null, qrStatusTimer = null, qrStarted = false;
 
-  function setStatus(msg, cls) { statusEl.textContent = msg || ''; statusEl.className = 'status ' + (cls || 'wait'); }
-  function showPanel(id) {
-    ['codePanel','qrPanel','okPanel'].forEach(p => $(p).classList.toggle('show', p === id));
+  function switchTab(qr) {
+    $('tabPair').classList.toggle('active', !qr);
+    $('tabQr').classList.toggle('active', qr);
+    $('secPair').classList.toggle('show', !qr);
+    $('secQr').classList.toggle('show', qr);
+    if (qr && !qrStarted) { qrStarted = true; startQrAttempt(); }
   }
-  function stopTimers() {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
-  }
-  function cleanNumber() { return numEl.value.replace(/[^0-9]/g, ''); }
+  $('tabPair').addEventListener('click', () => switchTab(false));
+  $('tabQr').addEventListener('click', () => switchTab(true));
 
-  function startStatusPoll() {
-    pollTimer = setInterval(async () => {
+  // ---------- PAIR (code) ----------
+  function setPairStatus(msg, cls) { const s = $('statusPair'); s.textContent = msg || ''; s.className = 'status ' + (cls || 'wait'); }
+  function cleanNumber() { return $('num').value.replace(/[^0-9]/g, ''); }
+
+  function startPairPoll() {
+    if (pairPoll) clearInterval(pairPoll);
+    pairPoll = setInterval(async () => {
       try {
         const r = await fetch('/pair-status?number=' + currentNumber);
         const j = await r.json();
         const d = j.data || {};
         if (d.isActive || d.sessionStatus === 'connected') {
-          stopTimers();
-          showPanel('okPanel');
-          setStatus('');
-        } else if (d.sessionStatus === 'number_mismatch') {
-          stopTimers();
-          setStatus('Ye QR kisi aur number say scan ho gaya tha. Apnay isi number say dobara try karo.', 'err');
+          clearInterval(pairPoll); pairPoll = null;
+          $('codePanel').classList.remove('show');
+          $('okPanel').classList.add('show');
+          setPairStatus('');
         }
       } catch (e) {}
     }, 3000);
   }
 
-  async function startCode() {
+  $('btnCode').addEventListener('click', async () => {
     const n = cleanNumber();
-    if (n.length < 10) { setStatus('Sahi number likho — country code kay sath.', 'err'); return; }
+    if (n.length < 10) { setPairStatus('Sahi number likho — country code kay sath.', 'err'); return; }
     currentNumber = n;
-    stopTimers();
-    showPanel(null);
-    $('btnCode').disabled = true; $('btnQr').disabled = true;
-    setStatus('Code ban raha hai…');
+    $('btnCode').disabled = true;
+    setPairStatus('Code ban raha hai…');
     try {
       const r = await fetch('/code?number=' + n);
       const j = await r.json();
       if (j.code) {
         $('codeBox').textContent = j.code;
-        showPanel('codePanel');
-        setStatus('Code WhatsApp mai dalo — bot khud connect ho jayega.');
-        startStatusPoll();
+        $('codePanel').classList.add('show');
+        setPairStatus('Code WhatsApp mai dalo — bot khud connect ho jayega.');
+        startPairPoll();
       } else if (j.status === 'already_connected') {
-        showPanel('okPanel'); setStatus('');
+        $('okPanel').classList.add('show'); setPairStatus('');
       } else if (j.status === 'connection_in_progress') {
-        setStatus('Connection ban raha hai — kuch seconds ruk kar dobara try karo.');
+        setPairStatus('Connection ban raha hai — kuch seconds ruk kar dobara try karo.');
       } else {
-        setStatus(j.message || j.error || 'Code nahi ban saka — dobara try karo.', 'err');
+        setPairStatus(j.message || j.error || 'Code nahi ban saka — dobara try karo.', 'err');
       }
     } catch (e) {
-      setStatus('Network error — dobara try karo.', 'err');
+      setPairStatus('Network error — dobara try karo.', 'err');
     }
-    $('btnCode').disabled = false; $('btnQr').disabled = false;
-  }
+    $('btnCode').disabled = false;
+  });
 
-  async function startQr() {
-    const n = cleanNumber();
-    if (n.length < 10) { setStatus('Sahi number likho — country code kay sath.', 'err'); return; }
-    currentNumber = n;
-    stopTimers();
-    showPanel('qrPanel');
-    $('qrImg').style.display = 'none'; $('qrWait').style.display = 'block';
-    $('btnCode').disabled = true; $('btnQr').disabled = true;
-    setStatus('QR ban raha hai…');
-    try {
-      const r = await fetch('/qr-start?number=' + n);
-      const j = await r.json();
-      if (j.status === 'already_connected') {
-        showPanel('okPanel'); setStatus('');
-        $('btnCode').disabled = false; $('btnQr').disabled = false;
-        return;
-      }
-      if (j.status === 'connection_in_progress') {
-        showPanel(null);
-        setStatus('Connection ban raha hai — kuch seconds ruk kar dobara try karo.');
-        $('btnCode').disabled = false; $('btnQr').disabled = false;
-        return;
-      }
-      setStatus('Apnay WhatsApp say QR scan karo.');
-      const loadQr = () => { $('qrImg').src = '/qr?number=' + n + '&t=' + Date.now(); };
-      $('qrImg').onload = () => { $('qrImg').style.display = 'block'; $('qrWait').style.display = 'none'; };
-      $('qrImg').onerror = () => { $('qrImg').style.display = 'none'; $('qrWait').style.display = 'block'; };
-      loadQr();
-      qrTimer = setInterval(loadQr, 4000);
-      startStatusPoll();
-    } catch (e) {
-      setStatus('Network error — dobara try karo.', 'err');
-    }
-    $('btnCode').disabled = false; $('btnQr').disabled = false;
-  }
-
-  $('btnCode').addEventListener('click', startCode);
-  $('btnQr').addEventListener('click', startQr);
   $('btnCopy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('codeBox').textContent.trim()); $('btnCopy').textContent = 'Copied ✓'; setTimeout(() => $('btnCopy').textContent = 'Copy Code', 1500); } catch (e) {}
   });
+
+  // ---------- QR (no number) ----------
+  function setQrStatus(msg, cls) { const s = $('statusQr'); s.textContent = msg || ''; s.className = 'status ' + (cls || 'wait'); }
+  function stopQrTimers() {
+    if (qrImgTimer) { clearInterval(qrImgTimer); qrImgTimer = null; }
+    if (qrStatusTimer) { clearInterval(qrStatusTimer); qrStatusTimer = null; }
+  }
+
+  async function startQrAttempt() {
+    stopQrTimers();
+    $('btnQrReload').style.display = 'none';
+    $('qrImg').style.display = 'none'; $('qrWait').style.display = 'block';
+    setQrStatus('QR load ho raha hai…');
+    try {
+      const r = await fetch('/qr-new');
+      const j = await r.json();
+      if (!j.id) { setQrStatus('QR nahi ban saka — New QR dabao.', 'err'); $('btnQrReload').style.display = 'block'; return; }
+      qrAttempt = j.id;
+      const loadImg = () => { $('qrImg').src = '/qr-img?id=' + qrAttempt + '&t=' + Date.now(); };
+      $('qrImg').onload = () => { $('qrImg').style.display = 'block'; $('qrWait').style.display = 'none'; };
+      $('qrImg').onerror = () => { $('qrImg').style.display = 'none'; $('qrWait').style.display = 'block'; };
+      loadImg();
+      qrImgTimer = setInterval(loadImg, 3000);
+      setQrStatus('QR scan karo — bot khud connect ho jayega.');
+      qrStatusTimer = setInterval(async () => {
+        try {
+          const rs = await fetch('/qr-status?id=' + qrAttempt);
+          const js = await rs.json();
+          if (js.status === 'connected') {
+            stopQrTimers();
+            $('secQr').classList.remove('show');
+            if (js.number) $('okText').innerHTML = '<b>' + js.number + '</b> connect ho gaya hai. WhatsApp par <b>.menu</b> likh kar commands dekh lo.';
+            $('okPanel').classList.add('show');
+          } else if (js.status === 'expired' || js.status === 'error') {
+            stopQrTimers();
+            setQrStatus('QR expire ho gaya — New QR bana lo.', 'err');
+            $('btnQrReload').style.display = 'block';
+          }
+        } catch (e) {}
+      }, 3000);
+    } catch (e) {
+      setQrStatus('Network error — New QR dabao.', 'err');
+      $('btnQrReload').style.display = 'block';
+    }
+  }
+  $('btnQrReload').addEventListener('click', startQrAttempt);
 </script>
 </body>
 </html>

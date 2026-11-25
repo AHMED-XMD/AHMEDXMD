@@ -246,6 +246,7 @@ const processedMessages = new Set();
 // ============================================
 const sessionStatus = new Map();
 const pairQr = new Map(); // number -> { qr, at } latest QR string for QR-mode pairing
+const qrAnon = new Map(); // attemptId -> { qr, at, status, number, createdAt, conn } WhatsApp Web style QR pairing (no number upfront)
 
 // ========== SPAM PREVENTION ==========
 const RATE_LIMIT = 5;
@@ -1392,6 +1393,123 @@ router.get('/qr', async (req, res) => {
     } catch (e) {
         res.status(500).json({ error: 'qr_render_failed' });
     }
+});
+
+// ============================================
+// QR PAIRING — WhatsApp Web style (no number needed)
+// A throwaway bootstrap socket shows the QR; on scan success the
+// session is promoted into the normal number-keyed flow (mishuPair),
+// exactly the pairing-attempt pattern ChatGPT recommended.
+// ============================================
+async function startQrPair(attemptId) {
+    const sessionPath = path.join(__dirname, 'session', `session_qr_${attemptId}`);
+    try { await fs.remove(sessionPath); } catch (e) {}
+    fs.ensureDirSync(sessionPath);
+    const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+    const logger = pino({ level: 'silent' });
+    const conn = makeWASocket({
+        auth: {
+            creds: state.creds,
+            keys: makeCacheableSignalKeyStore(state.keys, logger),
+        },
+        printQRInTerminal: false,
+        logger: pino({ level: 'silent' }),
+        connectTimeoutMs: 60000,
+        defaultQueryTimeoutMs: 0,
+        keepAliveIntervalMs: 10000,
+        emitOwnEvents: false,
+        fireInitQueries: true,
+        generateHighQualityLinkPreview: true,
+        syncFullHistory: false,
+        markOnlineOnConnect: true,
+        browser: ['Mac OS', 'Safari', '10.15.7'],
+        getMessage: async () => ({}),
+    });
+    const att = qrAnon.get(attemptId);
+    if (att) att.conn = conn;
+    conn.ev.on('creds.update', async () => {
+        try { await saveCreds(); } catch (e) {}
+    });
+    conn.ev.on('connection.update', async (update) => {
+        const a = qrAnon.get(attemptId);
+        if (!a) return;
+        if (update.qr) {
+            a.qr = update.qr;
+            a.at = Date.now();
+        }
+        if (update.connection === 'open') {
+            const realNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
+            if (!realNumber) {
+                a.status = 'error';
+                return;
+            }
+            a.status = 'connected';
+            a.number = realNumber;
+            a.qr = null;
+            try {
+                const creds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
+                // 'open' is proof of registration; rc14 can leave the flag false
+                if (creds.me && creds.account && !creds.registered) creds.registered = true;
+                await saveSessionToGitHub(realNumber, creds);
+                mishuLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
+            } catch (e) {
+                console.error('[QR] promote save error:', e.message);
+            }
+            try { conn.end(undefined); } catch (e) {}
+            setTimeout(async () => {
+                try { await fs.remove(sessionPath); } catch (e) {}
+            }, 1500);
+            setTimeout(() => {
+                mishuPair(realNumber, null).catch((e) => console.error('[QR] promote pair error:', e.message));
+            }, 2000);
+            setTimeout(() => qrAnon.delete(attemptId), 5 * 60 * 1000);
+        }
+        if (update.connection === 'close' && a.status === 'pending') {
+            a.status = 'expired';
+            try { await fs.remove(sessionPath); } catch (e) {}
+        }
+    });
+}
+
+router.get('/qr-new', async (req, res) => {
+    const attemptId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    qrAnon.set(attemptId, { qr: null, at: 0, status: 'pending', number: null, createdAt: Date.now(), conn: null });
+    setTimeout(() => {
+        const a = qrAnon.get(attemptId);
+        if (a && a.status === 'pending') {
+            a.status = 'expired';
+            try { if (a.conn) a.conn.end(undefined); } catch (e) {}
+        }
+    }, 5 * 60 * 1000);
+    try {
+        await startQrPair(attemptId);
+        res.json({ status: 'ok', id: attemptId });
+    } catch (e) {
+        qrAnon.delete(attemptId);
+        res.status(500).json({ error: 'qr_start_failed' });
+    }
+});
+
+router.get('/qr-img', async (req, res) => {
+    const a = qrAnon.get(req.query.id || '');
+    if (!a || !a.qr) return res.status(404).json({ error: 'no_qr' });
+    try {
+        const buf = await QRCode.toBuffer(a.qr, { width: 320, margin: 2 });
+        res.set({
+            'Content-Type': 'image/png',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'Pragma': 'no-cache'
+        });
+        res.send(buf);
+    } catch (e) {
+        res.status(500).json({ error: 'qr_render_failed' });
+    }
+});
+
+router.get('/qr-status', (req, res) => {
+    const a = qrAnon.get(req.query.id || '');
+    if (!a) return res.status(404).json({ error: 'unknown_attempt' });
+    res.json({ status: a.status, number: a.number });
 });
 
 router.get('/status', async (req, res) => {
