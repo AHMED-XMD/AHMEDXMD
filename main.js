@@ -21,6 +21,7 @@ const {
 const config = require('./settings');
 const { sms } = require('./lib/msg');
 const events = require('./mishu');
+const QRCode = require('qrcode');
 
 // ========== GITHUB SESSION MANAGER ==========
 const {
@@ -244,6 +245,7 @@ const processedMessages = new Set();
 // 🔥 FIX: SESSION STATUS TRACKING (ADDED)
 // ============================================
 const sessionStatus = new Map();
+const pairQr = new Map(); // number -> { qr, at } latest QR string for QR-mode pairing
 
 // ========== SPAM PREVENTION ==========
 const RATE_LIMIT = 5;
@@ -613,7 +615,7 @@ async function reactToChannel(conn, channelJid, postId, emoji) {
 // 🔥 MAIN PAIR FUNCTION
 // ============================================
 
-async function mishuPair(number, res = null) {
+async function mishuPair(number, res = null, mode = 'code') {
     let connectionLockKey;
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
 
@@ -719,7 +721,17 @@ async function mishuPair(number, res = null) {
 
         if (!conn.authState.creds.registered) {
             mishuLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
-            try {
+            if (mode === 'qr') {
+                sessionStatus.set(sanitizedNumber, {
+                    status: 'qr_pairing',
+                    lastActive: Date.now(),
+                    pairCode: null,
+                    mode: 'qr'
+                });
+                if (res && !res.headersSent) {
+                    res.send({ status: 'qr_pairing' });
+                }
+            } else try {
                 await delay(1500);
                 const code = await conn.requestPairingCode(sanitizedNumber);
                 mishuLog(`Pairing Code for ${sanitizedNumber}: ${code}`, 'success');
@@ -777,7 +789,25 @@ async function mishuPair(number, res = null) {
 
         conn.ev.on('connection.update', async (update) => {
             const { connection, lastDisconnect } = update;
+            if (update.qr) {
+                pairQr.set(sanitizedNumber, { qr: update.qr, at: Date.now() });
+            }
             if (connection === 'open') {
+                pairQr.delete(sanitizedNumber);
+                const stMode = sessionStatus.get(sanitizedNumber);
+                if (stMode && stMode.mode === 'qr') {
+                    const actualNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
+                    if (actualNumber && actualNumber !== sanitizedNumber) {
+                        mishuLog(`QR pairing number mismatch: expected ${sanitizedNumber}, got ${actualNumber} — cleaning up`, 'error');
+                        try { await conn.logout(); } catch (e) {}
+                        try { await deleteSessionFromGitHub(sanitizedNumber); } catch (e) {}
+                        try { await fs.remove(sessionPath); } catch (e) {}
+                        activeSockets.delete(sanitizedNumber);
+                        socketCreationTime.delete(sanitizedNumber);
+                        sessionStatus.set(sanitizedNumber, { status: 'number_mismatch', lastActive: Date.now(), pairCode: null });
+                        return;
+                    }
+                }
                 mishuLog(`Connected: ${sanitizedNumber}`, 'success');
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'connected', 
@@ -807,13 +837,13 @@ async function mishuPair(number, res = null) {
 │  ✿━━━━━━━━━━━━━━━✿
 │✦ *${BOT_NAME}*
 │✦ *${prefix}menu* to see all commands 💫
-│✦ Prefix: ${prefix} 
+│✦ Prefix: ${prefix}
 │✦ Mode:〔${mode}〕
 │✦ 📁 Session: Secure
-│✦ 📢 Dev: Aʀꜱʟᴀɴ-ᴍD
+│✦ 📢 Dev: AHMED X
 │✦ ${new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}
 ╰────────────────────○
-> *🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐*`;
+> *AHMED XMD*`;
 
                 try {
                     await conn.sendMessage(userJid, {
@@ -829,6 +859,7 @@ async function mishuPair(number, res = null) {
                 const reason = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
                 if (reason === DisconnectReason.loggedOut) {
                     mishuLog(`Session logged out.`, 'error');
+                    pairQr.delete(sanitizedNumber);
                     await deleteSessionFromGitHub(sanitizedNumber);
                     activeSockets.delete(sanitizedNumber);
                     socketCreationTime.delete(sanitizedNumber);
@@ -1335,6 +1366,32 @@ router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
 router.get('/code', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
     await mishuPair(req.query.number, res);
+});
+
+router.get('/qr-start', async (req, res) => {
+    if (!req.query.number) return res.json({ error: 'Number required' });
+    await mishuPair(req.query.number, res, 'qr');
+});
+
+router.get('/qr', async (req, res) => {
+    const n = (req.query.number || '').replace(/[^0-9]/g, '');
+    const entry = pairQr.get(n);
+    if (!entry) return res.status(404).json({ error: 'no_qr' });
+    if (Date.now() - entry.at > 5 * 60 * 1000) {
+        pairQr.delete(n);
+        return res.status(410).json({ error: 'qr_expired' });
+    }
+    try {
+        const buf = await QRCode.toBuffer(entry.qr, { width: 320, margin: 2 });
+        res.set({
+            'Content-Type': 'image/png',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'Pragma': 'no-cache'
+        });
+        res.send(buf);
+    } catch (e) {
+        res.status(500).json({ error: 'qr_render_failed' });
+    }
 });
 
 router.get('/status', async (req, res) => {
