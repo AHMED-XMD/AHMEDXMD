@@ -1506,6 +1506,24 @@ router.get('/qr-img', async (req, res) => {
     }
 });
 
+// Pairing code requested on the number's live QR-mode socket, so
+// one pairing attempt can offer BOTH the QR and a code (the pair
+// page shows both boxes, like the original AHMED XMD pair site).
+router.get('/code-for-qr', async (req, res) => {
+    try {
+        const num = String(req.query.number || '').replace(/[^0-9]/g, '');
+        if (!num) return res.status(400).json({ status: 'error', message: 'Number required' });
+        const conn = activeSockets.get(num);
+        if (!conn) return res.json({ status: 'no_session' });
+        if (conn.authState?.creds?.registered) return res.json({ status: 'already_connected' });
+        const raw = await conn.requestPairingCode(num);
+        const code = raw?.match(/.{1,4}/g)?.join('-') || raw;
+        return res.json({ status: 'code', code });
+    } catch (e) {
+        return res.json({ status: 'error', message: e.message });
+    }
+});
+
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
     if (!a) return res.status(404).json({ error: 'unknown_attempt' });
