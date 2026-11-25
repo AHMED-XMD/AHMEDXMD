@@ -210,7 +210,7 @@
             <li>Go to <b>Settings → Linked Devices</b>, then <b>Link a Device</b></li>
             <li><b>Scan this QR code</b> with the phone</li>
           </ol>
-          <p class="hint">The QR refreshes by itself — always scan the one on screen right now.</p>
+          <p class="hint">Scan this QR code, or use the pairing code above — whichever is easier.</p>
         </div>
 
       </div>
@@ -446,27 +446,29 @@
     qrBox.style.display = 'none';
     codeBox.style.display = 'none';
     try {
-      const r = await fetch('/code?number=' + encodeURIComponent(number));
+      // QR socket first: its QR loads and rotates like WhatsApp Web.
+      const r = await fetch('/qr-start?number=' + encodeURIComponent(number));
       const d = await r.json();
       if (d.status === 'already_connected') {
         msg.textContent = '\u2705 This number is already paired and the bot is live.';
         msg.classList.add('ok');
-      } else if (d.status === 'connection_in_progress') {
-        msg.textContent = 'A connection is already being made for this number — wait a few seconds and try again.';
+      } else if (d.status === 'error') {
+        msg.textContent = d.message || 'Pairing failed. Please try again.';
         msg.classList.add('err');
-      } else if (d.code) {
-        codeText.textContent = d.code;
-        codeBox.style.display = 'block';
-        msg.textContent = 'Enter the code in WhatsApp, or scan the QR code below — whichever is easier.';
-        msg.classList.add('ok');
-        codeBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        // One socket serves both: its QR is captured server-side
-        // and polled as an image — same as the original pair site.
+      } else {
         watchPairing(number);
         watchQr(number);
-      } else {
-        msg.textContent = d.message || d.error || 'Pairing failed. Please try again.';
-        msg.classList.add('err');
+        // The same attempt also offers a pairing code.
+        try {
+          const rc = await fetch('/code-for-qr?number=' + encodeURIComponent(number));
+          const dc = await rc.json();
+          if (dc.status === 'code' && dc.code) {
+            codeText.textContent = dc.code;
+            codeBox.style.display = 'block';
+          }
+        } catch { /* code is a bonus — the QR already works */ }
+        msg.textContent = 'Scan the QR code in WhatsApp, or enter the pairing code — whichever is easier.';
+        msg.classList.add('ok');
       }
     } catch {
       msg.textContent = 'Network error. Check your internet and try again.';
