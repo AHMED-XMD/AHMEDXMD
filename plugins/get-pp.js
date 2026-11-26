@@ -120,13 +120,13 @@ async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRepl
         // ============================================
 
         const caption = `
-╭═══✿══════════════╗
-│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗣𝗜𝗖𝗧𝗨𝗥𝗘 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗣𝗜𝗖𝗧𝗨𝗥𝗘 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 ${displayName && displayName !== 'Unknown' ? `│  👤 *Name:* ${displayName}` : ''}
 ${displayNumber ? `│  📱 *Number:* ${displayNumber}` : ''}
 │  👑 Saved by AHMED XMD
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -205,13 +205,13 @@ async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) 
         }
 
         const caption = `
-╭═══✿══════════════╗
-│  𝗚𝗥𝗢𝗨𝗣 𝗣𝗥𝗢𝗙𝗜𝗟𝗘𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗚𝗥𝗢𝗨𝗣 𝗣𝗥𝗢𝗙𝗜𝗟𝗘𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👥 ${groupName || 'Group'}
 │  📸 ${count}/${total} members
 │  👑 Saved by AHMED XMD
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -279,13 +279,13 @@ async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, qu
         }
 
         const caption = `
-╭═══✿══════════════╗
-│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗦𝗔𝗩𝗘𝗗 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗦𝗔𝗩𝗘𝗗 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  💾 Saved to gallery
 │  👤 ${displayName}
 │  👑 By AHMED XMD
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 

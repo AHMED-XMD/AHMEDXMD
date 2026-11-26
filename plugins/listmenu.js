@@ -23,13 +23,13 @@ async (xmd, mek, m, { from, reply, pushname }) => {
     try {
         // 🎀 Girl Style Welcome
         const welcomeText = `
-╭═══✿══════════════╗
-│  𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👋 Hello ${pushname || 'Princess'}! 
 │  Welcome to AHMED XMD
 │  🎀 Click a button below to explore
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
         `;
@@ -94,18 +94,18 @@ async (xmd, mek, m, { from, reply, pushname }) => {
         // 🔥 FALLBACK: Simple menu
         try {
             const fallbackMenu = `
-╭═══✿══════════════╗
-│  𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 ✿
-│  ✿━━━━━━━━━━━━━━━✿
-│  📋 𝗖𝗔𝗧𝗘𝗚𝗢𝗥𝗜𝗘𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 ◦
+│  ◦━━━━━━━━━━━━━━━◦
+│  📋 𝗖𝗔𝗧𝗘𝗚𝗢𝗥𝗜𝗘𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  📥 .download-menu - Download cmds
 │  🎀 .media-menu - Media tools
 │  👑 .fun-menu - Fun & games
 │  🛡️ .group-menu - Group tools
 │  ⚙️ .utility-menu - Utility cmds
 │  🔒 .owner-menu - Owner cmds
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 *Use .menu for full commands list*
  𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 
@@ -130,9 +130,9 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     const menu = `
-╭═══✿══════════════╗
-│  📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗 𝗠𝗘𝗡𝗨 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗 𝗠𝗘𝗡𝗨 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎵 .audio - YouTube Audio
 │  🎬 .video - YouTube Video
 │  📸 .igdl - Instagram Media
@@ -143,7 +143,7 @@ async (xmd, mek, m, { from, reply }) => {
 │  🎵 .tiktok - TikTok Video
 │  📦 .gitclone - GitHub Repo
 │  🎧 .ringtone - Ringtone
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -179,16 +179,16 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     const menu = `
-╭═══✿══════════════╗
-│  🎀 𝗠𝗘𝗗𝗜𝗔 𝗧𝗢𝗢𝗟𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  🎀 𝗠𝗘𝗗𝗜𝗔 𝗧𝗢𝗢𝗟𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎨 .sticker - Sticker Maker
 │  📸 .photo - Sticker to Image
 │  🎵 .tomp3 - Video to MP3
 │  🎙️ .toptt - Video to Voice
 │  🎨 .togif - Video to GIF
 │  🖼️ .s2i - Sticker to Image
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -224,9 +224,9 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     const menu = `
-╭═══✿══════════════╗
-│  👑 𝗙𝗨𝗡 & 𝗚𝗔𝗠𝗘𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  👑 𝗙𝗨𝗡 & 𝗚𝗔𝗠𝗘𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎮 .quiz - Quiz Game
 │  🎲 .guess - Guess Word
 │  🔮 .8ball - Magic 8 Ball
@@ -238,7 +238,7 @@ async (xmd, mek, m, { from, reply }) => {
 │  💋 .kiss - Kiss Reaction
 │  ✊ .slap - Slap Reaction
 │  🎀 .emix - Emoji Mix
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -274,9 +274,9 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     const menu = `
-╭═══✿══════════════╗
-│  🛡️ 𝗚𝗥𝗢𝗨𝗣 𝗧𝗢𝗢𝗟𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  🛡️ 𝗚𝗥𝗢𝗨𝗣 𝗧𝗢𝗢𝗟𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👥 .tagall - Tag All Members
 │  🔇 .hidetag - Hide Tag All
 │  ➕ .add - Add User
@@ -294,7 +294,7 @@ async (xmd, mek, m, { from, reply }) => {
 │  📋 .requestlist - Join Requests
 │  ✅ .acceptall - Accept All
 │  ❌ .rejectall - Reject All
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -330,9 +330,9 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     const menu = `
-╭═══✿══════════════╗
-│  ⚙️ 𝗨𝗧𝗜𝗟𝗜𝗧𝗬 𝗠𝗘𝗡𝗨 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  ⚙️ 𝗨𝗧𝗜𝗟𝗜𝗧𝗬 𝗠𝗘𝗡𝗨 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  ⏱️ .ping - Ping Test
 │  .alive - Bot Status
 │  ⏳ .uptime - Bot Uptime
@@ -343,7 +343,7 @@ async (xmd, mek, m, { from, reply }) => {
 │  💾 .ss - Status Saver
 │  👑 .vv - View Once Saver
 │  🔑 .pair - Pairing Code
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -379,9 +379,9 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     const menu = `
-╭═══✿══════════════╗
-│  🔒 𝗢𝗪𝗡𝗘𝗥 𝗠𝗘𝗡𝗨 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  🔒 𝗢𝗪𝗡𝗘𝗥 𝗠𝗘𝗡𝗨 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🛡️ .antidelete - Anti-Delete
 │  🔗 .antilink - Anti-Link
 │  👑 .vv - View Once Saver
@@ -395,7 +395,7 @@ async (xmd, mek, m, { from, reply }) => {
 │  🚫 .removeadmins - Remove Admins
 │  🚫 .removemembers - Remove Members
 │  🚫 .removeall2 - Remove All
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 

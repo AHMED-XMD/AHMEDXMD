@@ -73,12 +73,12 @@ function girlBox(title, rows) {
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ${title} ✿
+│  ${title} ◦
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
 }
 
@@ -217,14 +217,14 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
                             const notifMsg = `
 ╭────────────────────◇
 │ AHMED XMD
-│  ✿━━━━━━━━━━━━━━━✿
+│  ◦━━━━━━━━━━━━━━━◦
 │  👤 Sender: ${senderName}
 │  📝 Content: ${content.substring(0, 100)}${content.length > 100 ? '...' : ''}
 │  📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
 │  👥 Group: ${isGroup ? groupName : 'Private Chat'}
 │  🕐 Time: ${new Date().toLocaleString()}
-│  ━━━━━━━━━━━━━━━✿
-│🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙
+│  ━━━━━━━━━━━━━━━◦
+│ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 ╰────────────────────○`;
                             
                             await conn.sendMessage(groupJid, { text: notifMsg });
@@ -244,15 +244,15 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
                             if (ownerJid) {
                                 const ownerMsg = `╭────────────────────◇
 │ AHMED XMD
-│  ✿━━━━━━━━━━━━━━━✿
+│  ◦━━━━━━━━━━━━━━━◦
 │  👤 Sender: ${senderName}
 │  📝 Content: ${content}
 │  📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
 │  👥 Group: ${isGroup ? groupName : 'Private Chat'}
 │  🆔 ID: ${deletedMsgId}
 │  🕐 Time: ${new Date().toLocaleString()}
-│  ━━━━━━━━━━━━━━━✿
-│🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙
+│  ━━━━━━━━━━━━━━━◦
+│ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 ╰────────────────────○`;
                                 
                                 await conn.sendMessage(ownerJid, { text: ownerMsg });

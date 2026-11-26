@@ -80,13 +80,13 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
 
         const caption = `
 ┏━━━━━━━━━━━━━━━━━━⊷
-│  ${emoji} ${name} EFFECT ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  ${emoji} ${name} EFFECT ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  ✅ Effect applied
 │  🎵 Audio processed
 ╰━━━━━━━━━━━━━━━━━━⊷
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
         `;
 
         await client.sendMessage(from, {
@@ -306,8 +306,8 @@ xmd({
 }, async (client, mek, m, { from, reply }) => {
     const effectsList = `
 ╭────────────────────◇
-│  𝗔𝗨𝗗𝗜𝗢 𝗘𝗙𝗙𝗘𝗖𝗧𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  𝗔𝗨𝗗𝗜𝗢 𝗘𝗙𝗙𝗘𝗖𝗧𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🗣️ .deep - Deep Voice
 │  🌀 .smooth - Smooth
 │  🍔 .fat - Fat Bass
@@ -329,7 +329,7 @@ xmd({
 *Usage:*
 • Reply to audio/video: \`.effect\`
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
     `;
     reply(effectsList);
 });

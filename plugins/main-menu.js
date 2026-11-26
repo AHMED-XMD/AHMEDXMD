@@ -224,7 +224,7 @@ xmd({
             const fallbackMenu = `
 ╭────────────────────◇
 │ AHMED XMD
-│  ✿━━━━━━━━━━━━━━━✿
+│  ◦━━━━━━━━━━━━━━━◦
 │  🤖 Bot: ${config.BOT_NAME || 'AHMED XMD'}
 │  👑 Owner: ${config.OWNER_NAME || 'AHMED XMD'}
 │  📊 Commands: ${commands.length}
@@ -255,8 +255,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ⚙️ ʙᴏᴛ sᴇᴛᴛɪɴɢs ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  ⚙️ ʙᴏᴛ sᴇᴛᴛɪɴɢs ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .public / .private
 │  .antidelete on/off
 │  .status on/off
@@ -293,8 +293,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  🛡 ɢʀᴏᴜᴘ ᴛᴏᴏʟs ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  🛡 ɢʀᴏᴜᴘ ᴛᴏᴏʟs ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .kick (reply to user)
 │  .leave (bot leaves group)
 │  .addmember [number]
@@ -338,8 +338,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  ☪️ ɪsʟᴀᴍɪᴄ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  ☪️ ɪsʟᴀᴍɪᴄ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .asmaulhusna [1-20]
 ╰────────────────────○
 > 🦋⃟ AHMED XMD 🦋⃟‌💙࿐
@@ -367,8 +367,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  🎨 ᴛᴇxᴛ ᴇғғᴇᴄᴛs ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  🎨 ᴛᴇxᴛ ᴇғғᴇᴄᴛs ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .matrix [text]
 │  .1917 [text]
 │  .fancy [text]
@@ -398,8 +398,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  📥 ᴅᴏᴡɴʟᴏᴀᴅᴇʀ & ᴍᴇᴅɪᴀ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  📥 ᴅᴏᴡɴʟᴏᴀᴅᴇʀ & ᴍᴇᴅɪᴀ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .song [name]
 │  .play [name/url]
 │  .ytdl [name/url]
@@ -445,8 +445,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  🛠 ᴜᴛɪʟɪᴛʏ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  🛠 ᴜᴛɪʟɪᴛʏ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .simdata [number]
 │  .time
 │  .repo
@@ -482,8 +482,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  👑 ᴏᴡɴᴇʀ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  👑 ᴏᴡɴᴇʀ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .shutdown (restart)
 │  .block / .unblock
 │  .join / .leave
@@ -520,8 +520,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  📌 ᴇxᴛʀᴀ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  📌 ᴇxᴛʀᴀ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .pair [number]
 │  .botstatus
 │  .menu
@@ -553,8 +553,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  🤖 ᴀɪ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  🤖 ᴀɪ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .ai [question]
 │  .gpt [question]
 │  .gemini [question]
@@ -588,8 +588,8 @@ xmd({
 }, async (xmd, mek, m, { from, reply }) => {
     const text = `
 ╭────────────────────◇
-│  👀 sᴛᴀʟᴋ ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  👀 sᴛᴀʟᴋ ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  .tiktokstalk [username]
 │  .instastalk [username]
 │  .githubstalk [username]

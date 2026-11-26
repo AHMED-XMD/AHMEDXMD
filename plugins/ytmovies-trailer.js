@@ -65,18 +65,18 @@ async (xmd, mek, m, { from, reply, text, pushname }) => {
         if (!text) {
             return reply(`*Movie Downloader*
 
-╭═══✿══════════════╗
-│  🎬 𝗛𝗢𝗪 𝗧𝗢 𝗨𝗦𝗘 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  🎬 𝗛𝗢𝗪 𝗧𝗢 𝗨𝗦𝗘 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  1️⃣ \`.movietrailer Avenger\`
 │  2️⃣ \`.filmtrailer 2026\`
-│  ━━━━━━━━━━━━━━━✿
+│  ━━━━━━━━━━━━━━━◦
 │  📌 After results, reply:
 │  ¹ - First Movie Trailer 
 │  ² - Second Movie Trailer 
-│  ━━━━━━━━━━━━━━━✿
+│  ━━━━━━━━━━━━━━━◦
 │  📌 Movie will be sent as *DOCUMENT*
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
  𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 `);
         }
@@ -93,7 +93,7 @@ async (xmd, mek, m, { from, reply, text, pushname }) => {
 
         // 🔥 Show results (max 10)
         const movieList = searchResults.videos.slice(0, 10);
-        let listText = `*Search Results for: ${text}*\n╭═══✿══════════════╗\n`;
+        let listText = `*Search Results for: ${text}*\n╭═══◦══════════════╗\n`;
 
         movieList.forEach((movie, index) => {
             const emoji = ['', '', '✨', '🎀', '💕', '💝', '🌺', '🦋', '👑', '💗'][index] || '🎬';
@@ -101,7 +101,7 @@ async (xmd, mek, m, { from, reply, text, pushname }) => {
             listText += `│     ⭐ ${movie.views || 'N/A'}\n`;
         });
 
-        listText += `╰═══✿══════════════╝
+        listText += `╰═══◦══════════════╝
 
 Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUMENT!
 
@@ -136,12 +136,12 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         const apiUrl = `${BASE}/download/ytmp4?url=${encodeURIComponent(selectedMovie.url)}`;
         
         const dlMsg = await xmd.sendMessage(from, {
-            text: `╭═══✿══════════════╗
-│  📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗜𝗡𝗚 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+            text: `╭═══◦══════════════╗
+│  📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗜𝗡𝗚 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎬 ${selectedMovie.title.substring(0, 30)}...
 │  ⏳ Processing...
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`
         }, { quoted: replyMsg });
@@ -182,14 +182,14 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         await xmd.sendMessage(from, { delete: dlMsg.key });
 
         // 🔥 Send as DOCUMENT
-        const docCaption = `╭═══✿══════════════╗
-│  ✅ 𝗠𝗢𝗩𝗜𝗘 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+        const docCaption = `╭═══◦══════════════╗
+│  ✅ 𝗠𝗢𝗩𝗜𝗘 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎬 ${selectedMovie.title.substring(0, 40)}
 │  💾 ${fileSize} MB
 │  📄 Sent as Document
 │  👑 By AHMED XMD
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 

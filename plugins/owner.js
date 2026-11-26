@@ -44,14 +44,14 @@ xmd({
         const botName = config.BOT_NAME || "AHMED XMD ";
 
         const text = `
-╭═══✿══════════════╗
-│  👑 𝗗𝗘𝗩𝗘𝗟𝗢𝗣𝗘𝗥 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  👑 𝗗𝗘𝗩𝗘𝗟𝗢𝗣𝗘𝗥 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🤖 Bot: ${botName}
 │  👤 Name: ${DEV_INFO.name}
 │  📱 Contact: ${DEV_INFO.number}
 │  ⏳ Uptime: ${uptime}
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
  *Contact Developer:*
 wa.me/${DEV_INFO.number}

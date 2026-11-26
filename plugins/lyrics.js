@@ -28,13 +28,13 @@ async (xmd, mek, m, { from, reply, text }) => {
         // Check if song name provided
         if (!text) {
             const helpMsg = `
-╭═══✿══════════════╗
-│  𝗟𝗬𝗥𝗜𝗖𝗦 𝗙𝗜𝗡𝗗𝗘𝗥 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗟𝗬𝗥𝗜𝗖𝗦 𝗙𝗜𝗡𝗗𝗘𝗥 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎵 Find song lyrics
 │  👤 Artist & Image included
 │  Fast & Accurate
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 *Usage:*
 • \`.lyrics song name\`
@@ -73,14 +73,14 @@ async (xmd, mek, m, { from, reply, text }) => {
 
         // ✅ STEP 3: Create GIRL STYLE caption with details
         const caption = `
-╭═══✿══════════════╗
-│  ${title || 'Unknown Song'} ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  ${title || 'Unknown Song'} ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}
 │  🔗 *URL:* ${url || 'N/A'}
-│  ━━━━━━━━━━━━━━━✿
+│  ━━━━━━━━━━━━━━━◦
 │  ${lyricsOutput}
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
         `.trim();
@@ -253,14 +253,14 @@ ${lyrics}
         `.trim();
 
         const caption = `
-╭═══✿══════════════╗
-│  𝗟𝗬𝗥𝗜𝗖𝗦 𝗦𝗔𝗩𝗘𝗗 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  𝗟𝗬𝗥𝗜𝗖𝗦 𝗦𝗔𝗩𝗘𝗗 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🎵 ${title || 'Unknown Song'}
 │  👩‍🎤 ${artist || 'Unknown Artist'}
 │  📄 Saved as document
 │  👑 By AHMED XMD
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
         `;

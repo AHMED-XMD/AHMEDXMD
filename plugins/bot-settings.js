@@ -343,8 +343,8 @@ xmd({
 
     const list = `
 ╭────────────────────◇
-│  ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  🔧 Prefix: ${config.PREFIX || '.'}
 │  📌 Mode: ${config.MODE || 'public'}
 │  ⌨️ Auto Typing: ${config.AUTO_TYPING || 'off'}
@@ -365,7 +365,7 @@ xmd({
 ╰────────────────────○
 
 *To change: .<command> on/off*
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
     return reply(list);
 });

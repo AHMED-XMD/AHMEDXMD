@@ -29,12 +29,12 @@ function girlBox(title, rows) {
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ${title} ✿
+│  ${title} ◦
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
 
 // ============================================
@@ -329,7 +329,7 @@ xmd({
 │ 🎷 Jazz - Smooth tunes
 │ 🎵 Lo-fi - Chill beats
 │ 🎶 Ambient - Relaxing
-│ ━━━━━━━━━━━━━━━✿
+│ ━━━━━━━━━━━━━━━◦
 │ 📌 *Usage Examples:*
 │ .aimusic rock song
 │ .aimusic rap beat
@@ -337,7 +337,7 @@ xmd({
 │ .aimusiclyrics [lyrics]
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
         `;
 
         reply(styles);

@@ -62,7 +62,7 @@ function girlMessage(title, value, status) {
 │♡⪼  ${status}
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
 }
 
@@ -178,17 +178,17 @@ async (xmd, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, reply,
 
         await xmd.sendMessage(from, {
             text: `╭────────────────────◇
-│  ⚠️ 𝗟𝗜𝗡𝗞 𝗗𝗘𝗧𝗘𝗖𝗧𝗘𝗗 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  ⚠️ 𝗟𝗜𝗡𝗞 𝗗𝗘𝗧𝗘𝗖𝗧𝗘𝗗 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👤 @${senderJid.split('@')[0]}
 │  🔗 Links are not allowed!
 │  🗑️ Message deleted
 │  ${warningText}
-│  ━━━━━━━━━━━━━━━✿
+│  ━━━━━━━━━━━━━━━◦
 │  💡 Please avoid sending links
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`,
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             mentions: [senderJid]
         });
 
@@ -236,13 +236,13 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender
             antilinkWarnings.delete(warnKey);
             await xmd.sendMessage(from, {
                 text: `╭────────────────────◇
-│  🔄 𝗪𝗔𝗥𝗡𝗜𝗡𝗚𝗦 𝗥𝗘𝗦𝗘𝗧 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+│  🔄 𝗪𝗔𝗥𝗡𝗜𝗡𝗚𝗦 𝗥𝗘𝗦𝗘𝗧 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👤 @${targetUser.split('@')[0]}
 │  ✅ Warnings cleared
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`,
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
                 mentions: [targetUser]
             });
         } else {
@@ -284,14 +284,14 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) => {
 
         reply(`╭────────────────────◇
 │ AHMED XMD
-│  ✿━━━━━━━━━━━━━━━✿
+│  ◦━━━━━━━━━━━━━━━◦
 │  ${status}
 │  ⚠️ Active Warnings: ${warnCount}
 │  🔗 Links: Blocked & Deleted
 │  🚫 Remove: DISABLED (Only Warnings)
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐`);
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`);
 
     } catch (error) {
         console.error("Anti-Link Status Error:", error);

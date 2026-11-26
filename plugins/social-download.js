@@ -23,12 +23,12 @@ function girlBox(title, rows) {
     ).join('\n');
     return `
 ╭────────────────────◇
-│  ${title} ✿
+│  ${title} ◦
 │  ✌︎㋡━━━━━━━━━✌︎㋡
 ${body}
 ╰────────────────────○
 
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄 🦋⃟‌💙࿐
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
 }
 // ============================================
@@ -206,7 +206,7 @@ xmd({
         for (const item of response.data.data) {
             await xmd.sendMessage(from, {
                 [item.type === 'video' ? 'video' : 'image']: { url: item.url },
-                caption: `╭═══✿══════════════╗\n| *Instagram Downloader*\n| ✿━━━━━━━━━━━━━━━✿\n| 👑 Powered by AHMED XMD\n╰═══✿══════════════╝`
+                caption: `╭═══◦══════════════╗\n| *Instagram Downloader*\n| ◦━━━━━━━━━━━━━━━◦\n| 👑 Powered by AHMED XMD\n╰═══◦══════════════╝`
             }, { quoted: fakevCard });
         }
 
@@ -581,14 +581,14 @@ xmd({
             const channelText = `
 ╭────────────────────◇
 │ AHMED XMD
-│  ✿━━━━━━━━━━━━━━━✿
+│  ◦━━━━━━━━━━━━━━━◦
 │ 📥 *MediaFire Download*
 │ 📄 *File:* ${fileName || 'N/A'}
 │ 📦 *Size:* ${size || 'N/A'}
 │ 📅 *Date:* ${date || 'N/A'}
 │ 🔗 *Source:* ${q}
 ╰────────────────────○
-> 🦋⃟ 𝙈𝙄𝙎𝙃𝙐 𝙌𝙐𝙀𝙀𝙉 𝙈𝙄𝙉𝙄🦋⃟‌💙
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
             `.trim();
 
             await xmd.sendMessage('120363421767912800@newsletter', {

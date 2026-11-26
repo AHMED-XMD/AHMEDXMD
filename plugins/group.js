@@ -460,15 +460,15 @@ xmd({
   try {
     if (!isGroup) return reply("This command only works in groups! 💕");
 
-    let message = `╭═══✿══════════════╗
-│  👑 𝗔𝗗𝗠𝗜𝗡 𝗦𝗧𝗔𝗧𝗨𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+    let message = `╭═══◦══════════════╗
+│  👑 𝗔𝗗𝗠𝗜𝗡 𝗦𝗧𝗔𝗧𝗨𝗦 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  👤 You: @${sender.split('@')[0]}
 │  👑 Owner: ${isCreator ? '✅ YES' : '❌ NO'}
 │  👥 Members: ${participants?.length || 'N/A'}
 │  🤖 Bot Admin: ${isBotAdmins ? '✅ YES' : '❌ NO'}
 │  👤 You Admin: ${isAdmins ? '✅ YES' : '❌ NO'}
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
@@ -1110,18 +1110,18 @@ async (xmd, mek, m, {
         const owner = metadata.owner || groupAdmins[0]?.id || "unknown";
 
         const gdata = `
-╭═══✿══════════════╗
-│  👥 𝗚𝗥𝗢𝗨𝗣 𝗜𝗡𝗙𝗢 ✿
-│  ✿━━━━━━━━━━━━━━━✿
+╭═══◦══════════════╗
+│  👥 𝗚𝗥𝗢𝗨𝗣 𝗜𝗡𝗙𝗢 ◦
+│  ◦━━━━━━━━━━━━━━━◦
 │  📛 Name: ${metadata.subject}
 │  🆔 ID: ${metadata.id}
 │  👥 Members: ${metadata.size}
 │  👑 Creator: @${owner.split('@')[0]}
 │  📝 Desc: ${metadata.desc?.toString() || 'No description'}
-│  ━━━━━━━━━━━━━━━✿
+│  ━━━━━━━━━━━━━━━◦
 │  👑 Admins (${groupAdmins.length}):
 ${groupAdmins.map(v => `│  👤 @${v.id.split('@')[0]}`).join('\n')}
-╰═══✿══════════════╝
+╰═══◦══════════════╝
 
 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
 
