@@ -180,20 +180,9 @@ module.exports = {
       desc: 'show this menu',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
-        if (MENU_BANNER) {
-          // Arslan's form (owner order 2026-11-26): ONE image message,
-          // the menu written in its caption. The caption is the short
-          // menu (buildMenuCaption — fits the ~1,000-char caption limit);
-          // the full command list is .allmenu.
-          const sent = await sock
-            .sendMessage(
-              ctx.jid,
-              { image: MENU_BANNER, caption: buildMenuCaption(ctx) },
-              { quoted: msg }
-            )
-            .catch(() => null)
-          if (sent) return
-        }
+        // Owner order 2026-11-26 (evening): .menu = the full command
+        // list as text. (The image+category-caption form was tried
+        // and rejected by the owner the same day.)
         await ctx.reply(buildMenu(ctx))
       },
     },
