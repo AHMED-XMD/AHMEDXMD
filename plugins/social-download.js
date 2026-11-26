@@ -9,6 +9,11 @@
 
 const { xmd } = require('../xmd');
 const axios = require('axios');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Transform } = require('stream');
+const { pipeline } = require('stream').promises;
 const { fakevCard } = require('../lib/fakevCard');
 const config = require('../config');
 
@@ -72,74 +77,144 @@ xmd({
             }
         });
 
-        // X CASPER Facebook API (fb.xcasper.space) — /scrape-best
-        const { data } = await axios.get(
-            `https://fb.xcasper.space/scrape-best?url=${encodeURIComponent(q)}`,
-            {
-                timeout: 60000,
-                headers: {
-                    "User-Agent": "Mozilla/5.0"
-                }
-            }
-        );
-
-        const links = (data && data.links) || [];
-        const videoUrl =
-            (data && data.chosen) ||
-            (links[0] && links[0].url) ||
-            null;
-
-        // API response check
-        if (!data || data.success !== true || !videoUrl) {
-            return reply(
-                `┌─── ❖ *${boldSerif('FACEBOOK VIDEO')}* ❖ ───┐\n` +
-                `│ ❌ *Status:* Download failed\n` +
-                `│ 💡 *Note:* The video could not be fetched. It may be private or removed.\n` +
-                `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n` +
-                `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
-            );
-        }
-
-        const chosenLink = links.find(l => l.url === videoUrl) || links[0] || {};
-        const quality = chosenLink.quality || chosenLink.label || "HD";
-        const title = data.title || "Facebook Video";
-        const duration = data.duration || "N/A";
-
-        // Caption
-        const caption =
+        // X CASPER Facebook API (fb.xcasper.space) — /scrape-best returns
+        // candidate media URLs, but WhatsApp's own downloader cannot fetch
+        // its "chosen" artplayer stream URL (live failure 2026-11-26:
+        // "Failed to fetch stream from artplayer.org..."). So the bot
+        // downloads the video itself (browser headers, 100MB cap, HTML
+        // rejected) and sends the file — the same pattern as .play2.
+        // SilvaTechs is the fallback provider.
+        const failBox = (note) =>
             `┌─── ❖ *${boldSerif('FACEBOOK VIDEO')}* ❖ ───┐\n` +
-            `│ 🎬 *Quality:* ${quality}\n` +
-            `│ ⏱ *Duration:* ${duration}\n` +
+            `│ ❌ *Status:* Download failed\n` +
+            `│ 💡 *Note:* ${note}\n` +
             `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n` +
             `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
-        // Send video
-        await xmd.sendMessage(
-            from,
-            {
-                video: {
-                    url: videoUrl
-                },
-                mimetype: "video/mp4",
-                caption: caption,
-
-                contextInfo: {
-                    externalAdReply: {
-                        title:
-                            title,
-
-                        body:
-                            "Facebook Downloader",
-
-                        mediaType: 1,
-                        renderLargerThumbnail: true
+        const downloadToBuffer = async (url) => {
+            const tmp = path.join(
+                os.tmpdir(),
+                `xmd-fb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`
+            );
+            try {
+                const res = await axios.get(url, {
+                    responseType: "stream",
+                    timeout: 120000,
+                    maxRedirects: 5,
+                    headers: {
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                        "Referer": "https://www.facebook.com/"
                     }
-                }
-            },
-            {
-                quoted: fakevCard
+                });
+                const ct = String((res.headers && res.headers["content-type"]) || "");
+                if (ct.includes("text/html")) throw new Error("not a video (html response)");
+                let bytes = 0;
+                const cap = new Transform({
+                    transform(chunk, enc, cb) {
+                        bytes += chunk.length;
+                        if (bytes > 100 * 1024 * 1024) return cb(new Error("video too large"));
+                        cb(null, chunk);
+                    }
+                });
+                await pipeline(res.data, cap, fs.createWriteStream(tmp));
+                if (bytes < 10000) throw new Error("file too small");
+                const head = fs.readFileSync(tmp).subarray(0, 64).toString("latin1");
+                if (head.trimStart().startsWith("<")) throw new Error("not a video (html file)");
+                return fs.readFileSync(tmp);
+            } finally {
+                try { fs.unlinkSync(tmp); } catch (_) {}
             }
-        );
+        };
+
+        const sendVideo = async (buf, quality, title, duration) => {
+            const caption =
+                `┌─── ❖ *${boldSerif('FACEBOOK VIDEO')}* ❖ ───┐\n` +
+                `│ 🎬 *Quality:* ${quality}\n` +
+                `│ ⏱ *Duration:* ${duration}\n` +
+                `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n` +
+                `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+            await xmd.sendMessage(
+                from,
+                {
+                    video: buf,
+                    mimetype: "video/mp4",
+                    caption: caption,
+                    contextInfo: {
+                        externalAdReply: {
+                            title: title,
+                            body: "Facebook Downloader",
+                            mediaType: 1,
+                            renderLargerThumbnail: true
+                        }
+                    }
+                },
+                { quoted: fakevCard }
+            );
+        };
+
+        let data = null;
+        try {
+            const r = await axios.get(
+                `https://fb.xcasper.space/scrape-best?url=${encodeURIComponent(q)}`,
+                { timeout: 60000, headers: { "User-Agent": "Mozilla/5.0" } }
+            );
+            data = r.data;
+        } catch (e) {
+            data = null;
+        }
+
+        const links = (data && data.links) || [];
+        const candidates = [];
+        const pushCand = (u, quality) => {
+            if (u && !candidates.some(c => c.url === u)) {
+                candidates.push({ url: u, quality: quality || "HD" });
+            }
+        };
+        if (data && data.success === true) {
+            for (const l of links) {
+                if (!String(l.url).includes("artplayer")) pushCand(l.url, l.quality || l.label);
+            }
+            const chosenLink = links.find(l => l.url === data.chosen) || {};
+            pushCand(data.chosen, chosenLink.quality || chosenLink.label);
+            for (const l of links) pushCand(l.url, l.quality || l.label);
+        }
+        const title = (data && data.title) || "Facebook Video";
+        const duration = (data && data.duration) || "N/A";
+
+        let sentOk = false;
+        for (const cand of candidates) {
+            try {
+                const buf = await downloadToBuffer(cand.url);
+                await sendVideo(buf, cand.quality, title, duration);
+                sentOk = true;
+                break;
+            } catch (e) {
+                console.error("FB-DL candidate failed:", String(cand.url).slice(0, 80), e.message);
+            }
+        }
+
+        if (!sentOk) {
+            try {
+                const sr = await axios.get(
+                    `https://downloader.silvatechs.com/api/public/download?url=${encodeURIComponent(q)}&format=mp4`,
+                    { timeout: 60000, headers: { "User-Agent": "Mozilla/5.0" } }
+                );
+                const sd = sr.data;
+                if (sd && sd.status === true && sd.result && sd.result.download_url) {
+                    let du = sd.result.download_url;
+                    if (du.startsWith("/")) du = "https://downloader.silvatechs.com" + du;
+                    const buf = await downloadToBuffer(du);
+                    await sendVideo(buf, sd.result.quality || "HD", sd.result.title || title, duration);
+                    sentOk = true;
+                }
+            } catch (e) {
+                console.error("FB-DL silva fallback failed:", e.message);
+            }
+        }
+
+        if (!sentOk) {
+            return reply(failBox("The video could not be fetched. It may be private or removed."));
+        }
 
         // Success reaction
         await xmd.sendMessage(from, {
