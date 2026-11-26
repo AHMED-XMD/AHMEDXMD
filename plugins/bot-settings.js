@@ -28,7 +28,7 @@ xmd({
     react: "🔧",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕\n\nOnly owner can use this command.");
+    if (!isOwner) return reply("*Access Denied!*\n\nOnly owner can use this command.");
 
     const newPrefix = args[0];
     if (!newPrefix) return reply("❌ Please provide a new prefix. Example: `.prefix !`");
@@ -47,7 +47,7 @@ xmd({
     react: "📌",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     if (!args[0]) {
         return reply(`📌 Current mode: *${config.MODE || 'public'}*\n\nUsage: .mode private/public/groups/inbox`);
@@ -71,7 +71,7 @@ xmd({
     react: "⌨️",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .autotyping on/off");
@@ -90,7 +90,7 @@ xmd({
     react: "🟢",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply, from }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .alwaysonline on/off");
@@ -110,7 +110,7 @@ xmd({
     react: "🎙️",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply, from }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .autorecording on/off");
@@ -131,7 +131,7 @@ xmd({
     react: "👁️",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .autoseen on/off");
@@ -150,7 +150,7 @@ xmd({
     react: "❤️",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .statusreact on/off");
@@ -170,7 +170,7 @@ xmd({
     react: "📖",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .readmessage on/off");
@@ -188,7 +188,7 @@ xmd({
     react: "🎨",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .autosticker on/off");
@@ -207,7 +207,7 @@ xmd({
     react: "💬",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .autoreply on/off");
@@ -227,7 +227,7 @@ xmd({
     react: "",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .heartreact on/off");
@@ -247,7 +247,7 @@ xmd({
     react: "📢",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .statusreply on/off");
@@ -266,7 +266,7 @@ xmd({
     react: "🎙️",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
     const status = args[0]?.toLowerCase();
     if (!["on", "off"].includes(status)) return reply("Usage: .autovoice on/off");
@@ -304,7 +304,7 @@ xmd({
     react: "📢",
     filename: __filename
 }, async (xmd, mek, m, { from, text, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
     if (!text) return reply("Usage: .broadcast <message>");
 
     try {
@@ -339,30 +339,27 @@ xmd({
     react: "📋",
     filename: __filename
 }, async (xmd, mek, m, { isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕");
+    if (!isOwner) return reply("*Access Denied!*");
 
-    const list = `
-╭────────────────────◇
-│  ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  🔧 Prefix: ${config.PREFIX || '.'}
-│  📌 Mode: ${config.MODE || 'public'}
-│  ⌨️ Auto Typing: ${config.AUTO_TYPING || 'off'}
-│  🟢 Always Online: ${config.ALWAYS_ONLINE || 'off'}
-│  🎙️ Auto Recording: ${config.AUTO_RECORDING || 'off'}
-│  👁️ Auto Seen: ${config.AUTO_STATUS_SEEN || 'off'}
-│  ❤️ Status React: ${config.AUTO_STATUS_REACT || 'off'}
-│  📖 Auto Read: ${config.READ_MESSAGE || 'off'}
-│  🚫 Anti Bad Word: ${config.ANTI_BAD_WORD || 'off'}
-│  🎨 Auto Sticker: ${config.AUTO_STICKER || 'off'}
-│  💬 Auto Reply: ${config.AUTO_REPLY || 'off'}
-│  ❤️ Auto React: ${config.AUTO_REACT || 'off'}
-│  Heart React: ${config.HEART_REACT || 'off'}
-│  📢 Status Reply: ${config.AUTO_STATUS_REPLY || 'off'}
-│  🎙️ Auto Voice: ${config.AUTO_VOICE || 'off'}
-│  🚫 Anti Link: ${config.ANTI_LINK || 'off'}
-│  🤖 Anti Bot: ${antibotAction || 'off'}
-╰────────────────────○
+    const list = `┌─── ❖ *𝐒𝐄𝐓𝐓𝐈𝐍𝐆𝐒* ❖ ───┐
+│ 🔧 *Prefix:* ${config.PREFIX || '.'}
+│ 📌 *Mode:* ${config.MODE || 'public'}
+│ ⌨️ *Auto Typing:* ${config.AUTO_TYPING || 'off'}
+│ 🟢 *Always Online:* ${config.ALWAYS_ONLINE || 'off'}
+│ 🎙️ *Auto Recording:* ${config.AUTO_RECORDING || 'off'}
+│ 👁️ *Auto Seen:* ${config.AUTO_STATUS_SEEN || 'off'}
+│ ❤️ *Status React:* ${config.AUTO_STATUS_REACT || 'off'}
+│ 📖 *Auto Read:* ${config.READ_MESSAGE || 'off'}
+│ 🚫 *Anti Bad Word:* ${config.ANTI_BAD_WORD || 'off'}
+│ 🎨 *Auto Sticker:* ${config.AUTO_STICKER || 'off'}
+│ 💬 *Auto Reply:* ${config.AUTO_REPLY || 'off'}
+│ ❤️ *Auto React:* ${config.AUTO_REACT || 'off'}
+│ *Heart React:* ${config.HEART_REACT || 'off'}
+│ 📢 *Status Reply:* ${config.AUTO_STATUS_REPLY || 'off'}
+│ 🎙️ *Auto Voice:* ${config.AUTO_VOICE || 'off'}
+│ 🚫 *Anti Link:* ${config.ANTI_LINK || 'off'}
+│ 🤖 *Anti Bot:* ${antibotAction || 'off'}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 *To change: .<command> on/off*
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;

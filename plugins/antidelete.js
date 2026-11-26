@@ -69,17 +69,13 @@ loadDeletedFromFile();
 // ============================================
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+    return `┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
 
 // ============================================
@@ -214,18 +210,15 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
                     // 🔥 FIXED: Send notification to group
                     if (config.ANTIDELETE_NOTIFY === 'true') {
                         try {
-                            const notifMsg = `
-╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│  👤 Sender: ${senderName}
-│  📝 Content: ${content.substring(0, 100)}${content.length > 100 ? '...' : ''}
-│  📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
-│  👥 Group: ${isGroup ? groupName : 'Private Chat'}
-│  🕐 Time: ${new Date().toLocaleString()}
-│  ━━━━━━━━━━━━━━━◦
-│ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-╰────────────────────○`;
+                            const notifMsg = `┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ 👤 *Sender:* ${senderName}
+│ 📝 *Content:* ${content.substring(0, 100)}${content.length > 100 ? '...' : ''}
+│ 📁 *Type:* ${msgType}${mediaType ? ` (${mediaType})` : ''}
+│ 👥 *Group:* ${isGroup ? groupName : 'Private Chat'}
+│ 🕐 *Time:* ${new Date().toLocaleString()}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
+
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
                             
                             await conn.sendMessage(groupJid, { text: notifMsg });
                             console.log(`[AntiDelete] ✅ Notification sent to ${groupJid}`);
@@ -242,18 +235,16 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
                                 null;
                             
                             if (ownerJid) {
-                                const ownerMsg = `╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│  👤 Sender: ${senderName}
-│  📝 Content: ${content}
-│  📁 Type: ${msgType}${mediaType ? ` (${mediaType})` : ''}
-│  👥 Group: ${isGroup ? groupName : 'Private Chat'}
-│  🆔 ID: ${deletedMsgId}
-│  🕐 Time: ${new Date().toLocaleString()}
-│  ━━━━━━━━━━━━━━━◦
-│ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-╰────────────────────○`;
+                                const ownerMsg = `┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ 👤 *Sender:* ${senderName}
+│ 📝 *Content:* ${content}
+│ 📁 *Type:* ${msgType}${mediaType ? ` (${mediaType})` : ''}
+│ 👥 *Group:* ${isGroup ? groupName : 'Private Chat'}
+│ 🆔 *ID:* ${deletedMsgId}
+│ 🕐 *Time:* ${new Date().toLocaleString()}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
+
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
                                 
                                 await conn.sendMessage(ownerJid, { text: ownerMsg });
                                 console.log(`[AntiDelete] ✅ Forwarded to owner`);
@@ -349,7 +340,7 @@ async (xmd, mek, m, { from, reply, text, isOwner, isCreator }) => {
         // 📋 VIEW DELETED MESSAGES
         if (action === 'list' || action === 'view') {
             if (deletedMessages.size === 0) {
-                return reply(`No deleted messages saved yet! 💕`);
+                return reply(`No deleted messages saved yet!`);
             }
             
             let list = `📋 *Deleted Messages* (${deletedMessages.size})\n\n`;
@@ -382,7 +373,7 @@ async (xmd, mek, m, { from, reply, text, isOwner, isCreator }) => {
         
     } catch (error) {
         console.error("Anti-Delete Error:", error);
-        return reply(`Error: ${error.message} 💕`);
+        return reply(`Error: ${error.message}`);
     }
 });
 

@@ -11,14 +11,12 @@ const { xmd } = require('../xmd');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
@@ -47,15 +45,15 @@ xmd({
     try {
         if (!isOwner && !isCreator) return reply(`⛔ Owner only command.`);
 
-        if (!q) return reply(`Usage: .chr https://whatsapp.com/channel/xxxxx/yyyy hello 💕`);
+        if (!q) return reply(`Usage: .chr https://whatsapp.com/channel/xxxxx/yyyy hello`);
 
         const [link, ...textParts] = q.split(' ');
         if (!link.includes("whatsapp.com/channel/")) {
-            return reply("Invalid channel link! 💕");
+            return reply("Invalid channel link!");
         }
 
         const inputText = textParts.join(' ').toLowerCase();
-        if (!inputText) return reply("Please provide text to convert! 💕");
+        if (!inputText) return reply("Please provide text to convert!");
 
         const emoji = inputText
             .split('')
@@ -64,7 +62,7 @@ xmd({
 
         const channelId = link.split('/')[4];
         const messageId = link.split('/')[5];
-        if (!channelId || !messageId) return reply("Invalid link - missing IDs! 💕");
+        if (!channelId || !messageId) return reply("Invalid link - missing IDs!");
 
         const channelMeta = await xmd.newsletterMetadata("invite", channelId);
         await xmd.newsletterReactMessage(channelMeta.id, messageId, emoji);
@@ -77,7 +75,7 @@ xmd({
 
     } catch (e) {
         console.error(e);
-        reply(`Error: ${e.message || "Failed to send reaction"} 💕`);
+        reply(`Error: ${e.message || "Failed to send reaction"}`);
     }
 });
 
@@ -91,15 +89,15 @@ xmd({
     filename: __filename
 }, async (xmd, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply(`Provide channel link!\nExample: .cid https://whatsapp.com/channel/xxxxx 💕`);
+        if (!q) return reply(`Provide channel link!\nExample: .cid https://whatsapp.com/channel/xxxxx`);
 
         const match = q.match(/whatsapp\.com\/channel\/([\w-]+)/);
-        if (!match) return reply("Invalid channel link! 💕");
+        if (!match) return reply("Invalid channel link!");
 
         const inviteId = match[1];
         const metadata = await xmd.newsletterMetadata("invite", inviteId);
 
-        if (!metadata || !metadata.id) return reply("Channel not found! 💕");
+        if (!metadata || !metadata.id) return reply("Channel not found!");
 
         reply(girlBox('📢 CHANNEL INFO', [
             ['🆔', 'ID', metadata.id],
@@ -110,7 +108,7 @@ xmd({
 
     } catch (error) {
         console.error("Channel ID Error:", error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
     }
 });
 

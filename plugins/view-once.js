@@ -73,7 +73,7 @@ async function handleViewOnce(client, mek, m, context) {
         }
 
         if (!isViewOnce || !viewOnceContent) {
-            return reply(`Please reply to a *view once* image/video/audio message! 💕`);
+            return reply(`Please reply to a *view once* image/video/audio message!`);
         }
 
         // ── Get caption ──
@@ -104,7 +104,7 @@ async function handleViewOnce(client, mek, m, context) {
 
         // ── If still no mtype ──
         if (!mtype) {
-            return reply(`Unsupported media type! Please reply to image/video/audio view once. 💕`);
+            return reply(`Unsupported media type! Please reply to image/video/audio view once.`);
         }
 
         // ── Download ──
@@ -149,18 +149,18 @@ async function handleViewOnce(client, mek, m, context) {
         // ── Send processing reaction ──
         await client.sendMessage(from, { react: { text: '', key: mek.key } });
 
-        const DESCRIPTION = config.DESCRIPTION || "𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡";
 
         // ── Build caption ──
-        let captionText = `*View Once Retrieved*\n\n`;
+        let captionText = `┌─── ❖ *𝐕𝐈𝐄𝐖 𝐎𝐍𝐂𝐄 𝐑𝐄𝐓𝐑𝐈𝐄𝐕𝐄𝐃* ❖ ───┐\n`;
 
         if (originalCaption) {
-            captionText += `📝 *Caption:* ${originalCaption}\n`;
+            captionText += `│ 📝 *Caption:* ${originalCaption}\n`;
         }
 
-        captionText += `📁 *Type:* ${mtype.charAt(0).toUpperCase() + mtype.slice(1)}\n`;
-        captionText += `📦 *Size:* ${formatBytes(buffer.length)}\n\n`;
-        captionText += `> *© ${DESCRIPTION}*`;
+        captionText += `│ 📁 *Type:* ${mtype.charAt(0).toUpperCase() + mtype.slice(1)}\n`;
+        captionText += `│ 📦 *Size:* ${formatBytes(buffer.length)}\n`;
+        captionText += `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n`;
+        captionText += `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         let messageContent = {};
         
@@ -168,31 +168,13 @@ async function handleViewOnce(client, mek, m, context) {
             messageContent = {
                 image: buffer,
                 caption: captionText,
-                mimetype: mimetype || 'image/jpeg',
-                contextInfo: {
-                    forwardingScore: 999,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: 'AHMED XMD ',
-                        serverMessageId: 143
-                    }
-                }
+                mimetype: mimetype || 'image/jpeg'
             };
         } else if (mtype === 'video') {
             messageContent = {
                 video: buffer,
                 caption: captionText,
-                mimetype: mimetype || 'video/mp4',
-                contextInfo: {
-                    forwardingScore: 999,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: 'AHMED XMD ',
-                        serverMessageId: 143
-                    }
-                }
+                mimetype: mimetype || 'video/mp4'
             };
         } else if (mtype === 'audio') {
             messageContent = {
@@ -201,7 +183,7 @@ async function handleViewOnce(client, mek, m, context) {
                 ptt: ptt
             };
         } else {
-            return reply(`Unsupported media type: ${mtype} 💕`);
+            return reply(`Unsupported media type: ${mtype}`);
         }
 
         // ── Send to DM ──
@@ -287,20 +269,16 @@ xmd({
     }
 
     if (!isReply) {
-      const helpMsg = `
-╭═══◦══════════════╗
-│  𝗩𝗜𝗘𝗪 𝗢𝗡𝗖𝗘 𝗛𝗘𝗟𝗣 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  👑 Reply to a view once
-│  📸 Image, Video, Audio
-│  Auto-save to DM
-╰═══◦══════════════╝
+      const helpMsg = `┌─── ❖ *𝐕𝐈𝐄𝐖 𝐎𝐍𝐂𝐄 𝐇𝐄𝐋𝐏* ❖ ───┐
+│ 👑 Reply to a view once
+│ 📸 Image, Video, Audio
+│ Auto-save to DM
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 Example:
 .vv (reply to view once)
 
- 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 
-      `;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
       return reply(helpMsg);
     }
 
@@ -310,7 +288,7 @@ Example:
 
   } catch (error) {
     console.error("VV Error:", error);
-    reply(`Error: ${error.message} 💕`);
+    reply(`Error: ${error.message}`);
   }
 });
 
@@ -341,7 +319,7 @@ xmd({
     }
 
     if (!isReply) {
-      return reply(`Reply to a view once message to send to DM! 💕`);
+      return reply(`Reply to a view once message to send to DM!`);
     }
 
     await handleViewOnce(client, mek, m, { 
@@ -350,7 +328,7 @@ xmd({
 
   } catch (error) {
     console.error("VV2 Error:", error);
-    reply(`Error: ${error.message} 💕`);
+    reply(`Error: ${error.message}`);
   }
 });
 
@@ -377,28 +355,23 @@ xmd({
 
     const keywordsList = positiveKeywords.join(', ');
 
-    const msg = `
-╭═══◦══════════════╗
-│  𝗩𝗜𝗘𝗪 𝗢𝗡𝗖𝗘 𝗞𝗘𝗬𝗪𝗢𝗥𝗗𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  📋 Total: ${positiveKeywords.length} keywords
-│  ━━━━━━━━━━━━━━━◦
-│  ${keywordsList}
-╰═══◦══════════════╝
-
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
+    const msg = `┌─── ❖ *𝐕𝐈𝐄𝐖 𝐎𝐍𝐂𝐄 𝐊𝐄𝐘𝐖𝐎𝐑𝐃𝐒* ❖ ───┐
+│ 📋 *Total:* ${positiveKeywords.length} keywords
+│ ${keywordsList}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 📌 Usage:
 • Reply to view once with keyword
 • .vv (reply to view once)
 • .vv2 (send to DM)
-      `;
+
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
     reply(msg);
 
   } catch (error) {
     console.error("VV Keywords Error:", error);
-    reply(`Error: ${error.message} 💕`);
+    reply(`Error: ${error.message}`);
   }
 });
 
@@ -425,13 +398,13 @@ xmd({
     }
 
     if (!text) {
-      return reply(`Please provide a keyword to add!\nExample: .addkeyword beautiful 💕`);
+      return reply(`Please provide a keyword to add!\nExample: .addkeyword beautiful`);
     }
 
     const newKeyword = text.trim().toLowerCase();
     
     if (positiveKeywords.includes(newKeyword)) {
-      return reply(`Keyword "${newKeyword}" already exists! 💕`);
+      return reply(`Keyword "${newKeyword}" already exists!`);
     }
 
     positiveKeywords.push(newKeyword);
@@ -440,7 +413,7 @@ xmd({
 
   } catch (error) {
     console.error("Add Keyword Error:", error);
-    reply(`Error: ${error.message} 💕`);
+    reply(`Error: ${error.message}`);
   }
 });
 
@@ -467,14 +440,14 @@ xmd({
     }
 
     if (!text) {
-      return reply(`Please provide a keyword to remove!\nExample: .removekeyword beautiful 💕`);
+      return reply(`Please provide a keyword to remove!\nExample: .removekeyword beautiful`);
     }
 
     const keywordToRemove = text.trim().toLowerCase();
     const index = positiveKeywords.indexOf(keywordToRemove);
     
     if (index === -1) {
-      return reply(`Keyword "${keywordToRemove}" not found! 💕`);
+      return reply(`Keyword "${keywordToRemove}" not found!`);
     }
 
     positiveKeywords.splice(index, 1);
@@ -483,7 +456,7 @@ xmd({
 
   } catch (error) {
     console.error("Remove Keyword Error:", error);
-    reply(`Error: ${error.message} 💕`);
+    reply(`Error: ${error.message}`);
   }
 });
 

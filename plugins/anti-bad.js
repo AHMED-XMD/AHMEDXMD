@@ -30,14 +30,12 @@ const COOLDOWN_MS = 30000;
 // ========== GIRL BOX HELPER ==========
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
@@ -170,8 +168,8 @@ xmd({
         // ── ADD WORD ──
         if (sub === 'add') {
             const word = args[1]?.toLowerCase();
-            if (!word) return reply('Usage: .antibad add <word> 💕');
-            if (BAD_WORDS.includes(word)) return reply(`"${word}" already in list! 💕`);
+            if (!word) return reply('Usage: .antibad add <word>');
+            if (BAD_WORDS.includes(word)) return reply(`"${word}" already in list!`);
             BAD_WORDS.push(word);
             return reply(girlBox('WORD ADDED', [
                 ['✅', 'Word', `*${word}*`],
@@ -182,9 +180,9 @@ xmd({
         // ── REMOVE WORD ──
         if (sub === 'remove' || sub === 'del') {
             const word = args[1]?.toLowerCase();
-            if (!word) return reply('Usage: .antibad remove <word> 💕');
+            if (!word) return reply('Usage: .antibad remove <word>');
             const idx = BAD_WORDS.indexOf(word);
-            if (idx === -1) return reply(`"${word}" not in list! 💕`);
+            if (idx === -1) return reply(`"${word}" not in list!`);
             BAD_WORDS.splice(idx, 1);
             return reply(girlBox('WORD REMOVED', [
                 ['❌', 'Word', `*${word}*`],
@@ -216,7 +214,7 @@ xmd({
 
     } catch (err) {
         console.error('Anti-Bad Cmd Error:', err.message);
-        reply(`Error: ${err.message || 'Unknown'} 💕`);
+        reply(`Error: ${err.message || 'Unknown'}`);
     }
 });
 

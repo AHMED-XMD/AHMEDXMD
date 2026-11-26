@@ -78,37 +78,24 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
         const ext = isVideo ? 'mp4' : 'mp3';
         const audio = await audioEditor[effect](buffer, ext);
 
-        const caption = `
-┏━━━━━━━━━━━━━━━━━━⊷
-│  ${emoji} ${name} EFFECT ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  ✅ Effect applied
-│  🎵 Audio processed
-╰━━━━━━━━━━━━━━━━━━⊷
+        const caption = `┌─── ❖ *${emoji} ${name} EFFECT* ❖ ───┐
+│ ✅ Effect applied
+│ 🎵 Audio processed
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-        `;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await client.sendMessage(from, {
             audio: audio,
             mimetype: 'audio/mpeg',
-            caption: caption,
-            contextInfo: {
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD',
-                    serverMessageId: 143
-                }
-            }
+            caption: caption
         }, { quoted: fakevCard });
 
         await client.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
         console.error(`${name} effect error:`, error);
-        reply(`Failed to apply ${name} effect.\nError: ${error.message || 'Unknown'} 💕`);
+        reply(`Failed to apply ${name} effect.\nError: ${error.message || 'Unknown'}`);
         await client.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 }
@@ -304,32 +291,28 @@ xmd({
     react: '🎵',
     filename: __filename
 }, async (client, mek, m, { from, reply }) => {
-    const effectsList = `
-╭────────────────────◇
-│  𝗔𝗨𝗗𝗜𝗢 𝗘𝗙𝗙𝗘𝗖𝗧𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  🗣️ .deep - Deep Voice
-│  🌀 .smooth - Smooth
-│  🍔 .fat - Fat Bass
-│  🐿️ .tupai - Tupai
-│  💥 .blown - Blown Out
-│  📻 .radio - Old Radio
-│  🤖 .robot - Robotic
-│  🐿️ .chipmunk - High Pitch
-│  🎶 .nightcore - Nightcore
-│  📢 .earrape - Max Volume
-│  🔊 .bass - Bass Boost
-│  ⏪ .reverse - Reverse
-│  🐌 .slow - Slow Down
-│  ⚡ .fast - Speed Up
-│  👶 .baby - Baby Voice
-│  👹 .demon - Demonic
-╰────────────────────○
+    const effectsList = `┌─── ❖ *𝐀𝐔𝐃𝐈𝐎 𝐄𝐅𝐅𝐄𝐂𝐓𝐒* ❖ ───┐
+│ 🗣️ .deep - Deep Voice
+│ 🌀 .smooth - Smooth
+│ 🍔 .fat - Fat Bass
+│ 🐿️ .tupai - Tupai
+│ 💥 .blown - Blown Out
+│ 📻 .radio - Old Radio
+│ 🤖 .robot - Robotic
+│ 🐿️ .chipmunk - High Pitch
+│ 🎶 .nightcore - Nightcore
+│ 📢 .earrape - Max Volume
+│ 🔊 .bass - Bass Boost
+│ ⏪ .reverse - Reverse
+│ 🐌 .slow - Slow Down
+│ ⚡ .fast - Speed Up
+│ 👶 .baby - Baby Voice
+│ 👹 .demon - Demonic
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 *Usage:*
 • Reply to audio/video: \`.effect\`
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-    `;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
     reply(effectsList);
 });

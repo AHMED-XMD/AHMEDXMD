@@ -67,33 +67,26 @@ xmd({
 
         // ── Build Text ─────────────────────────────────────────
         const text = `
-╭────────────────────◇
-│ AHMED XMD
-│  ㋡━━━━━━━━━━━━━━━㋡
-│ ❦ 👤 User: ${pushName}
-│ ❦ 👑 Owner: ${ownerName}
-│ ❦ ⏰ Time: ${pakTime}
-│ ❦ 📅 Date: ${pakDate}
-│ ❦ ⏳ Uptime: ${uptime}
-│ ❦ 📊 Commands: ${totalCommands}
-│ ❦ 💾 Memory: ${memory} MB
-│ ❦ 🔧 Prefix: ${prefix}
-│ ❦ 🌟 ${greeting}
-╰────────────────────○
+┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ 👤 *User:* ${pushName}
+│ 👑 *Owner:* ${ownerName}
+│ ⏰ *Time:* ${pakTime}
+│ 📅 *Date:* ${pakDate}
+│ ⏳ *Uptime:* ${uptime}
+│ 📊 *Commands:* ${totalCommands}
+│ 💾 *Memory:* ${memory} MB
+│ 🔧 *Prefix:* ${prefix}
+│ 🌟 ${greeting}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
  *Tap a button below for quick actions*
+
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
         `.trim();
 
         // ── Context Info ───────────────────────────────────────
         const contextInfo = {
-            mentionedJid: [m.sender],
-            forwardingScore: 999,
-            isForwarded: true,
-            forwardedNewsletterMessageInfo: {
-                newsletterJid: '120363421767912800@newsletter',
-                newsletterName: 'ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
-                serverMessageId: 143
-            }
+            mentionedJid: [m.sender]
         };
 
         // ── SEND WITH GIFTED-BTNS ─────────────────────────────
@@ -166,21 +159,21 @@ xmd({
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
-                        display_text: ' 🄶🅁🄾🅄🄿 ✌︎㋡',
+                        display_text: '🄶🅁🄾🅄🄿',
                         url: config.GROUP_LINK || 'https://chat.whatsapp.com/IVh7TBHhueX64Gz4TAOdVM'
                     })
                 },
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
-                        display_text: '🎀 🄲🄷🄰🄽🄽🄴🄻 ✌︎㋡',
+                        display_text: '🄲🄷🄰🄽🄽🄴🄻',
                         url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S'
                     })
                 },
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
-                        display_text: '👑 🄾🅆🄽🄴🅁 ✌︎㋡',
+                        display_text: '👑 🄾🅆🄽🄴🅁',
                         url: config.OWNER_LINK || 'https://wa.me/923714628395'
                     })
                 }
@@ -241,19 +234,17 @@ xmd({
             const botName = config.BOT_NAME || "AHMED XMD ";
             
             const fallbackText = `
-╭────────────────────◇
-│ AHMED XMD
-│  ㋡━━━━━━━━━━━━━━━㋡
-│  ⏳ Uptime: ${uptime}
-│  🕰️ Time: ${pakTime}
-│  📊 Commands: ${commands ? commands.length : 0}
-│  📌 Prefix: ${config.PREFIX || '.'}
-╰────────────────────○
+┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ ⏳ *Uptime:* ${uptime}
+│ 🕰️ *Time:* ${pakTime}
+│ 📊 *Commands:* ${commands ? commands.length : 0}
+│ 📌 *Prefix:* ${config.PREFIX || '.'}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
             await reply(fallbackText);
         } catch (fallbackError) {
-            await reply(`🕐 Error loading runtime: ${error.message} 💕`);
+            await reply(`🕐 Error loading runtime: ${error.message}`);
         }
     }
 });

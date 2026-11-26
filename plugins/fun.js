@@ -4,16 +4,28 @@
 const { xmd } = require("../xmd");
 const config = require('../config');
 
+// Serif-bold (the menu's section headers, e.g. 𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎).
+function boldSerif(str) {
+    return [...String(str)]
+        .map((ch) => {
+            const c = ch.codePointAt(0);
+            if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d400 + c - 65);
+            if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d41a + c - 97);
+            if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ce + c - 48);
+            return ch;
+        })
+        .join('');
+}
+
 // Ahmed XMD style formatter
 function xmdStyle(title, value, status) {
-    return `
-*╭─────AHMED XMD──────◇*
-*│❀ 🎮 ${title}:* ${value}
-*│❀ ⚙️ 𝐒𝐭𝐚𝐭𝐮𝐬:* ${status}
-*╰┄─̣┄─̇─̣┄─̇─̣┄─̇─̣┄─̇─̣─̇─̣─᛭*
+    const body = String(value).split('\n').map((line) => `│ ${line}`).join('\n');
+    return `┌─── ❖ *${boldSerif(String(title).toUpperCase())}* ❖ ───┐
+${body}
+│ ⚙️ *Status:* ${status}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-> ${config.DESCRIPTION || 'ᴘᴏᴡᴇʀᴇᴅ ʙʏ AHMED X  🤍'}
-`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
 
 // ============================================
@@ -49,14 +61,14 @@ xmd({
         if (user1 === specialNumber || user2 === specialNumber) {
             compatibilityScore = 1000; // Special case for DEV number
             return await conn.sendMessage(from, {
-                text: ` *Compatibility*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${compatibilityScore}+/1000*\n\n> This is all for fun, don't take it seriously!`,
+                text: `┌─── ❖ *𝐂𝐎𝐌𝐏𝐀𝐓𝐈𝐁𝐈𝐋𝐈𝐓𝐘* ❖ ───┐\n│ 👤 @${user1.split('@')[0]}\n│ 👤 @${user2.split('@')[0]}\n│ 💯 Score: *${compatibilityScore}+/1000*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
                 mentions: [user1, user2]
             }, { quoted: mek });
         }
 
         // Send the compatibility message
         await conn.sendMessage(from, {
-            text: ` *Compatibility*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${compatibilityScore}/1000*\n\n> This is all for fun, don't take it seriously!`,
+            text: `┌─── ❖ *𝐂𝐎𝐌𝐏𝐀𝐓𝐈𝐁𝐈𝐋𝐈𝐓𝐘* ❖ ───┐\n│ 👤 @${user1.split('@')[0]}\n│ 👤 @${user2.split('@')[0]}\n│ 💯 Score: *${compatibilityScore}/1000*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             mentions: [user1, user2]
         }, { quoted: mek });
 
@@ -102,14 +114,14 @@ xmd({
         if (user === specialNumber) {
             auraScore = 999999; // Special case for DEV number
             return await conn.sendMessage(from, {
-                text: `💀 *Aura*\n\n👤 @${user.split('@')[0]}\n\n💯 Score: *${auraScore}+*\n\n> This is all for fun, don't take it seriously!`,
+                text: `┌─── ❖ *𝐀𝐔𝐑𝐀* ❖ ───┐\n│ 👤 @${user.split('@')[0]}\n│ 💯 Score: *${auraScore}+*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
                 mentions: [user]
             }, { quoted: mek });
         }
 
         // Send the aura message
         await conn.sendMessage(from, {
-            text: `💀 *Aura*\n\n👤 @${user.split('@')[0]}\n\n💯 Score: *${auraScore}/1000*\n\n> This is all for fun, don't take it seriously!`,
+            text: `┌─── ❖ *𝐀𝐔𝐑𝐀* ❖ ───┐\n│ 👤 @${user.split('@')[0]}\n│ 💯 Score: *${auraScore}/1000*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             mentions: [user]
         }, { quoted: mek });
 
@@ -216,7 +228,7 @@ xmd({
         let target = `@${mentionedUser.split("@")[0]}`;
 
         // Sending the roast message with the mentioned user
-        let message = `🔥 *Roast*\n\n${target}\n\n📝 *Message:* ${randomRoast}\n\n> This is all for fun, don't take it seriously!`;
+        let message = `┌─── ❖ *𝐑𝐎𝐀𝐒𝐓* ❖ ───┐\n│ ${target}\n│ 📝 *Message:* ${randomRoast}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
         await conn.sendMessage(from, {
             text: message,
             mentions: [mek.sender, mentionedUser]
@@ -328,8 +340,8 @@ xmd({
         let target = mentionedUser ? `@${mentionedUser.split("@")[0]}` : "";
 
         let message = mentionedUser
-            ? `😊 *Compliment*\n\n${target}\n\n📝 *Message:* ${randomCompliment}\n\n> Spread kindness!`
-            : `${sender}, you forgot to tag someone! But here's a compliment for you:\n\n📝 *Message:* ${randomCompliment}`;
+            ? `┌─── ❖ *𝐂𝐎𝐌𝐏𝐋𝐈𝐌𝐄𝐍𝐓* ❖ ───┐\n│ ${target}\n│ 📝 *Message:* ${randomCompliment}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> Spread kindness!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+            : `┌─── ❖ *𝐂𝐎𝐌𝐏𝐋𝐈𝐌𝐄𝐍𝐓* ❖ ───┐\n│ ${sender}, you forgot to tag someone! But here's a compliment for you:\n│ 📝 *Message:* ${randomCompliment}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await conn.sendMessage(from, {
             text: message,
@@ -379,7 +391,7 @@ xmd({
 
         let loveMessage = messages.find(msg => lovePercent >= msg.range[0] && lovePercent <= msg.range[1]).text;
 
-        let message = `❤️ *Love Test*\n\n👤 @${user1.split('@')[0]}\n👤 @${user2.split('@')[0]}\n\n💯 Score: *${lovePercent}%*\n📝 ${loveMessage}\n\n> This is all for fun, don't take it seriously!`;
+        let message = `┌─── ❖ *𝐋𝐎𝐕𝐄 𝐓𝐄𝐒𝐓* ❖ ───┐\n│ 👤 @${user1.split('@')[0]}\n│ 👤 @${user2.split('@')[0]}\n│ 💯 Score: *${lovePercent}%*\n│ 📝 ${loveMessage}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await conn.sendMessage(from, {
             text: message,
@@ -460,7 +472,7 @@ xmd({
         // Convert the input text into emoji form
         let emojiText = text.toLowerCase().split("").map(char => emojiMapping[char] || char).join(" ");
 
-        let message = `🙂 *Emoji Text*\n\n📝 *Original:* ${text}\n\n🎨 *Converted:*\n${emojiText}`;
+        let message = `┌─── ❖ *𝐄𝐌𝐎𝐉𝐈 𝐓𝐄𝐗𝐓* ❖ ───┐\n│ 📝 *Original:* ${text}\n│ 🎨 *Converted:*\n│ ${emojiText}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await conn.sendMessage(from, {
             text: message

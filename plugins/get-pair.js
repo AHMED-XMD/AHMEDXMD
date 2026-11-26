@@ -30,7 +30,7 @@ xmd({
             : senderNumber.replace(/[^0-9]/g, "");
 
         if (!number || number.length < 10 || number.length > 15) {
-            return reply("Invalid number.\n\nExample:\n.pair 923001234567 💕");
+            return reply("Invalid number.\n\nExample:\n.pair 923001234567");
         }
 
         // ═══════════════════════════════════════════
@@ -60,17 +60,17 @@ xmd({
         // ═══════════════════════════════════════════
 
         if (isConnected) {
-            const connectedMsg = `╭────────────────────◇
-│  ✅ 𝗔𝗟𝗥𝗘𝗔𝗗𝗬 𝗖𝗢𝗡𝗡𝗘𝗖𝗧𝗘𝗗 ✅ 
-│  ◦━━━━━━━━━━━━━━━◦
-│ ♡⪼ 📱 Number: ${number}
-│ ♡⪼ 🔗 Status: Connected
-│ ♡⪼ ⏰ Since: ${connectionTime}
-│ ♡⪼ ⏳ Uptime: ${uptime}s
-│ ♡⪼ 💡 Use "Disconnect" to reset
-╰────────────────────○
+            const connectedMsg = `┌─── ❖ *𝐀𝐋𝐑𝐄𝐀𝐃𝐘 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃* ❖ ───┐
+│ 📱 *Number:* ${number}
+│ 🔗 *Status:* Connected
+│ ⏰ *Since:* ${connectionTime}
+│ ⏳ *Uptime:* ${uptime}s
+│ 💡 Use "Disconnect" to reset
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
- *Tap "Disconnect" to remove this session and pair again*`;
+*Tap "Disconnect" to remove this session and pair again*
+
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
             await xmd.sendMessage(from, {
                 image: { url: PAIR_IMAGE },
@@ -123,22 +123,20 @@ xmd({
             "Initializing pairing request...",
             " Connecting to WhatsApp servers...",
             "✨ Generating secure pairing code...",
-            "🎀 Almost there...",
-            "💕 Finalizing your pairing code..."
+            "Almost there...",
+            "Finalizing your pairing code..."
         ];
 
         // ── Send initial image + message ──
         const initialMsg = await xmd.sendMessage(from, {
             image: { url: PAIR_IMAGE },
-            caption: `╭═══◦══════════════╗
-│  𝗣𝗔𝗜𝗥𝗜𝗡𝗚 𝗜𝗡 𝗣𝗥𝗢𝗚𝗥𝗘𝗦𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  ⏳ ${loadingMessages[0]}
-│  📱 Number: ${number}
-│  🔄 Please wait...
-╰═══◦══════════════╝
+            caption: `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒* ❖ ───┐
+│ ⏳ ${loadingMessages[0]}
+│ 📱 *Number:* ${number}
+│ 🔄 Please wait...
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 ${config.BOT_NAME || 'AHMED XMD'}`,
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             contextInfo: {
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
@@ -150,15 +148,13 @@ xmd({
         let currentIndex = 0;
         const updateInterval = setInterval(async () => {
             if (currentIndex < loadingMessages.length) {
-                const updatedCaption = `╭═══◦══════════════╗
-│  𝗣𝗔𝗜𝗥𝗜𝗡𝗚 𝗜𝗡 𝗣𝗥𝗢𝗚𝗥𝗘𝗦𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  ⏳ ${loadingMessages[currentIndex]}
-│  📱 Number: ${number}
-│  🔄 Processing...
-╰═══◦══════════════╝
+                const updatedCaption = `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒* ❖ ───┐
+│ ⏳ ${loadingMessages[currentIndex]}
+│ 📱 *Number:* ${number}
+│ 🔄 Processing...
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 ${config.BOT_NAME || 'AHMED XMD'}`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
                 try {
                     await xmd.sendMessage(from, {
@@ -208,15 +204,13 @@ xmd({
             }
 
             if (!code) {
-                const errorCaption = `╭═══◦══════════════╗
-│  ❌ 𝗣𝗔𝗜𝗥𝗜𝗡𝗚 𝗙𝗔𝗜𝗟𝗘𝗗 ❌ ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  ❌ ${res.data?.message || 'No code received from API'}
-│  📱 Number: ${number}
-│  🔄 Please try again later
-╰═══◦══════════════╝
+                const errorCaption = `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐅𝐀𝐈𝐋𝐄𝐃* ❖ ───┐
+│ ❌ ${res.data?.message || 'No code received from API'}
+│ 📱 *Number:* ${number}
+│ 🔄 Please try again later
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 ${config.BOT_NAME || 'AHMED XMD'}`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
                 try {
                     await xmd.sendMessage(from, {
@@ -239,13 +233,11 @@ xmd({
             // 🎀 FINAL SUCCESS MESSAGE WITH IMAGE
             // ═══════════════════════════════════════════
 
-            const finalCaption = `╭────────────────────◇
-│  ✅ 𝗣𝗔𝗜𝗥𝗜𝗡𝗚 𝗦𝗨𝗖𝗖𝗘𝗦𝗦𝗙𝗨𝗟𝗟𝗬 ✅
-│  ◦━━━━━━━━━━━━━━━◦
-│ ♡⪼  🔑 Code: *${code}*
-│ ♡⪼ 📱 Number: ${number}
-│ ♡⪼ ✅ Ready to use!
-╰────────────────────○
+            const finalCaption = `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐒𝐔𝐂𝐂𝐄𝐒𝐒𝐅𝐔𝐋𝐋𝐘* ❖ ───┐
+│ 🔑 *Code:* *${code}*
+│ 📱 *Number:* ${number}
+│ ✅ Ready to use!
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
@@ -311,15 +303,13 @@ xmd({
             
             console.error('[Pair] API Error:', apiError.message);
             
-            const errorCaption = `╭═══◦══════════════╗
-│  ❌ 𝗣𝗔𝗜𝗥𝗜𝗡𝗚 𝗙𝗔𝗜𝗟𝗘𝗗 ❌ ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  ❌ ${apiError.response?.data?.message || apiError.message || 'API connection failed'}
-│  📱 Number: ${number}
-│  🔄 Please try again later
-╰═══◦══════════════╝
+            const errorCaption = `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐅𝐀𝐈𝐋𝐄𝐃* ❖ ───┐
+│ ❌ ${apiError.response?.data?.message || apiError.message || 'API connection failed'}
+│ 📱 *Number:* ${number}
+│ 🔄 Please try again later
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 ${config.BOT_NAME || 'AHMED XMD'}`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
             try {
                 await xmd.sendMessage(from, {

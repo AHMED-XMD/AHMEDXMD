@@ -65,20 +65,16 @@ async (xmd, mek, m, { from, reply, text, pushname }) => {
         if (!text) {
             return reply(`*Movie Downloader*
 
-╭═══◦══════════════╗
-│  🎬 𝗛𝗢𝗪 𝗧𝗢 𝗨𝗦𝗘 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  1️⃣ \`.movietrailer Avenger\`
-│  2️⃣ \`.filmtrailer 2026\`
-│  ━━━━━━━━━━━━━━━◦
-│  📌 After results, reply:
-│  ¹ - First Movie Trailer 
-│  ² - Second Movie Trailer 
-│  ━━━━━━━━━━━━━━━◦
-│  📌 Movie will be sent as *DOCUMENT*
-╰═══◦══════════════╝
+┌─── ❖ *𝐇𝐎𝐖 𝐓𝐎 𝐔𝐒𝐄* ❖ ───┐
+│ 1️⃣ \`.movietrailer Avenger\`
+│ 2️⃣ \`.filmtrailer 2026\`
+│ 📌 After results, reply:
+│ ¹ - First Movie Trailer 
+│ ² - Second Movie Trailer 
+│ 📌 Movie will be sent as *DOCUMENT*
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
- 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 `);
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`);
         }
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -88,24 +84,24 @@ async (xmd, mek, m, { from, reply, text, pushname }) => {
         const searchResults = await yts(text + ' movie trailer');
 
         if (!searchResults || !searchResults.videos || searchResults.videos.length === 0) {
-            return reply(`No movies found for *"${text}"*! 💕\n\nTry different keywords.`);
+            return reply(`No movies found for *"${text}"*!\n\nTry different keywords.`);
         }
 
         // 🔥 Show results (max 10)
         const movieList = searchResults.videos.slice(0, 10);
-        let listText = `*Search Results for: ${text}*\n╭═══◦══════════════╗\n`;
+        let listText = `*Search Results for: ${text}*\n┌─── ❖ *𝐒𝐄𝐀𝐑𝐂𝐇 𝐑𝐄𝐒𝐔𝐋𝐓𝐒* ❖ ───┐\n`;
 
         movieList.forEach((movie, index) => {
-            const emoji = ['', '', '✨', '🎀', '💕', '💝', '🌺', '🦋', '👑', '💗'][index] || '🎬';
-            listText += `│  ${emoji} *${index + 1}.* ${movie.title}\n`;
-            listText += `│     ⭐ ${movie.views || 'N/A'}\n`;
+            const emoji = ['', '', '✨', '🎥', '🎬', '💝', '🌺', '🦋', '👑', '💗'][index] || '🎬';
+            listText += `│ ${emoji} *${index + 1}.* ${movie.title}\n`;
+            listText += `│ ⭐ ${movie.views || 'N/A'}\n`;
         });
 
-        listText += `╰═══◦══════════════╝
+        listText += `└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUMENT!
 
- 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 `;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         const sentMsg = await xmd.sendMessage(from, {
             image: { url: 'https://files.catbox.moe/bzgjf6.jpg' },
@@ -116,7 +112,7 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         const replyMsg = await waitForReply(xmd, from, sentMsg.key.id, 60000);
 
         if (!replyMsg) {
-            return reply(`Timeout! Please search again. 💕`);
+            return reply(`Timeout! Please search again.`);
         }
 
         const replyText = replyMsg.message.conversation || 
@@ -124,7 +120,7 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         const num = parseInt(replyText.trim());
 
         if (isNaN(num) || num < 1 || num > movieList.length) {
-            return reply(`Invalid number! Please reply with 1-${movieList.length}. 💕`);
+            return reply(`Invalid number! Please reply with 1-${movieList.length}.`);
         }
 
         const selectedMovie = movieList[num - 1];
@@ -136,14 +132,12 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         const apiUrl = `${BASE}/download/ytmp4?url=${encodeURIComponent(selectedMovie.url)}`;
         
         const dlMsg = await xmd.sendMessage(from, {
-            text: `╭═══◦══════════════╗
-│  📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗜𝗡𝗚 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  🎬 ${selectedMovie.title.substring(0, 30)}...
-│  ⏳ Processing...
-╰═══◦══════════════╝
+            text: `┌─── ❖ *📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃𝐈𝐍𝐆* ❖ ───┐
+│ 🎬 ${selectedMovie.title.substring(0, 30)}...
+│ ⏳ Processing...
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         }, { quoted: replyMsg });
 
         const { data } = await axios.get(apiUrl, { timeout: 60000 });
@@ -157,7 +151,7 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
 
         if (!downloadUrl) {
             await xmd.sendMessage(from, { delete: dlMsg.key });
-            return reply(`Could not retrieve download link! 💕`);
+            return reply(`Could not retrieve download link!`);
         }
 
         // 🔥 Download file
@@ -172,7 +166,7 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
 
         if (!response.data) {
             await xmd.sendMessage(from, { delete: dlMsg.key });
-            return reply(`Failed to download movie! 💕`);
+            return reply(`Failed to download movie!`);
         }
 
         const fileBuffer = Buffer.from(response.data);
@@ -182,32 +176,20 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         await xmd.sendMessage(from, { delete: dlMsg.key });
 
         // 🔥 Send as DOCUMENT
-        const docCaption = `╭═══◦══════════════╗
-│  ✅ 𝗠𝗢𝗩𝗜𝗘 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  🎬 ${selectedMovie.title.substring(0, 40)}
-│  💾 ${fileSize} MB
-│  📄 Sent as Document
-│  👑 By AHMED XMD
-╰═══◦══════════════╝
+        const docCaption = `┌─── ❖ *✅ 𝐌𝐎𝐕𝐈𝐄 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃𝐄𝐃* ❖ ───┐
+│ 🎬 ${selectedMovie.title.substring(0, 40)}
+│ 💾 ${fileSize} MB
+│ 📄 Sent as Document
+│ 👑 By AHMED XMD
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await xmd.sendMessage(from, {
             document: fileBuffer,
             mimetype: "video/mp4",
             fileName: fileName,
-            caption: docCaption,
-            contextInfo: {
-                mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD ',
-                    serverMessageId: 143
-                }
-            }
+            caption: docCaption
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: replyMsg.key } });
@@ -216,10 +198,10 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
         console.error('Movie Error:', err);
         
         if (err.code === 'ECONNABORTED' || err.message.includes('timeout')) {
-            return reply("⏳ API timeout. Please try again later. 💕");
+            return reply("⏳ API timeout. Please try again later.");
         }
 
-        reply(`Movie download failed: ${err.message || 'Unknown error'} 💕`);
+        reply(`Movie download failed: ${err.message || 'Unknown error'}`);
     }
 });
 

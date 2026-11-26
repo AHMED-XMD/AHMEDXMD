@@ -16,14 +16,12 @@ const config = require('../settings');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
@@ -163,7 +161,7 @@ xmd({
 
     } catch (error) {
         console.error('Inspect Error:', error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -195,7 +193,7 @@ xmd({
         }
 
         if (!isReply || !quoted) {
-            return reply(`Reply to a message with .msgtype 💕`);
+            return reply(`Reply to a message with .msgtype`);
         }
 
         const quotedMsg = quoted.msg || quoted;
@@ -239,7 +237,7 @@ xmd({
 
     } catch (error) {
         console.error('MsgType Error:', error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
     }
 });
 

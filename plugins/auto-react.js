@@ -14,14 +14,12 @@ const path = require('path');
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
@@ -86,7 +84,7 @@ xmd({
 
     } catch (e) {
         console.error("Auto React Error:", e);
-        reply(`Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 

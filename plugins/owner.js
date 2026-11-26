@@ -44,14 +44,12 @@ xmd({
         const botName = config.BOT_NAME || "AHMED XMD ";
 
         const text = `
-╭═══◦══════════════╗
-│  👑 𝗗𝗘𝗩𝗘𝗟𝗢𝗣𝗘𝗥 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  🤖 Bot: ${botName}
-│  👤 Name: ${DEV_INFO.name}
-│  📱 Contact: ${DEV_INFO.number}
-│  ⏳ Uptime: ${uptime}
-╰═══◦══════════════╝
+┌─── ❖ *👑 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑* ❖ ───┐
+│ 🤖 *Bot:* ${botName}
+│ 👤 *Name:* ${DEV_INFO.name}
+│ 📱 *Contact:* ${DEV_INFO.number}
+│ ⏳ *Uptime:* ${uptime}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
  *Contact Developer:*
 wa.me/${DEV_INFO.number}
@@ -68,7 +66,7 @@ ${DEV_INFO.github}
  *Website:*
 ${DEV_INFO.website}
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
         `.trim();
 
         // ── Send with Buttons ──
@@ -86,7 +84,7 @@ ${DEV_INFO.website}
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
-                        display_text: '🎀 CHANNEL',
+                        display_text: '📢 CHANNEL',
                         url: DEV_INFO.channel
                     })
                 },
@@ -131,7 +129,7 @@ xmd({
     react: "🔄",
     filename: __filename
 }, async (xmd, mek, m, { from, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!* 💕\n\nOnly owner can use this command.");
+    if (!isOwner) return reply("*Access Denied!*\n\nOnly owner can use this command.");
 
     await reply("🔄 *Restarting bot...* Please wait!");
     await sleep(2000);

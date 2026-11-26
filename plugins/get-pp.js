@@ -70,7 +70,7 @@ async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRepl
                     target = `${input}@s.whatsapp.net`;
                     displayNumber = `+${input}`;
                 } else {
-                    return reply(`Invalid number. Use format: 923051234567 or +923051234567 💕`);
+                    return reply(`Invalid number. Use format: 923051234567 or +923051234567`);
                 }
             }
         }
@@ -111,7 +111,7 @@ async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRepl
                 const participantJid = target.includes('@') ? target : `${target}@s.whatsapp.net`;
                 ppUrl = await xmd.profilePictureUrl(participantJid, 'image');
             } catch (e2) {
-                return reply(`No profile picture found for *${displayName}* ${displayNumber ? `(${displayNumber})` : ''} 💕`);
+                return reply(`No profile picture found for *${displayName}* ${displayNumber ? `(${displayNumber})` : ''}`);
             }
         }
 
@@ -120,30 +120,18 @@ async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRepl
         // ============================================
 
         const caption = `
-╭═══◦══════════════╗
-│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗣𝗜𝗖𝗧𝗨𝗥𝗘 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-${displayName && displayName !== 'Unknown' ? `│  👤 *Name:* ${displayName}` : ''}
-${displayNumber ? `│  📱 *Number:* ${displayNumber}` : ''}
-│  👑 Saved by AHMED XMD
-╰═══◦══════════════╝
+┌─── ❖ *𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐈𝐂𝐓𝐔𝐑𝐄* ❖ ───┐
+${displayName && displayName !== 'Unknown' ? `│ 👤 *Name:* ${displayName}` : ''}
+${displayNumber ? `│ 📱 *Number:* ${displayNumber}` : ''}
+│ 👑 Saved by AHMED XMD
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         // ── Send PP ──
         await xmd.sendMessage(from, {
             image: { url: ppUrl },
-            caption: caption,
-            contextInfo: {
-                mentionedJid: [target],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD ',
-                    serverMessageId: 143
-                }
-            }
+            caption: caption
         }, { quoted: fakevCard });
 
         // ── Reaction ──
@@ -153,7 +141,7 @@ ${displayNumber ? `│  📱 *Number:* ${displayNumber}` : ''}
 
     } catch (err) {
         console.error('GetPP Error:', err);
-        reply(`Failed to fetch profile picture.\nError: ${err.message || 'Unknown error'} 💕`);
+        reply(`Failed to fetch profile picture.\nError: ${err.message || 'Unknown error'}`);
     }
 });
 
@@ -171,7 +159,7 @@ xmd({
 async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) => {
     try {
         if (!isGroup) {
-            return reply(`This command only works in groups! 💕`);
+            return reply(`This command only works in groups!`);
         }
 
         // ── Only owner can use ──
@@ -201,19 +189,17 @@ async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) 
         }
 
         if (count === 0) {
-            return reply(`No profile pictures found in this group! 💕`);
+            return reply(`No profile pictures found in this group!`);
         }
 
         const caption = `
-╭═══◦══════════════╗
-│  𝗚𝗥𝗢𝗨𝗣 𝗣𝗥𝗢𝗙𝗜𝗟𝗘𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  👥 ${groupName || 'Group'}
-│  📸 ${count}/${total} members
-│  👑 Saved by AHMED XMD
-╰═══◦══════════════╝
+┌─── ❖ *𝐆𝐑𝐎𝐔𝐏 𝐏𝐑𝐎𝐅𝐈𝐋𝐄𝐒* ❖ ───┐
+│ 👥 ${groupName || 'Group'}
+│ 📸 ${count}/${total} members
+│ 👑 Saved by AHMED XMD
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         const ppText = `GROUP PPs - ${groupName || 'Group'}\n\n${ppList}`;
         
@@ -230,7 +216,7 @@ async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) 
 
     } catch (err) {
         console.error('AllPP Error:', err);
-        reply(`Error: ${err.message} 💕`);
+        reply(`Error: ${err.message}`);
     }
 });
 
@@ -275,19 +261,17 @@ async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, qu
         try {
             ppUrl = await xmd.profilePictureUrl(target, 'image');
         } catch (e) {
-            return reply(`No profile picture found! 💕`);
+            return reply(`No profile picture found!`);
         }
 
         const caption = `
-╭═══◦══════════════╗
-│  𝗣𝗥𝗢𝗙𝗜𝗟𝗘 𝗦𝗔𝗩𝗘𝗗 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  💾 Saved to gallery
-│  👤 ${displayName}
-│  👑 By AHMED XMD
-╰═══◦══════════════╝
+┌─── ❖ *𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐒𝐀𝐕𝐄𝐃* ❖ ───┐
+│ 💾 Saved to gallery
+│ 👤 ${displayName}
+│ 👑 By AHMED XMD
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await xmd.sendMessage(from, {
             image: { url: ppUrl },
@@ -300,7 +284,7 @@ async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, qu
 
     } catch (err) {
         console.error('SavePP Error:', err);
-        reply(`Error: ${err.message} 💕`);
+        reply(`Error: ${err.message}`);
     }
 });
 

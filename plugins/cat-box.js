@@ -26,14 +26,11 @@ const API_BASE = 'https://apis.davidcyriltech.my.id/uploader/catbox';
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+    return `┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
@@ -95,7 +92,7 @@ xmd({
                           quotedMsg?.stickerMessage;
 
         if (!isImage && !isVideo && !isAudio && !isDocument && !isSticker) {
-            return reply(`Please reply to an image, video, audio, document, or sticker! 💕`);
+            return reply(`Please reply to an image, video, audio, document, or sticker!`);
         }
 
         // ── Get filename ──
@@ -140,11 +137,11 @@ xmd({
 
         } catch (e) {
             console.error('[Upload] Download error:', e.message);
-            return reply(`Failed to download media: ${e.message} 💕`);
+            return reply(`Failed to download media: ${e.message}`);
         }
 
         if (!buffer || buffer.length === 0) {
-            return reply(`Failed to download media! 💕`);
+            return reply(`Failed to download media!`);
         }
 
         // ── Send waiting message ──
@@ -174,7 +171,7 @@ xmd({
             const data = response.data;
 
             if (!data.success || !data.url) {
-                return reply(`Upload failed: ${data.message || 'Unknown error'} 💕`);
+                return reply(`Upload failed: ${data.message || 'Unknown error'}`);
             }
 
             const uploadUrl = data.url;
@@ -234,17 +231,17 @@ xmd({
             console.error('[Upload] Upload error:', uploadError.message);
             
             if (uploadError.response?.status === 413) {
-                return reply(`File too large! Max size limit exceeded. 💕`);
+                return reply(`File too large! Max size limit exceeded.`);
             } else if (uploadError.code === 'ECONNABORTED') {
-                return reply(`Upload timeout! Please try again. 💕`);
+                return reply(`Upload timeout! Please try again.`);
             } else {
-                return reply(`Upload failed: ${uploadError.message} 💕`);
+                return reply(`Upload failed: ${uploadError.message}`);
             }
         }
 
     } catch (error) {
         console.error('Upload Error:', error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -274,7 +271,7 @@ xmd({
         // ── Validate URL ──
         const url = text.trim();
         if (!url.match(/^https?:\/\/.+/i)) {
-            return reply(`Invalid URL! Please provide a valid file URL. 💕`);
+            return reply(`Invalid URL! Please provide a valid file URL.`);
         }
 
         // ── Loading ──
@@ -317,7 +314,7 @@ xmd({
         const data = response.data;
 
         if (!data.success || !data.url) {
-            return reply(`Upload failed: ${data.message || 'Unknown error'} 💕`);
+            return reply(`Upload failed: ${data.message || 'Unknown error'}`);
         }
 
         const uploadUrl = data.url;
@@ -354,11 +351,11 @@ xmd({
         console.error('UploadURL Error:', error);
         
         if (error.code === 'ECONNABORTED') {
-            reply(`Download timeout! Please try again. 💕`);
+            reply(`Download timeout! Please try again.`);
         } else if (error.response?.status === 404) {
-            reply(`File not found at the provided URL! 💕`);
+            reply(`File not found at the provided URL!`);
         } else {
-            reply(`Error: ${error.message} 💕`);
+            reply(`Error: ${error.message}`);
         }
         
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });

@@ -16,16 +16,23 @@ const { fakevCard } = require('../lib/fakevCard');
 // 🎀 GIRL STYLE HELPERS
 // ============================================
 
+function boldSerif(str) {
+    const A = 0x1d400, a = 0x1d41a, n = 0x1d7ce;
+    return String(str).replace(/[A-Za-z0-9]/g, (c) => {
+        if (c >= 'A' && c <= 'Z') return String.fromCodePoint(A + c.charCodeAt(0) - 65);
+        if (c >= 'a' && c <= 'z') return String.fromCodePoint(a + c.charCodeAt(0) - 97);
+        return String.fromCodePoint(n + c.charCodeAt(0) - 48);
+    });
+}
+
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${boldSerif(title)}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;

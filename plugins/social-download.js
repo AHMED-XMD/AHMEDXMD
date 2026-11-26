@@ -17,16 +17,23 @@ const config = require('../config');
 // ============================================
 const API_URL = 'https://arslan-apis.zone.id/download/mfire';
 
+function boldSerif(str) {
+    const A = 0x1d400, a = 0x1d41a, n = 0x1d7ce;
+    return String(str).replace(/[A-Za-z0-9]/g, (c) => {
+        if (c >= 'A' && c <= 'Z') return String.fromCodePoint(A + c.charCodeAt(0) - 65);
+        if (c >= 'a' && c <= 'z') return String.fromCodePoint(a + c.charCodeAt(0) - 97);
+        return String.fromCodePoint(n + c.charCodeAt(0) - 48);
+    });
+}
+
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${boldSerif(title)}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
@@ -65,64 +72,46 @@ xmd({
             }
         });
 
-        // New Facebook Downloader API
-        const api =
-            `https://arslan-apis-v2.vercel.app/download/fbdown?url=${encodeURIComponent(q)}`;
-
-        const { data } = await axios.get(api, {
-            timeout: 60000,
-            headers: {
-                "User-Agent": "Mozilla/5.0"
+        // X CASPER Facebook API (fb.xcasper.space) — /scrape-best
+        const { data } = await axios.get(
+            `https://fb.xcasper.space/scrape-best?url=${encodeURIComponent(q)}`,
+            {
+                timeout: 60000,
+                headers: {
+                    "User-Agent": "Mozilla/5.0"
+                }
             }
-        });
+        );
 
-        // API response check
-        if (
-            !data ||
-            data.status !== true ||
-            !data.result ||
-            data.result.status !== true
-        ) {
-            return reply(
-                "Facebook video fetching Error"
-            );
-        }
-
-        const result = data.result;
-        const download = result.download || {};
-        const metadata = result.metadata || {};
-
-        // Prefer HD, fallback to SD, then 480p
+        const links = (data && data.links) || [];
         const videoUrl =
-            download.hd ||
-            download.sd ||
-            download.p480 ||
+            (data && data.chosen) ||
+            (links[0] && links[0].url) ||
             null;
 
-        // No download URL
-        if (!videoUrl) {
+        // API response check
+        if (!data || data.success !== true || !videoUrl) {
             return reply(
-                "Could not find a download link for that Facebook video"
+                `┌─── ❖ *${boldSerif('FACEBOOK VIDEO')}* ❖ ───┐\n` +
+                `│ ❌ *Status:* Download failed\n` +
+                `│ 💡 *Note:* The video could not be fetched. It may be private or removed.\n` +
+                `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n` +
+                `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
             );
         }
 
-        // Quality detect
-        let quality = "SD";
-
-        if (download.hd && videoUrl === download.hd) {
-            quality = "720p HD";
-        } else if (download.p480 && videoUrl === download.p480) {
-            quality = "480p";
-        } else if (download.sd && videoUrl === download.sd) {
-            quality = "360p SD";
-        }
+        const chosenLink = links.find(l => l.url === videoUrl) || links[0] || {};
+        const quality = chosenLink.quality || chosenLink.label || "HD";
+        const title = data.title || "Facebook Video";
+        const duration = data.duration || "N/A";
 
         // Caption
         const caption =
-            `*Facebook Video*\n\n` +
-            `🎬 *Quality:* ${quality}\n` +
-            `⏱ *Duration:* ${metadata.duration || "N/A"}\n\n` +
-            `👑 *Powered by AHMED XMD*`;
+            `┌─── ❖ *${boldSerif('FACEBOOK VIDEO')}* ❖ ───┐\n` +
+            `│ 🎬 *Quality:* ${quality}\n` +
+            `│ ⏱ *Duration:* ${duration}\n` +
+            `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n` +
+            `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         // Send video
         await xmd.sendMessage(
@@ -137,15 +126,10 @@ xmd({
                 contextInfo: {
                     externalAdReply: {
                         title:
-                            metadata.title ||
-                            "Facebook Video",
+                            title,
 
                         body:
                             "Facebook Downloader",
-
-                        thumbnailUrl:
-                            metadata.thumbnail ||
-                            undefined,
 
                         mediaType: 1,
                         renderLargerThumbnail: true
@@ -172,7 +156,11 @@ xmd({
         );
 
         return reply(
-            "Something went wrong, please try again in a little while"
+            `┌─── ❖ *${boldSerif('FACEBOOK VIDEO')}* ❖ ───┐\n` +
+            `│ ❌ *Status:* Download failed\n` +
+            `│ 💡 *Note:* Please try again in a moment.\n` +
+            `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n` +
+            `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         );
     }
 });
@@ -206,7 +194,7 @@ xmd({
         for (const item of response.data.data) {
             await xmd.sendMessage(from, {
                 [item.type === 'video' ? 'video' : 'image']: { url: item.url },
-                caption: `╭═══◦══════════════╗\n| *Instagram Downloader*\n| ◦━━━━━━━━━━━━━━━◦\n| 👑 Powered by AHMED XMD\n╰═══◦══════════════╝`
+                caption: `┌─── ❖ *${boldSerif('INSTAGRAM DOWNLOADER')}* ❖ ───┐\n│ 👑 *Powered by:* AHMED XMD\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
             }, { quoted: fakevCard });
         }
 
@@ -257,7 +245,7 @@ xmd({
 
         await xmd.sendMessage(from, {
             video: videoBuffer,
-            caption: `*Instagram Downloader*\n\n👑 Powered by AHMED XMD`
+            caption: `┌─── ❖ *${boldSerif('INSTAGRAM DOWNLOADER')}* ❖ ───┐\n│ 👑 *Powered by:* AHMED XMD\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -310,7 +298,7 @@ xmd({
 
         await xmd.sendMessage(from, {
             video: { url: videoUrl },
-            caption: `*Instagram Reel Downloader*\n👤 *Author:* ${author}\n💬 *Caption:* ${caption}\n❤️ *Likes:* ${likes} | 💭 *Comments:* ${comments}\n\n👑 Powered by AHMED XMD`
+            caption: `┌─── ❖ *${boldSerif('INSTAGRAM REEL DOWNLOADER')}* ❖ ───┐\n│ 👤 *Author:* ${author}\n│ 💬 *Caption:* ${caption}\n│ ❤️ *Likes:* ${likes} | 💭 *Comments:* ${comments}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -350,7 +338,7 @@ xmd({
 
         await xmd.sendMessage(from, {
             video: { url: url },
-            caption: `*Instagram Downloader*\n\n👑 Powered by AHMED XMD`,
+            caption: `┌─── ❖ *${boldSerif('INSTAGRAM DOWNLOADER')}* ❖ ───┐\n│ 👑 *Powered by:* AHMED XMD\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             contextInfo: { mentionedJid: [m.sender] }
         }, { quoted: fakevCard });
 
@@ -380,18 +368,26 @@ xmd({
 
         await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
-        const apiUrl = `https://api.nexoracle.com/downloader/tiktok-nowm?apikey=free_key@maher_apis&url=${encodeURIComponent(tiktokUrl)}`;
+        const apiUrl = `https://downloader.silvatechs.com/api/public/download?url=${encodeURIComponent(tiktokUrl)}&format=mp4`;
         const response = await axios.get(apiUrl);
 
-        if (!response.data || response.data.status !== 200 || !response.data.result) {
+        const result = response.data && response.data.result;
+        if (!response.data || response.data.status !== true || !result || !result.download_url) {
             return reply('Unable to fetch the video. Please check the URL and try again.');
         }
 
-        const { title, thumbnail, author, metrics, url } = response.data.result;
+        if (result.type && result.type !== 'video') {
+            return reply('That link did not return a video.');
+        }
 
-        await reply(`Downloading TikTok video by @${author.username}... Please wait`);
+        const title = result.title || "TikTok Video";
+        const quality = result.quality || "HD";
+        let dlUrl = result.download_url;
+        if (dlUrl.startsWith('/')) dlUrl = 'https://downloader.silvatechs.com' + dlUrl;
 
-        const videoResponse = await axios.get(url, { responseType: 'arraybuffer' });
+        await reply('Downloading your TikTok video... Please wait');
+
+        const videoResponse = await axios.get(dlUrl, { responseType: 'arraybuffer', timeout: 120000 });
         if (!videoResponse.data) {
             return reply('Failed to download the video. Please try again later.');
         }
@@ -400,17 +396,7 @@ xmd({
 
         await xmd.sendMessage(from, {
             video: videoBuffer,
-            caption: `*TikTok Video*\n\n🔖 *Title*: ${title || "No title"}\n👤 *Author*: @${author.username} (${author.nickname})\n❤️ *Likes*: ${metrics.digg_count}\n💬 *Comments*: ${metrics.comment_count}\n🔁 *Shares*: ${metrics.share_count}\n📥 *Downloads*: ${metrics.download_count}\n\n👑 Powered by AHMED XMD`,
-            contextInfo: {
-                mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD ',
-                    serverMessageId: 143
-                }
-            }
+            caption: `┌─── ❖ *${boldSerif('TIKTOK VIDEO')}* ❖ ───┐\n│ 🔖 *Title:* ${title}\n│ 🎬 *Quality:* ${quality}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -461,49 +447,19 @@ xmd({
         if (mimetype.startsWith('image')) {
             await xmd.sendMessage(from, {
                 image: fileBuffer,
-                caption: `*File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
-                contextInfo: {
-                    mentionedJid: [m.sender],
-                    forwardingScore: 999,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: 'AHMED XMD ',
-                        serverMessageId: 143
-                    }
-                }
+                caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${filename}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
             }, { quoted: fakevCard });
         } else if (mimetype.startsWith('video')) {
             await xmd.sendMessage(from, {
                 video: fileBuffer,
-                caption: `*File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
-                contextInfo: {
-                    mentionedJid: [m.sender],
-                    forwardingScore: 999,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: 'AHMED XMD ',
-                        serverMessageId: 143
-                    }
-                }
+                caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${filename}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
             }, { quoted: fakevCard });
         } else {
             await xmd.sendMessage(from, {
                 document: fileBuffer,
                 mimetype: mimetype,
                 fileName: filename,
-                caption: `*File Details*\n\n🔖 *Name*: ${filename}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`,
-                contextInfo: {
-                    mentionedJid: [m.sender],
-                    forwardingScore: 999,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363421767912800@newsletter',
-                        newsletterName: 'AHMED XMD ',
-                        serverMessageId: 143
-                    }
-                }
+                caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${filename}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
             }, { quoted: fakevCard });
         }
 
@@ -563,31 +519,19 @@ xmd({
             document: fileResponse.data,
             mimetype: fileType || 'application/octet-stream',
             fileName: fileName || 'mediafire_file',
-            caption: `*File Details*\n\n📂 *Name*: ${fileName || 'N/A'}\n📦 *Size*: ${size || 'N/A'}\n📅 *Upload Date*: ${date || 'N/A'}\n\n👑 Powered by AHMED XMD`,
-            contextInfo: {
-                mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD ',
-                    serverMessageId: 143
-                }
-            }
+            caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 📂 *Name:* ${fileName || 'N/A'}\n│ 📦 *Size:* ${size || 'N/A'}\n│ 📅 *Upload Date:* ${date || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         }, { quoted: fakevCard });
 
         // ── Send to Channel/Newsletter ──
         try {
             const channelText = `
-╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│ 📥 *MediaFire Download*
+┌─── ❖ *${boldSerif('MEDIAFIRE DOWNLOAD')}* ❖ ───┐
 │ 📄 *File:* ${fileName || 'N/A'}
 │ 📦 *Size:* ${size || 'N/A'}
 │ 📅 *Date:* ${date || 'N/A'}
 │ 🔗 *Source:* ${q}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
+
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
             `.trim();
 
@@ -655,17 +599,7 @@ xmd({
 
         await xmd.sendMessage(from, {
             image: { url: icon },
-            caption: `Downloading ${name}... Please wait`,
-            contextInfo: {
-                mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD ',
-                    serverMessageId: 143
-                }
-            }
+            caption: `Downloading ${name}... Please wait`
         }, { quoted: fakevCard });
 
         const apkResponse = await axios.get(dllink, { responseType: 'arraybuffer' });
@@ -675,23 +609,13 @@ xmd({
 
         const apkBuffer = Buffer.from(apkResponse.data, 'binary');
 
-        const message = `*APK Details*\n\n🔖 *Name*: ${name}\n📅 *Last Update*: ${lastup}\n📦 *Package*: ${package}\n📏 *Size*: ${size}\n\n👑 Powered by AHMED XMD`;
+        const message = `┌─── ❖ *${boldSerif('APK DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${name}\n│ 📅 *Last Update:* ${lastup}\n│ 📦 *Package:* ${package}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await xmd.sendMessage(from, {
             document: apkBuffer,
             mimetype: 'application/vnd.android.package-archive',
             fileName: `${name}.apk`,
-            caption: message,
-            contextInfo: {
-                mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363421767912800@newsletter',
-                    newsletterName: 'AHMED XMD ',
-                    serverMessageId: 143
-                }
-            }
+            caption: message
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -730,7 +654,7 @@ xmd({
 
         const videoUrl = media.find(item => item.type.includes('720p'))?.download_url || media[0]?.download_url;
 
-        const desc = `*Pinterest Downloader*\n\n📝 *Title*: ${title}\n📸 *Type*: ${media[0]?.type || 'N/A'}\n\n👑 Powered by AHMED XMD`;
+        const desc = `┌─── ❖ *${boldSerif('PINTEREST DOWNLOADER')}* ❖ ───┐\n│ 📝 *Title:* ${title}\n│ 📸 *Type:* ${media[0]?.type || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         if (videoUrl) {
             await xmd.sendMessage(from, { video: { url: videoUrl }, caption: desc }, { quoted: fakevCard });

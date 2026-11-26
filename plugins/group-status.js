@@ -35,14 +35,12 @@ const PURPLE_COLOR = "#9C27B0";
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
     return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
@@ -195,7 +193,7 @@ xmd({
     try {
         // ── Group only ──
         if (!isGroup) {
-            return reply(`This command only works in groups! 💕`);
+            return reply(`This command only works in groups!`);
         }
 
         // ── Admin only ──
@@ -205,7 +203,7 @@ xmd({
 
         // ── Bot must be admin ──
         if (!isBotAdmins) {
-            return reply(`Please make me admin first! 💕`);
+            return reply(`Please make me admin first!`);
         }
 
         const caption = text || '';
@@ -283,7 +281,7 @@ xmd({
 
     } catch (error) {
         console.error('GroupStatus Error:', error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });

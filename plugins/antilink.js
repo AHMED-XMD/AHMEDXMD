@@ -53,14 +53,24 @@ const linkPatterns = [
 // ============================================
 // 🎀 GIRL STYLE MESSAGE HELPER
 // ============================================
+function boldSerif(str) {
+    return [...String(str)]
+        .map((ch) => {
+            const c = ch.codePointAt(0);
+            if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d400 + c - 65);
+            if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d41a + c - 97);
+            if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ce + c - 48);
+            return ch;
+        })
+        .join('');
+}
+
 function girlMessage(title, value, status) {
     return `
-╭────────────────────◇
-│  ❦ ${title} ❦
-│  ✌︎㋡━━━━━━━✌︎㋡
-│♡⪼  📋 ${value}
-│♡⪼  ${status}
-╰────────────────────○
+┌─── ❖ *${boldSerif(title)}* ❖ ───┐
+│ 📋 ${value}
+│ ${status}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 `;
@@ -177,16 +187,13 @@ async (xmd, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, reply,
         }
 
         await xmd.sendMessage(from, {
-            text: `╭────────────────────◇
-│  ⚠️ 𝗟𝗜𝗡𝗞 𝗗𝗘𝗧𝗘𝗖𝗧𝗘𝗗 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  👤 @${senderJid.split('@')[0]}
-│  🔗 Links are not allowed!
-│  🗑️ Message deleted
-│  ${warningText}
-│  ━━━━━━━━━━━━━━━◦
-│  💡 Please avoid sending links
-╰────────────────────○
+            text: `┌─── ❖ *⚠️ 𝐋𝐈𝐍𝐊 𝐃𝐄𝐓𝐄𝐂𝐓𝐄𝐃* ❖ ───┐
+│ 👤 @${senderJid.split('@')[0]}
+│ 🔗 Links are not allowed!
+│ 🗑️ Message deleted
+│ ${warningText}
+│ 💡 Please avoid sending links
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             mentions: [senderJid]
@@ -235,26 +242,24 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender
         if (antilinkWarnings.has(warnKey)) {
             antilinkWarnings.delete(warnKey);
             await xmd.sendMessage(from, {
-                text: `╭────────────────────◇
-│  🔄 𝗪𝗔𝗥𝗡𝗜𝗡𝗚𝗦 𝗥𝗘𝗦𝗘𝗧 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  👤 @${targetUser.split('@')[0]}
-│  ✅ Warnings cleared
-╰────────────────────○
+                text: `┌─── ❖ *🔄 𝐖𝐀𝐑𝐍𝐈𝐍𝐆𝐒 𝐑𝐄𝐒𝐄𝐓* ❖ ───┐
+│ 👤 @${targetUser.split('@')[0]}
+│ ✅ Warnings cleared
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
                 mentions: [targetUser]
             });
         } else {
             await xmd.sendMessage(from, {
-                text: `@${targetUser.split('@')[0]} has no warnings! 💕`,
+                text: `@${targetUser.split('@')[0]} has no warnings!`,
                 mentions: [targetUser]
             });
         }
 
     } catch (error) {
         console.error("Reset Warnings Error:", error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
     }
 });
 
@@ -282,20 +287,18 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) => {
             if (key.startsWith(from + ':')) warnCount++;
         }
 
-        reply(`╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│  ${status}
-│  ⚠️ Active Warnings: ${warnCount}
-│  🔗 Links: Blocked & Deleted
-│  🚫 Remove: DISABLED (Only Warnings)
-╰────────────────────○
+        reply(`┌─── ❖ *𝐀𝐍𝐓𝐈-𝐋𝐈𝐍𝐊 𝐒𝐓𝐀𝐓𝐔𝐒* ❖ ───┐
+│ ${status}
+│ ⚠️ *Active Warnings:* ${warnCount}
+│ 🔗 *Links:* Blocked & Deleted
+│ 🚫 *Remove:* DISABLED (Only Warnings)
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`);
 
     } catch (error) {
         console.error("Anti-Link Status Error:", error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
     }
 });
 

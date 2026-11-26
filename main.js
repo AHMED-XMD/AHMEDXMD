@@ -1143,14 +1143,6 @@ async function xmdPair(number, res = null, mode = 'code') {
                 }
                 let mek = msg.messages[0];
                 if (!mek.message) return;
-                // TEMP dispatch visibility (2026-11-26): show where a
-                // command goes — arrival, ciphertext stub, or dispatch.
-                try {
-                    const t = mek.message?.conversation || mek.message?.extendedTextMessage?.text || mek.message?.imageMessage?.caption || mek.message?.videoMessage?.caption || '';
-                    if (mek.key?.fromMe || mek.messageStubType || t.startsWith('.')) {
-                        console.log(`[DISP] type=${msg.type || '?'} jid=${mek.key?.remoteJid || '?'} fromMe=${!!mek.key?.fromMe} stub=${mek.messageStubType || '-'} text=${JSON.stringify(t.slice(0, 40))}`);
-                    }
-                } catch {}
 
                 const quotedMessage = mek.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
                                       mek.message?.imageMessage?.contextInfo?.quotedMessage ||

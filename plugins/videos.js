@@ -30,17 +30,13 @@ if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 // ============================================
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+    return `┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
 
 // ============ APIs (MULTIPLE FALLBACKS) ============
@@ -140,18 +136,14 @@ xmd({
 }, async (xmd, mek, m, { from, args, reply }) => {
     try {
         if (!args.length) {
-            const helpMsg = `
-╭═══◦══════════════╗
-│  🎬 𝗩𝗜𝗗𝗘𝗢 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗥 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  📝 Usage: .video <name or link>
-│  🎬 Example: .video jutt gang
-│  🔗 By Link: .video https://youtu.be/xxxxx
-│  ✂️ Trim: .video <link> trim 00:00:10 00:00:30
-╰═══◦══════════════╝
+            const helpMsg = `┌─── ❖ *𝐕𝐈𝐃𝐄𝐎 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃𝐄𝐑* ❖ ───┐
+│ 📝 *Usage:* .video <name or link>
+│ 🎬 *Example:* .video jutt gang
+│ 🔗 *By Link:* .video https://youtu.be/xxxxx
+│ ✂️ *Trim:* .video <link> trim 00:00:10 00:00:30
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡
-            `;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
             return reply(helpMsg);
         }
 

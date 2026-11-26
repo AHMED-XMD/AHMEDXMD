@@ -68,18 +68,18 @@ xmd({
   isBotAdmins
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
     if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
 
     if (users.length === 0) {
-      return reply("Please mention or quote a user to remove!\nExample: .kick @user 💕");
+      return reply("Please mention or quote a user to remove!\nExample: .kick @user");
     }
 
     users = [...new Set(users.filter(user => user && user.includes('@')))];
-    if (users.length === 0) return reply("Couldn't determine target user! 💕");
+    if (users.length === 0) return reply("Couldn't determine target user!");
 
     // 🔧 FIX: Get bot JID and remove it from users array
     const botJid = xmd.user.id;
@@ -99,11 +99,11 @@ xmd({
     });
 
     if (users.length === 0) {
-      return reply("Cannot remove bot or owner! 💕");
+      return reply("Cannot remove bot or owner!");
     }
 
     if (users.includes(sender) && !isOwner && !isCreator) {
-      return reply("You can't kick yourself! 💕");
+      return reply("You can't kick yourself!");
     }
 
     try {
@@ -118,13 +118,13 @@ xmd({
       if (kickError.message.includes("not authorized") || kickError.message.includes("admin")) {
         reply("Bot needs to be admin to kick users! Use: .botadmin 👑");
       } else {
-        reply(`Failed to kick: ${kickError.message} 💕`);
+        reply(`Failed to kick: ${kickError.message}`);
       }
     }
 
   } catch (err) {
     console.error("Kick Error:", err);
-    reply(`Error: ${err.message} 💕`);
+    reply(`Error: ${err.message}`);
   }
 });
 
@@ -151,18 +151,18 @@ xmd({
   isBotAdmins
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
     if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
 
     if (users.length === 0) {
-      return reply("Please mention or quote a user to promote!\nExample: .promote @user 💕");
+      return reply("Please mention or quote a user to promote!\nExample: .promote @user");
     }
 
     users = [...new Set(users.filter(user => user && user.includes('@')))];
-    if (users.length === 0) return reply("Couldn't determine target user! 💕");
+    if (users.length === 0) return reply("Couldn't determine target user!");
 
     try {
       await xmd.groupParticipantsUpdate(from, users, "promote");
@@ -176,15 +176,15 @@ xmd({
       if (promoteError.message.includes("not authorized") || promoteError.message.includes("admin")) {
         reply("Bot needs to be admin to promote users! Use: .botadmin 👑");
       } else if (promoteError.message.includes("already")) {
-        reply("User is already an admin! 💕");
+        reply("User is already an admin!");
       } else {
-        reply(`Failed to promote: ${promoteError.message} 💕`);
+        reply(`Failed to promote: ${promoteError.message}`);
       }
     }
 
   } catch (err) {
     console.error("Promote Error:", err);
-    reply(`Error: ${err.message} 💕`);
+    reply(`Error: ${err.message}`);
   }
 });
 
@@ -211,18 +211,18 @@ xmd({
   isBotAdmins
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
     if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
 
     if (users.length === 0) {
-      return reply("Please mention or quote an admin to demote!\nExample: .demote @admin 💕");
+      return reply("Please mention or quote an admin to demote!\nExample: .demote @admin");
     }
 
     users = [...new Set(users.filter(user => user && user.includes('@')))];
-    if (users.length === 0) return reply("Couldn't determine target user! 💕");
+    if (users.length === 0) return reply("Couldn't determine target user!");
 
     try {
       await xmd.groupParticipantsUpdate(from, users, "demote");
@@ -236,15 +236,15 @@ xmd({
       if (demoteError.message.includes("not authorized") || demoteError.message.includes("admin")) {
         reply("Bot needs to be admin to demote users! Use: .botadmin 👑");
       } else if (demoteError.message.includes("not admin")) {
-        reply("User is not an admin! 💕");
+        reply("User is not an admin!");
       } else {
-        reply(`Failed to demote: ${demoteError.message} 💕`);
+        reply(`Failed to demote: ${demoteError.message}`);
       }
     }
 
   } catch (err) {
     console.error("Demote Error:", err);
-    reply(`Error: ${err.message} 💕`);
+    reply(`Error: ${err.message}`);
   }
 });
 
@@ -267,7 +267,7 @@ xmd({
   isAdmins
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
     if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
 
     try {
@@ -285,15 +285,15 @@ xmd({
       reply(`✅ *Bot ko admin banaya gaya!*\n\nAb aap use kar sakte hain:\n• .promote @user\n• .demote @admin\n• .kick @user\n• .add @user\n\n Powered by AHMED XMD`);
     } catch (err) {
       if (err.message.includes("not authorized")) {
-        reply(`I could not make the bot an admin.\n\n✳️ *Reason:* You do not have permission to make the bot an admin.\n\n✳️ *Manual way:*\n1. Open the group settings\n2. Tap "Group permissions"\n3. Open "Add members"\n4. Find the bot and make it admin manually 💕`);
+        reply(`I could not make the bot an admin.\n\n✳️ *Reason:* You do not have permission to make the bot an admin.\n\n✳️ *Manual way:*\n1. Open the group settings\n2. Tap "Group permissions"\n3. Open "Add members"\n4. Find the bot and make it admin manually`);
       } else {
-        reply(`Failed to make bot admin: ${err.message} 💕`);
+        reply(`Failed to make bot admin: ${err.message}`);
       }
     }
 
   } catch (err) {
     console.error("Bot Admin Error:", err);
-    reply(`Error: ${err.message} 💕`);
+    reply(`Error: ${err.message}`);
   }
 });
 
@@ -321,7 +321,7 @@ xmd({
   body
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
     if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -359,7 +359,7 @@ xmd({
     }
 
     if (users.length === 0) {
-      return reply(`Please mention users or provide phone numbers!\n\nExamples:\n• .add @user (mention someone)\n• .add 923001234567\n• .add 3001234567\n• .add @user1 @user2 💕`);
+      return reply(`Please mention users or provide phone numbers!\n\nExamples:\n• .add @user (mention someone)\n• .add 923001234567\n• .add 3001234567\n• .add @user1 @user2`);
     }
 
     users = [...new Set(users)];
@@ -369,7 +369,7 @@ xmd({
     });
 
     if (validUsers.length === 0) {
-      return reply("Invalid phone numbers! Please provide valid 10-16 digit numbers. 💕");
+      return reply("Invalid phone numbers! Please provide valid 10-16 digit numbers.");
     }
 
     try {
@@ -379,17 +379,17 @@ xmd({
       if (addError.message.includes("not authorized") || addError.message.includes("admin")) {
         reply("Bot needs to be admin to add users! Use: .botadmin 👑");
       } else if (addError.message.includes("not in contacts")) {
-        reply("Some users are not in your contacts. Please add them to your WhatsApp contacts first. 💕");
+        reply("Some users are not in your contacts. Please add them to your WhatsApp contacts first.");
       } else if (addError.message.includes("invite")) {
-        reply("Cannot add users. Group may have restrictions or users have privacy settings. 💕");
+        reply("Cannot add users. Group may have restrictions or users have privacy settings.");
       } else {
-        reply(`Failed to add user: ${addError.message} 💕`);
+        reply(`Failed to add user: ${addError.message}`);
       }
     }
 
   } catch (err) {
     console.error("Add Error:", err);
-    reply(`Error: ${err.message || "Check the numbers and try again"} 💕`);
+    reply(`Error: ${err.message || "Check the numbers and try again"}`);
   }
 });
 
@@ -412,7 +412,7 @@ xmd({
   command
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
 
     let message = body.slice(body.indexOf(command) + command.length).trim();
     if (!message) message = "Attention Everyone!";
@@ -432,7 +432,7 @@ xmd({
 
   } catch (err) {
     console.error("TagAll Error:", err);
-    reply(`Error: ${err.message} 💕`);
+    reply(`Error: ${err.message}`);
   }
 });
 
@@ -458,19 +458,17 @@ xmd({
   participants
 }) => {
   try {
-    if (!isGroup) return reply("This command only works in groups! 💕");
+    if (!isGroup) return reply("This command only works in groups!");
 
-    let message = `╭═══◦══════════════╗
-│  👑 𝗔𝗗𝗠𝗜𝗡 𝗦𝗧𝗔𝗧𝗨𝗦 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  👤 You: @${sender.split('@')[0]}
-│  👑 Owner: ${isCreator ? '✅ YES' : '❌ NO'}
-│  👥 Members: ${participants?.length || 'N/A'}
-│  🤖 Bot Admin: ${isBotAdmins ? '✅ YES' : '❌ NO'}
-│  👤 You Admin: ${isAdmins ? '✅ YES' : '❌ NO'}
-╰═══◦══════════════╝
+    let message = `┌─── ❖ *𝐀𝐃𝐌𝐈𝐍 𝐒𝐓𝐀𝐓𝐔𝐒* ❖ ───┐
+│ 👤 *You:* @${sender.split('@')[0]}
+│ 👑 *Owner:* ${isCreator ? '✅ YES' : '❌ NO'}
+│ 👥 *Members:* ${participants?.length || 'N/A'}
+│ 🤖 *Bot Admin:* ${isBotAdmins ? '✅ YES' : '❌ NO'}
+│ 👤 *You Admin:* ${isAdmins ? '✅ YES' : '❌ NO'}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
     await xmd.sendMessage(from, {
       text: message,
@@ -479,7 +477,7 @@ xmd({
 
   } catch (err) {
     console.error("Admin Check Error:", err);
-    reply(`Error: ${err.message} 💕`);
+    reply(`Error: ${err.message}`);
   }
 });
 
@@ -505,7 +503,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -513,7 +511,7 @@ async (xmd, mek, m, {
         const nonAdminParticipants = allParticipants.filter(member => !groupAdmins.includes(member.id));
 
         if (nonAdminParticipants.length === 0) {
-            return reply("No non-admin members to remove! 💕");
+            return reply("No non-admin members to remove!");
         }
 
         await reply(`Removing ${nonAdminParticipants.length} non-admin members...`);
@@ -532,7 +530,7 @@ async (xmd, mek, m, {
         reply(`✅ Successfully removed ${removed} non-admin members!`);
     } catch (e) {
         console.error("Remove Members Error:", e);
-        reply(`Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 
@@ -559,7 +557,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -573,7 +571,7 @@ async (xmd, mek, m, {
         );
 
         if (adminParticipants.length === 0) {
-            return reply("No admins to remove! 💕");
+            return reply("No admins to remove!");
         }
 
         await reply(`Removing ${adminParticipants.length} admins...`);
@@ -592,7 +590,7 @@ async (xmd, mek, m, {
         reply(`✅ Successfully removed ${removed} admins (excluding bot and owner)!`);
     } catch (e) {
         console.error("Remove Admins Error:", e);
-        reply(`Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 
@@ -618,7 +616,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -626,7 +624,7 @@ async (xmd, mek, m, {
         const allParticipants = groupMetadata.participants || [];
 
         if (allParticipants.length === 0) {
-            return reply("Group has no members! 💕");
+            return reply("Group has no members!");
         }
 
         const participantsToRemove = allParticipants.filter(
@@ -635,7 +633,7 @@ async (xmd, mek, m, {
         );
 
         if (participantsToRemove.length === 0) {
-            return reply("No members to remove after excluding bot and owner! 💕");
+            return reply("No members to remove after excluding bot and owner!");
         }
 
         await reply(`Removing ${participantsToRemove.length} members...`);
@@ -654,7 +652,7 @@ async (xmd, mek, m, {
         reply(`✅ Successfully removed ${removed} members (excluding bot and owner)!`);
     } catch (e) {
         console.error("Remove All Error:", e);
-        reply(`Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 
@@ -679,7 +677,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -688,7 +686,7 @@ async (xmd, mek, m, {
 
     } catch (err) {
         console.error("Revoke Error:", err);
-        reply(`Error: ${err.message || "Failed to reset group link"} 💕`);
+        reply(`Error: ${err.message || "Failed to reset group link"}`);
     }
 });
 
@@ -714,15 +712,15 @@ async (xmd, mek, m, {
     groupMetadata
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
-        if (!q) return reply("Please provide a country code.\nExample: .out 92 💕");
+        if (!q) return reply("Please provide a country code.\nExample: .out 92");
 
         const countryCode = q.trim();
         if (!/^\d+$/.test(countryCode)) {
-            return reply("Invalid country code! Please provide only numbers (e.g., 92 for +92 numbers) 💕");
+            return reply("Invalid country code! Please provide only numbers (e.g., 92 for +92 numbers)");
         }
 
         const participants = groupMetadata.participants || [];
@@ -732,7 +730,7 @@ async (xmd, mek, m, {
         );
 
         if (targets.length === 0) {
-            return reply(`No members found with country code +${countryCode} 💕`);
+            return reply(`No members found with country code +${countryCode}`);
         }
 
         const jids = targets.map(p => p.id);
@@ -742,7 +740,7 @@ async (xmd, mek, m, {
 
     } catch (error) {
         console.error("Out Error:", error);
-        reply(`Error: ${error.message} 💕`);
+        reply(`Error: ${error.message}`);
     }
 });
 
@@ -769,13 +767,13 @@ xmd({
         }
 
         if (!text) {
-            return reply(`Usage: .newgc group_name;number1,number2,...\n\nExample: .newgc My Group;923001234567,923001234568 💕`);
+            return reply(`Usage: .newgc group_name;number1,number2,...\n\nExample: .newgc My Group;923001234567,923001234568`);
         }
 
         const [groupName, numbersString] = text.split(";");
         
         if (!groupName || !numbersString) {
-            return reply(`Please provide group name and numbers!\n\nExample: .newgc My Group;923001234567,923001234568 💕`);
+            return reply(`Please provide group name and numbers!\n\nExample: .newgc My Group;923001234567,923001234568`);
         }
 
         const participantNumbers = numbersString.split(",").map(number => `${number.trim()}@s.whatsapp.net`);
@@ -795,7 +793,7 @@ xmd({
 
     } catch (e) {
         console.error("New GC Error:", e);
-        reply(`Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 
@@ -820,7 +818,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -834,7 +832,7 @@ async (xmd, mek, m, {
             return reply("Make the bot an admin first, then try .mute again. 👑");
         }
         console.error("Mute Error:", e.message);
-        reply(`Failed to mute: ${e.message} 💕`);
+        reply(`Failed to mute: ${e.message}`);
     }
 });
 
@@ -859,7 +857,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -873,7 +871,7 @@ async (xmd, mek, m, {
             return reply("Make the bot an admin first, then try .unmute again. 👑");
         }
         console.error("Unmute Error:", e.message);
-        reply(`Failed to unmute: ${e.message} 💕`);
+        reply(`Failed to unmute: ${e.message}`);
     }
 });
 
@@ -898,7 +896,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -907,7 +905,7 @@ async (xmd, mek, m, {
 
     } catch (e) {
         console.error("Lock Error:", e);
-        reply(`Failed to lock the group: ${e.message} 💕`);
+        reply(`Failed to lock the group: ${e.message}`);
     }
 });
 
@@ -932,7 +930,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -941,7 +939,7 @@ async (xmd, mek, m, {
 
     } catch (e) {
         console.error("Unlock Error:", e);
-        reply(`Failed to unlock the group: ${e.message} 💕`);
+        reply(`Failed to unlock the group: ${e.message}`);
     }
 });
 
@@ -965,19 +963,19 @@ xmd({
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This feature is only for groups! 💕");
+        if (!isGroup) return reply("This feature is only for groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         const inviteCode = await xmd.groupInviteCode(from);
-        if (!inviteCode) return reply("Failed to retrieve the invite code! 💕");
+        if (!inviteCode) return reply("Failed to retrieve the invite code!");
 
         const inviteLink = `https://chat.whatsapp.com/${inviteCode}`;
         return reply(`🔗 *Group Invite Link:*\n${inviteLink}`);
 
     } catch (error) {
         console.error("Invite Error:", error);
-        reply(`Error: ${error.message || "Unknown error"} 💕`);
+        reply(`Error: ${error.message || "Unknown error"}`);
     }
 });
 
@@ -1001,7 +999,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) {
-            return reply("This command only works in groups! 💕");
+            return reply("This command only works in groups!");
         }
 
         if (!isOwner && !isCreator) {
@@ -1014,7 +1012,7 @@ async (xmd, mek, m, {
         
     } catch (e) {
         console.error("Leave Error:", e);
-        reply(`Error: ${e.message} 💕`);
+        reply(`Error: ${e.message}`);
     }
 });
 
@@ -1043,7 +1041,7 @@ xmd({
         }
 
         // If there's no input, check if the message is a reply with a link
-        if (!q && !quoted) return reply("Please write the Group Link 🖇️\n\nExample: .join https://chat.whatsapp.com/xxxxx 💕");
+        if (!q && !quoted) return reply("Please write the Group Link 🖇️\n\nExample: .join https://chat.whatsapp.com/xxxxx");
 
         let groupLink;
 
@@ -1055,7 +1053,7 @@ xmd({
             groupLink = q.split('https://chat.whatsapp.com/')[1];
         }
 
-        if (!groupLink) return reply("Invalid Group Link 🖇️\n\nPlease provide a valid WhatsApp group invite link. 💕");
+        if (!groupLink) return reply("Invalid Group Link 🖇️\n\nPlease provide a valid WhatsApp group invite link.");
 
         // Accept the group invite
         await xmd.groupAcceptInvite(groupLink);
@@ -1066,7 +1064,7 @@ xmd({
     } catch (e) {
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
         console.log("Join Error:", e);
-        reply(`Error Occurred!\n\n${e.message || e} 💕`);
+        reply(`Error Occurred!\n\n${e.message || e}`);
     }
 });
 
@@ -1093,9 +1091,9 @@ async (xmd, mek, m, {
     participants
 }) => {
     try {
-        if (!isGroup) return reply(`This command only works in groups! 💕`);
+        if (!isGroup) return reply(`This command only works in groups!`);
         if (!isAdmins && !isOwner && !isCreator) return reply(`⛔ Admins only.`);
-        if (!isBotAdmins) return reply(`I need admin rights to fetch group details! 💕`);
+        if (!isBotAdmins) return reply(`I need admin rights to fetch group details!`);
 
         let ppUrl;
         try {
@@ -1110,20 +1108,17 @@ async (xmd, mek, m, {
         const owner = metadata.owner || groupAdmins[0]?.id || "unknown";
 
         const gdata = `
-╭═══◦══════════════╗
-│  👥 𝗚𝗥𝗢𝗨𝗣 𝗜𝗡𝗙𝗢 ◦
-│  ◦━━━━━━━━━━━━━━━◦
-│  📛 Name: ${metadata.subject}
-│  🆔 ID: ${metadata.id}
-│  👥 Members: ${metadata.size}
-│  👑 Creator: @${owner.split('@')[0]}
-│  📝 Desc: ${metadata.desc?.toString() || 'No description'}
-│  ━━━━━━━━━━━━━━━◦
-│  👑 Admins (${groupAdmins.length}):
-${groupAdmins.map(v => `│  👤 @${v.id.split('@')[0]}`).join('\n')}
-╰═══◦══════════════╝
+┌─── ❖ *𝐆𝐑𝐎𝐔𝐏 𝐈𝐍𝐅𝐎* ❖ ───┐
+│ 📛 *Name:* ${metadata.subject}
+│ 🆔 *ID:* ${metadata.id}
+│ 👥 *Members:* ${metadata.size}
+│ 👑 *Creator:* @${owner.split('@')[0]}
+│ 📝 *Desc:* ${metadata.desc?.toString() || 'No description'}
+│ 👑 *Admins (${groupAdmins.length}):*
+${groupAdmins.map(v => `│ 👤 @${v.id.split('@')[0]}`).join('\n')}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         await xmd.sendMessage(from, {
             image: { url: ppUrl },
@@ -1134,7 +1129,7 @@ ${groupAdmins.map(v => `│  👤 @${v.id.split('@')[0]}`).join('\n')}
     } catch (e) {
         console.error("GInfo Error:", e);
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply(`Error: ${e.message || e} 💕`);
+        reply(`Error: ${e.message || e}`);
     }
 });
 
@@ -1160,17 +1155,17 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
-        if (!q) return reply("Please provide a new group name! 💕");
+        if (!q) return reply("Please provide a new group name!");
 
         await xmd.groupUpdateSubject(from, q);
         reply(`✅ Group name has been updated to: *${q}*`);
 
     } catch (e) {
         console.error("Update Group Name Error:", e);
-        reply(`Failed to update group name: ${e.message} 💕`);
+        reply(`Failed to update group name: ${e.message}`);
     }
 });
 
@@ -1196,17 +1191,17 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
-        if (!q) return reply("Please provide a new group description! 💕");
+        if (!q) return reply("Please provide a new group description!");
 
         await xmd.groupUpdateDescription(from, q);
         reply("✅ Group description has been updated successfully!");
 
     } catch (e) {
         console.error("Update Group Description Error:", e);
-        reply(`Failed to update group description: ${e.message} 💕`);
+        reply(`Failed to update group description: ${e.message}`);
     }
 });
 
@@ -1234,7 +1229,7 @@ async (xmd, mek, m, {
 
         if (!isGroup) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("This command can only be used in groups! 💕");
+            return reply("This command can only be used in groups!");
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1249,7 +1244,7 @@ async (xmd, mek, m, {
         
         if (requests.length === 0) {
             await xmd.sendMessage(from, { react: { text: 'ℹ️', key: m.key } });
-            return reply("No pending join requests! 💕");
+            return reply("No pending join requests!");
         }
 
         let text = `*Pending Join Requests (${requests.length})*\n\n`;
@@ -1262,7 +1257,7 @@ async (xmd, mek, m, {
     } catch (error) {
         console.error("Request List Error:", error);
         await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-        return reply("Failed to fetch join requests! 💕");
+        return reply("Failed to fetch join requests!");
     }
 });
 
@@ -1290,7 +1285,7 @@ async (xmd, mek, m, {
 
         if (!isGroup) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("This command can only be used in groups! 💕");
+            return reply("This command can only be used in groups!");
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1305,7 +1300,7 @@ async (xmd, mek, m, {
         
         if (requests.length === 0) {
             await xmd.sendMessage(from, { react: { text: 'ℹ️', key: m.key } });
-            return reply("No pending join requests to accept! 💕");
+            return reply("No pending join requests to accept!");
         }
 
         const jids = requests.map(u => u.jid);
@@ -1316,7 +1311,7 @@ async (xmd, mek, m, {
     } catch (error) {
         console.error("Accept All Error:", error);
         await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-        return reply("Failed to accept join requests! 💕");
+        return reply("Failed to accept join requests!");
     }
 });
 
@@ -1344,7 +1339,7 @@ async (xmd, mek, m, {
 
         if (!isGroup) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("This command can only be used in groups! 💕");
+            return reply("This command can only be used in groups!");
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1359,7 +1354,7 @@ async (xmd, mek, m, {
         
         if (requests.length === 0) {
             await xmd.sendMessage(from, { react: { text: 'ℹ️', key: m.key } });
-            return reply("No pending join requests to reject! 💕");
+            return reply("No pending join requests to reject!");
         }
 
         const jids = requests.map(u => u.jid);
@@ -1370,7 +1365,7 @@ async (xmd, mek, m, {
     } catch (error) {
         console.error("Reject All Error:", error);
         await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-        return reply("Failed to reject join requests! 💕");
+        return reply("Failed to reject join requests!");
     }
 });
 
@@ -1395,7 +1390,7 @@ async (xmd, mek, m, {
     reply
 }) => {
     try {
-        if (!isGroup) return reply("This command only works in groups! 💕");
+        if (!isGroup) return reply("This command only works in groups!");
         if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
@@ -1404,7 +1399,7 @@ async (xmd, mek, m, {
 
     } catch (e) {
         console.error("Unlock Error:", e);
-        reply(`Failed to unlock the group: ${e.message} 💕`);
+        reply(`Failed to unlock the group: ${e.message}`);
     }
 });
 

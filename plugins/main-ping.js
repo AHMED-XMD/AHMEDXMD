@@ -40,15 +40,13 @@ xmd({
     // SEND INITIAL MESSAGE WITH IMAGE
     const initialMsg = await conn.sendMessage(from, { 
       image: { url: imageUrl },
-      caption: `╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│  ⏳ ᴛɪᴍᴇ: 0s
-│  ⚡ ᴍꜱ: 0ms
-│  🔁 ᴛᴇꜱᴛɪɴɢ...
-╰────────────────────○
+      caption: `┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ ⏳ *Time:* 0s
+│ ⚡ *Ms:* 0ms
+│ 🔁 Testing...
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !` 
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !` 
     }, { quoted: m });
     
     // 🔄 UPDATE INTERVAL
@@ -64,26 +62,24 @@ xmd({
         "ᴛᴇꜱᴛɪɴɢ...",
         " ᴍᴇᴀꜱᴜʀɪɴɢ...",
         "✨ ᴄᴀʟᴄᴜʟᴀᴛɪɴɢ...",
-        "🎀 ᴀɴᴀʟʏᴢɪɴɢ...",
-        "💕 ᴘʀᴏᴄᴇꜱꜱɪɴɢ..."
+        "ᴀɴᴀʟʏᴢɪɴɢ...",
+        "ᴘʀᴏᴄᴇꜱꜱɪɴɢ..."
       ];
       
       const statusIndex = Math.min(elapsedTime, statusEmojis.length - 1);
       const statusText = elapsedTime < 25 ? statusEmojis[Math.floor(elapsedTime / 5) % statusEmojis.length] : "🌟 ᴄᴏᴍᴘʟᴇᴛɪɴɢ...";
       
-      const updatedCaption = `╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│  ⏳ ᴛɪᴍᴇ: ${elapsedTime}s
-│  ⚡ ᴍꜱ: ${currentPing}ms
-│  ${statusText}
-╰────────────────────○
+      const updatedCaption = `┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ ⏳ *Time:* ${elapsedTime}s
+│ ⚡ *Ms:* ${currentPing}ms
+│ ${statusText}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 ${elapsedTime < 10 ? " 𝗚𝗶𝘃𝗲 𝗺𝗲 𝗮 𝗺𝗼𝗺𝗲𝗻𝘁... ✨" : 
-   elapsedTime < 20 ? "✨ 𝗔𝗹𝗺𝗼𝘀𝘁 𝘁𝗵𝗲𝗿𝗲... 💕" : 
-   "🌟 𝗝𝘂𝘀𝘁 𝗮 𝗳𝗲𝘄 𝘀𝗲𝗰𝗼𝗻𝗱𝘀... 🎀"}
+   elapsedTime < 20 ? "✨ 𝗔𝗹𝗺𝗼𝘀𝘁 𝘁𝗵𝗲𝗿𝗲..." : 
+   "🌟 𝗝𝘂𝘀𝘁 𝗮 𝗳𝗲𝘄 𝘀𝗲𝗰𝗼𝗻𝗱𝘀..."}
 
-ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
       
       try {
         // Edit the image caption
@@ -123,24 +119,22 @@ ${elapsedTime < 10 ? " 𝗚𝗶𝘃𝗲 𝗺𝗲 𝗮 𝗺𝗼𝗺𝗲𝗻𝘁..
         performanceText = "𝗚𝗢𝗢𝗗 ";
       } else {
         performanceEmoji = "📶";
-        performanceText = "𝗔𝗩𝗘𝗥𝗔𝗚𝗘 💕";
+        performanceText = "𝗔𝗩𝗘𝗥𝗔𝗚𝗘";
       }
       
-      const finalCaption = `╭────────────────────◇
-│ AHMED XMD
-│  ◦━━━━━━━━━━━━━━━◦
-│  ⏳ ᴛᴏᴛᴀʟ ᴛɪᴍᴇ: 30ꜱ
-│  ⚡ ꜰɪɴᴀʟ ᴍꜱ: ${finalPing}ms
-│  📊 αѵɠ ɱร: ${avgPing}ms
-│  ${performanceEmoji} ${performanceText}
-╰────────────────────○
+      const finalCaption = `┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
+│ ⏳ *Total Time:* 30s
+│ ⚡ *Final Ms:* ${finalPing}ms
+│ 📊 *Avg Ms:* ${avgPing}ms
+│ ${performanceEmoji} ${performanceText}
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 𝗕𝗼𝘁 𝗶𝘀 ${performanceText}
-🎀 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂 𝗳𝗼𝗿 𝘁𝗲𝘀𝘁𝗶𝗻𝗴! ✨
+𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂 𝗳𝗼𝗿 𝘁𝗲𝘀𝘁𝗶𝗻𝗴! ✨
 
-ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
 
-📍 ᴜꜱᴇ .ᴍᴇɴᴜ ꜰᴏʀ ᴄᴏᴍᴍᴀɴᴅꜱ 💕`;
+📍 ᴜꜱᴇ .ᴍᴇɴᴜ ꜰᴏʀ ᴄᴏᴍᴍᴀɴᴅꜱ`;
       
       try {
         await conn.sendMessage(from, {
@@ -166,7 +160,7 @@ ${elapsedTime < 10 ? " 𝗚𝗶𝘃𝗲 𝗺𝗲 𝗮 𝗺𝗼𝗺𝗲𝗻𝘁..
   } catch (e) {
     console.error("Ping error:", e);
     await conn.sendMessage(from, { 
-      text: `Error: ${e.message} 💕` 
+      text: `Error: ${e.message}` 
     }, { quoted: fakevCard });
   }
 });

@@ -25,14 +25,11 @@ const API_BASE = 'https://apis.davidcyriltech.my.id/ai/music/generate';
 
 function girlBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
-        `│  ${emoji} ${label}: ${value || ''}`
+        `│ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-╭────────────────────◇
-│  ${title} ◦
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+    return `┌─── ❖ *${title}* ❖ ───┐
 ${body}
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 }
@@ -317,10 +314,7 @@ xmd({
     filename: __filename
 }, async (xmd, mek, m, { from, reply }) => {
     try {
-        const styles = `
-╭────────────────────◇
-│ AHMED XMD
-│  ✌︎㋡━━━━━━━━━✌︎㋡
+        const styles = `┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
 │ 🎸 Rock - Heavy beats
 │ 🎤 Rap - Hip hop flow
 │ 🎹 Pop - Catchy melodies
@@ -329,16 +323,14 @@ xmd({
 │ 🎷 Jazz - Smooth tunes
 │ 🎵 Lo-fi - Chill beats
 │ 🎶 Ambient - Relaxing
-│ ━━━━━━━━━━━━━━━◦
 │ 📌 *Usage Examples:*
 │ .aimusic rock song
 │ .aimusic rap beat
 │ .aimusic lofi chill
 │ .aimusiclyrics [lyrics]
-╰────────────────────○
+└━━━━━━━━━━━━━━━━━━━━━━━━┘
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-        `;
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         reply(styles);
 
