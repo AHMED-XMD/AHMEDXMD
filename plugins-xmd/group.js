@@ -741,24 +741,38 @@ module.exports = {
       pattern: 'antidelete',
       aliases: ['antidel'],
       fromMe: true,
-      desc: 'antidelete self / chat / off — deleted messages are recovered and sent to your own number (self) or the same chat (chat)',
-      usage: '.antidelete self (report to your own number) • .antidelete chat (report in the same chat) • .antidelete off',
+      desc: 'antidelete self / chat / off — recovered messages go to your own number (self) or the same chat (chat); set private chats and groups separately with pm / gc',
+      usage: '.antidelete self / chat / off (both) • .antidelete pm off (private chats only) • .antidelete gc chat (groups only)',
       type: 'group',
       handler: async (sock, msg, args, ctx) => {
         const s = ctx.session.settings
-        const a = (args || '').trim().toLowerCase().split(/\s+/)[0] || ''
-        const map = { self: 'self', dm: 'self', me: 'self', chat: 'chat', here: 'chat', off: 'off', on: 'self' }
-        if (map[a]) {
-          s.antideleteDest = map[a]
+        const destMap = { self: 'self', dm: 'self', me: 'self', chat: 'chat', here: 'chat', off: 'off', on: 'self' }
+        const scopeMap = { pm: 'Pm', p: 'Pm', private: 'Pm', gc: 'Gc', g: 'Gc', group: 'Gc', groups: 'Gc' }
+        const toks = (args || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
+        const scopeTok = toks.find((t) => scopeMap[t])
+        const destTok = toks.find((t) => destMap[t])
+        const label = (v) => (v === 'off' ? 'OFF' : v === 'chat' ? 'ON — reports go to the same chat' : 'ON — reports go to your own number')
+        const effPm = s.antideletePm || s.antideleteDest || 'self'
+        const effGc = s.antideleteGc || s.antideleteDest || 'self'
+        if (destTok && scopeTok) {
+          s['antidelete' + scopeMap[scopeTok]] = destMap[destTok]
           ctx.saveSettings()
-          if (map[a] === 'off') return ctx.reply('🗑️ Anti-delete is now *OFF*.')
-          const where = map[a] === 'chat' ? 'the same chat where a message is deleted' : 'your own number (bot DM)'
-          return ctx.reply(`🗑️ Anti-delete is now *ON* — recovered messages will be sent to *${where}*.`)
+          const which = scopeMap[scopeTok] === 'Pm' ? 'Private chats' : 'Groups'
+          return ctx.reply(`🗑️ Anti-delete for *${which}* is now *${label(destMap[destTok])}*.`)
         }
-        const cur = s.antideleteDest || 'self'
-        const label = cur === 'off' ? 'OFF' : cur === 'chat' ? 'ON — reports go to the same chat' : 'ON — reports go to your own number'
-        return ctx.reply(`🗑️ Anti-delete is currently *${label}*.
-◦ *Use:* .antidelete self / chat / off`)
+        if (destTok) {
+          s.antideleteDest = destMap[destTok]
+          s.antideletePm = null
+          s.antideleteGc = null
+          ctx.saveSettings()
+          if (destMap[destTok] === 'off') return ctx.reply('🗑️ Anti-delete is now *OFF* everywhere.')
+          const where = destMap[destTok] === 'chat' ? 'the same chat where a message is deleted' : 'your own number (bot DM)'
+          return ctx.reply(`🗑️ Anti-delete is now *ON* for private chats and groups — recovered messages will be sent to *${where}*.`)
+        }
+        return ctx.reply(`🗑️ *Anti-delete settings:*
+◦ *Private chats:* ${label(effPm)}
+◦ *Groups:* ${label(effGc)}
+◦ *Use:* .antidelete self / chat / off — or set one side only: .antidelete pm off • .antidelete gc chat`)
       },
     },
     {
