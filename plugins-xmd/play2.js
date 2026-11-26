@@ -230,10 +230,13 @@ module.exports = {
             )
           }
 
+          // NOTE: rc14's getStream cannot take a bare fs.ReadStream
+          // (throws reading 'toString') — send a Buffer instead.
+          const audioBuf = fs.readFileSync(filePath)
           await sock.sendMessage(
             ctx.jid,
             {
-              audio: fs.createReadStream(filePath),
+              audio: audioBuf,
               mimetype: 'audio/mpeg',
               fileName: `${safeFileName(video.title)}.mp3`,
               ptt: false,
