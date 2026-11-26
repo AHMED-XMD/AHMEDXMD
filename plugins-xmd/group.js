@@ -777,10 +777,23 @@ module.exports = {
           const where = destMap[destTok] === 'chat' ? 'the same chat where a message is deleted' : 'your own number (bot DM)'
           return ctx.reply(`🗑️ Anti-delete is now *ON* for private chats and groups — recovered messages will be sent to *${where}*.`)
         }
-        return ctx.reply(`🗑️ *Anti-delete settings:*
-◦ *Private chats:* ${label(effPm)}
-◦ *Groups:* ${label(effGc)}
-◦ *Use:* .antidelete self / chat / off — or set one side only: .antidelete pm off • .antidelete gc chat`)
+        const destLabel = (v) => (v === 'off' ? 'Off' : v === 'chat' ? 'Reports in the same chat' : 'Reports to your own number')
+        const anyOn = effPm !== 'off' || effGc !== 'off'
+        return ctx.reply(
+          `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛\n\n` +
+          `┌─── ❖ *𝐀𝐍𝐓𝐈-𝐃𝐄𝐋𝐄𝐓𝐄* ❖ ───┐\n` +
+          `│ 🗑️ *Status:* ${anyOn ? 'ON' : 'OFF'}\n` +
+          `│ 👤 *Private chats:* ${destLabel(effPm)}\n` +
+          `│ 👥 *Groups:* ${destLabel(effGc)}\n` +
+          `│\n` +
+          `│ *Options — just add one word:*\n` +
+          `│ ◦ .antidelete self — reports to your own number\n` +
+          `│ ◦ .antidelete chat — reports in the same chat\n` +
+          `│ ◦ .antidelete pm off — off for private chats only\n` +
+          `│ ◦ .antidelete gc chat — groups report in the group\n` +
+          `│ ◦ .antidelete off — off everywhere\n` +
+          `└──────────────────────┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+        )
       },
     },
     {
