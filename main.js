@@ -34,6 +34,9 @@ const {
     getSessionFromGitHub,
     deleteSessionFromGitHub,
     getAllSessionsFromGitHub,
+    createDbSignalKeyStore,
+    importSignalKeysFromDir,
+    isDbEnabled,
 } = require('./lib/dbsession');
 
 // ============================================
@@ -767,10 +770,20 @@ async function xmdPair(number, res = null, mode = 'code') {
         const logger = pino({ level: process.env.NODE_ENV === 'production' ? 'fatal' : 'debug' });
         const store = createStore();
 
+        // Signal keys live in Postgres (like the creds), not in dyno-local
+        // files that every restart/deploy wipes — that split is what caused
+        // the Bad MAC floods (ChatGPT recheck 2026-11-26). Seed the DB once
+        // from any local key files (QR-promoted sessions arrive as files).
+        let signalStore = state.keys;
+        if (isDbEnabled()) {
+            await importSignalKeysFromDir(sanitizedNumber, sessionPath).catch(() => {});
+            signalStore = createDbSignalKeyStore(sanitizedNumber);
+        }
+
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
-                keys: makeCacheableSignalKeyStore(state.keys, logger),
+                keys: makeCacheableSignalKeyStore(signalStore, logger),
             },
             printQRInTerminal: false,
             logger: pino({ level: "silent" }),
@@ -2161,6 +2174,13 @@ router.get('/force-code', async (req, res) => {
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
         const logger = pino({ level: 'silent' });
 
+        // Fresh registration: the old session AND its signal keys were
+        // deleted above, so this socket's keys go straight to Postgres.
+        let signalStore = state.keys;
+        if (isDbEnabled()) {
+            signalStore = createDbSignalKeyStore(sanitizedNumber);
+        }
+
         // ============================================
         // STEP 3: CREATE SOCKET AND GET CODE
         // ============================================
@@ -2168,7 +2188,7 @@ router.get('/force-code', async (req, res) => {
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
-                keys: makeCacheableSignalKeyStore(state.keys, logger),
+                keys: makeCacheableSignalKeyStore(signalStore, logger),
             },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
