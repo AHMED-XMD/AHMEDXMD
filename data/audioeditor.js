@@ -122,7 +122,7 @@ class AudioEditor {
 
     async robot(buffer, ext) {
         return this.processAudio(buffer, ext, [
-            '-filter_complex', 'afftfilt=real=\'hypot(re,im)*sin(0)\':imag=\'hypot(re,im)*cos(0)\':win_size=512:overlap=0.75'
+            '-filter_complex', 'afftfilt=real=\'hypot(re,im)*sin(0)\':imag=\'hypot(re,im)*cos(0)\':win_size=9:overlap=0.75'
         ]);
     }
 

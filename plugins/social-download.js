@@ -20,7 +20,6 @@ const config = require('../config');
 // ============================================
 // 📌 API
 // ============================================
-const API_URL = 'https://arslan-apis.zone.id/download/mfire';
 
 function boldSerif(str) {
     const A = 0x1d400, a = 0x1d41a, n = 0x1d7ce;
@@ -485,6 +484,33 @@ xmd({
 // ============================================
 // 📦 MEDIAFIRE2 - MAIN DOWNLOADER
 // ============================================
+// ============================================
+// MEDIAFIRE SELF-SCRAPE (no third-party API — the file page itself
+// carries the direct download URL; verified live 2026-11-26)
+// ============================================
+const DL_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+async function mfResolve(pageUrl) {
+    const { data: html } = await axios.get(pageUrl, { headers: { 'User-Agent': DL_UA }, timeout: 30000 });
+    const m = String(html).match(/https:\/\/download\d*\.mediafire\.com\/[^"'\s]+/);
+    if (!m) return null;
+    const direct = m[0];
+    let fileName = 'mediafire_file';
+    try { fileName = decodeURIComponent(direct.split('/').pop()).replace(/\+/g, ' '); } catch {}
+    const sizeM = String(html).match(/Download\s*\(([^)]+)\)/i);
+    return { direct, fileName, size: sizeM ? sizeM[1].trim() : '' };
+}
+async function dlBuffer(url, capMB = 100) {
+    const res = await axios.get(url, { responseType: 'stream', timeout: 180000, headers: { 'User-Agent': DL_UA } });
+    const chunks = [];
+    let total = 0;
+    for await (const ch of res.data) {
+        total += ch.length;
+        if (total > capMB * 1024 * 1024) throw new Error('File is too large (over ' + capMB + 'MB).');
+        chunks.push(ch);
+    }
+    return { buffer: Buffer.concat(chunks), mime: res.headers['content-type'] || 'application/octet-stream' };
+}
+
 xmd({
     pattern: "mediafire2",
     alias: ["mfire2", "mfdownload2"],
@@ -501,41 +527,22 @@ xmd({
 
         await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
-        const apiUrl = `https://velyn.vercel.app/api/downloader/mediafire?url=${encodeURIComponent(mediafireUrl)}`;
-        const response = await axios.get(apiUrl);
-
-        if (!response.data || !response.data.status || !response.data.data) {
+        const info = await mfResolve(mediafireUrl);
+        if (!info) {
             return reply('Unable to fetch the file. Please check the URL and try again.');
         }
 
-        const { filename, size, mimetype, link } = response.data.data;
+        await reply(`Downloading ${info.fileName}${info.size ? ` (${info.size})` : ''}... Please wait`);
 
-        await reply(`Downloading ${filename} (${size})... Please wait`);
+        const { buffer, mime } = await dlBuffer(info.direct);
+        const caption = `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${info.fileName}\n│ 📏 *Size:* ${info.size || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
-        const fileResponse = await axios.get(link, { responseType: 'arraybuffer' });
-        if (!fileResponse.data) {
-            return reply('Failed to download the file. Please try again later.');
-        }
-
-        const fileBuffer = Buffer.from(fileResponse.data, 'binary');
-
-        if (mimetype.startsWith('image')) {
-            await xmd.sendMessage(from, {
-                image: fileBuffer,
-                caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${filename}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
-            }, { quoted: fakevCard });
-        } else if (mimetype.startsWith('video')) {
-            await xmd.sendMessage(from, {
-                video: fileBuffer,
-                caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${filename}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
-            }, { quoted: fakevCard });
+        if (mime.startsWith('image')) {
+            await xmd.sendMessage(from, { image: buffer, caption }, { quoted: fakevCard });
+        } else if (mime.startsWith('video')) {
+            await xmd.sendMessage(from, { video: buffer, caption }, { quoted: fakevCard });
         } else {
-            await xmd.sendMessage(from, {
-                document: fileBuffer,
-                mimetype: mimetype,
-                fileName: filename,
-                caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${filename}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
-            }, { quoted: fakevCard });
+            await xmd.sendMessage(from, { document: buffer, mimetype: mime, fileName: info.fileName, caption }, { quoted: fakevCard });
         }
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -546,6 +553,7 @@ xmd({
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
+
 // ============================================
 // 📥 MEDIAFIRE DOWNLOAD COMMAND
 // ============================================
@@ -562,67 +570,43 @@ xmd({
             return reply('Please provide a MediaFire URL.\nExample: .mediafire https://www.mediafire.com/...');
         }
 
-        // ── Loading Reaction ──
         await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
-        // ── API Call ──
-        const apiUrl = `${API_URL}?url=${encodeURIComponent(q)}`;
-        const response = await axios.get(apiUrl);
-
-        // ── Check Response ──
-        if (!response.data || !response.data.status) {
+        const info = await mfResolve(q);
+        if (!info) {
             return reply('Unable to fetch the file. Please try again later.');
         }
 
-        const { fileName, fileType, size, date, dl_link } = response.data.result;
+        await reply(`Downloading ${info.fileName || 'file'}...`);
 
-        if (!dl_link) {
-            return reply('No download link found. Please try again later.');
-        }
+        const { buffer, mime } = await dlBuffer(info.direct);
 
-        // ── Downloading Message ──
-        await reply(`Downloading ${fileName || 'file'}...`);
-
-        // ── Download File ──
-        const fileResponse = await axios.get(dl_link, { responseType: 'arraybuffer' });
-        if (!fileResponse.data) {
-            return reply('Failed to download the file. Please try again later.');
-        }
-
-        // ── Send to User ──
         await xmd.sendMessage(from, {
-            document: fileResponse.data,
-            mimetype: fileType || 'application/octet-stream',
-            fileName: fileName || 'mediafire_file',
-            caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 📂 *Name:* ${fileName || 'N/A'}\n│ 📦 *Size:* ${size || 'N/A'}\n│ 📅 *Upload Date:* ${date || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+            document: buffer,
+            mimetype: mime,
+            fileName: info.fileName || 'mediafire_file',
+            caption: `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 📂 *Name:* ${info.fileName || 'N/A'}\n│ 📦 *Size:* ${info.size || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
         }, { quoted: fakevCard });
 
         // ── Send to Channel/Newsletter ──
         try {
             const channelText = `
 ┌─── ❖ *${boldSerif('MEDIAFIRE DOWNLOAD')}* ❖ ───┐
-│ 📄 *File:* ${fileName || 'N/A'}
-│ 📦 *Size:* ${size || 'N/A'}
-│ 📅 *Date:* ${date || 'N/A'}
+│ 📄 *File:* ${info.fileName || 'N/A'}
+│ 📦 *Size:* ${info.size || 'N/A'}
 │ 🔗 *Source:* ${q}
 └━━━━━━━━━━━━━━━━━━━━━━━━┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
             `.trim();
 
-            await xmd.sendMessage('120363421767912800@newsletter', {
-                text: channelText,
-                contextInfo: {
-                    forwardingScore: 999,
-                    isForwarded: true
-                }
-            });
+            await xmd.sendMessage('120363421767912800@newsletter', { text: channelText });
 
             await xmd.sendMessage('120363421767912800@newsletter', {
-                document: fileResponse.data,
-                mimetype: fileType || 'application/octet-stream',
-                fileName: fileName || 'mediafire_file',
-                caption: `📥 ${fileName || 'N/A'} | ${size || 'N/A'}`
+                document: buffer,
+                mimetype: mime,
+                fileName: info.fileName || 'mediafire_file',
+                caption: `📥 ${info.fileName || 'N/A'} | ${info.size || 'N/A'}`
             });
 
             console.log('File sent to channel');
@@ -630,7 +614,6 @@ xmd({
             console.error('Channel send error:', channelError.message);
         }
 
-        // ── Reaction ──
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
@@ -639,6 +622,7 @@ xmd({
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
+
 // ============================================
 // 📦 APK DOWNLOAD
 // ============================================
@@ -658,39 +642,39 @@ xmd({
 
         await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
-        const apiUrl = `https://api.nexoracle.com/downloader/apk`;
-        const params = {
-            apikey: 'free_key@maher_apis',
-            q: appName,
-        };
-
-        const response = await axios.get(apiUrl, { params });
-
-        if (!response.data || response.data.status !== 200 || !response.data.result) {
+        // Source: Aptoide public API (no key) — verified live 2026-11-26.
+        const { data } = await axios.get('https://ws75.aptoide.com/api/7/apps/search', {
+            params: { query: appName, limit: 1 },
+            timeout: 30000,
+            headers: { 'User-Agent': DL_UA },
+        });
+        const app = data?.datalist?.list?.[0];
+        if (!app || !app.file?.path) {
             return reply('Unable to find the APK. Please try again later.');
         }
 
-        const { name, lastup, package, size, icon, dllink } = response.data.result;
+        const sizeMB = app.file.filesize ? (app.file.filesize / (1024 * 1024)).toFixed(1) + ' MB' : (app.size ? (app.size / (1024 * 1024)).toFixed(1) + ' MB' : 'N/A');
+        const details = `┌─── ❖ *${boldSerif('APK DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${app.name}\n│ 📦 *Package:* ${app.package}\n│ 🏷️ *Version:* ${app.file.vername || 'N/A'}\n│ 📏 *Size:* ${sizeMB}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
-        await xmd.sendMessage(from, {
-            image: { url: icon },
-            caption: `Downloading ${name}... Please wait`
-        }, { quoted: fakevCard });
-
-        const apkResponse = await axios.get(dllink, { responseType: 'arraybuffer' });
-        if (!apkResponse.data) {
-            return reply('Failed to download the APK. Please try again later.');
+        // Very large APKs are linked, not pushed through WhatsApp.
+        if (app.file.filesize && app.file.filesize > 60 * 1024 * 1024) {
+            await xmd.sendMessage(from, { image: { url: app.icon }, caption: details + `\n\n🔗 *Download:* ${app.file.path}` }, { quoted: fakevCard });
+            await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
+            return;
         }
 
-        const apkBuffer = Buffer.from(apkResponse.data, 'binary');
+        await xmd.sendMessage(from, {
+            image: { url: app.icon },
+            caption: `Downloading ${app.name}... Please wait`
+        }, { quoted: fakevCard });
 
-        const message = `┌─── ❖ *${boldSerif('APK DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${name}\n│ 📅 *Last Update:* ${lastup}\n│ 📦 *Package:* ${package}\n│ 📏 *Size:* ${size}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        const { buffer } = await dlBuffer(app.file.path, 100);
 
         await xmd.sendMessage(from, {
-            document: apkBuffer,
+            document: buffer,
             mimetype: 'application/vnd.android.package-archive',
-            fileName: `${name}.apk`,
-            caption: message
+            fileName: `${app.name}.apk`,
+            caption: details
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -701,6 +685,7 @@ xmd({
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
+
 xmd({
     pattern: "pindl",
     alias: ["pinterestdl", "pin", "pins", "pindownload"],
@@ -709,37 +694,48 @@ xmd({
     react: "📥",
     filename: __filename
 }, async (xmd, mek, m, { from, args, reply }) => {
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
     try {
         if (args.length < 1) {
             return reply('Please provide the Pinterest URL to download from.');
         }
 
         const pinterestUrl = args[0];
-
         await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
 
-        const response = await axios.get(`https://api.siputzx.my.id/api/s/pinterest?query=${encodeURIComponent(pinterestUrl)}`);
+        // Self-scrape (verified live 2026-11-26): the pin page carries the
+        // original image and, for video pins, the HLS playlist URL.
+        const page = await axios.get(pinterestUrl, { headers: { 'User-Agent': DL_UA }, timeout: 30000 });
+        const html = String(page.data);
+        let title = 'Pinterest';
+        for (const m of html.matchAll(/"title":"([^"]{3,140})"/g)) { title = m[1]; break; }
+        const hls = (html.match(/https:\/\/v1\.pinimg\.com\/videos\/iht\/hls\/[^"'\s]+\.m3u8/) || [])[0];
+        const img = (html.match(/https:\/\/i\.pinimg\.com\/originals\/[^"'\s]+/) || [])[0];
 
-        if (!response.data.success) {
-            return reply('Failed to fetch data from Pinterest.');
-        }
+        const desc = `┌─── ❖ *${boldSerif('PINTEREST DOWNLOADER')}* ❖ ───┐\n│ 📝 *Title:* ${title}\n│ 📸 *Type:* ${hls ? 'Video' : 'Image'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
-        const media = response.data.result.media;
-        const title = response.data.result.title || 'No title available';
-
-        const videoUrl = media.find(item => item.type.includes('720p'))?.download_url || media[0]?.download_url;
-
-        const desc = `┌─── ❖ *${boldSerif('PINTEREST DOWNLOADER')}* ❖ ───┐\n│ 📝 *Title:* ${title}\n│ 📸 *Type:* ${media[0]?.type || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
-
-        if (videoUrl) {
-            await xmd.sendMessage(from, { video: { url: videoUrl }, caption: desc }, { quoted: fakevCard });
-        } else {
-            const imageUrl = media.find(item => item.type === 'Thumbnail')?.download_url;
-            if (imageUrl) {
-                await xmd.sendMessage(from, { image: { url: imageUrl }, caption: desc }, { quoted: fakevCard });
-            } else {
-                return reply('No media found to download.');
+        if (hls) {
+            // Convert the HLS stream to a real MP4 with the bundled ffmpeg.
+            const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
+            const { execFile } = require('child_process');
+            const tmp = path.join(os.tmpdir(), `pin-${Date.now()}.mp4`);
+            try {
+                await new Promise((resolve, reject) => {
+                    execFile(ffmpegPath, ['-y', '-v', 'error', '-i', hls, '-c', 'copy', '-fs', '100M', tmp],
+                        { timeout: 150000 }, (err) => (err ? reject(err) : resolve()));
+                });
+                const buf = fs.readFileSync(tmp);
+                await xmd.sendMessage(from, { video: buf, caption: desc }, { quoted: fakevCard });
+            } finally {
+                try { fs.unlinkSync(tmp); } catch {}
             }
+        } else if (img) {
+            const { buffer } = await dlBuffer(img, 25);
+            await xmd.sendMessage(from, { image: buffer, caption: desc }, { quoted: fakevCard });
+        } else {
+            return reply('No media found to download.');
         }
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -747,7 +743,7 @@ xmd({
     } catch (e) {
         console.error("Pinterest Error:", e);
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply(`Error: ${e.message}`);
+        reply('Failed to download from Pinterest. Please try again later.');
     }
 });
 

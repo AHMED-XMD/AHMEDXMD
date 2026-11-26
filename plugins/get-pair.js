@@ -77,8 +77,6 @@ xmd({
                 caption: connectedMsg,
                 contextInfo: {
                     mentionedJid: [m.sender],
-                    forwardingScore: 999,
-                    isForwarded: true
                 }
             }, { quoted: mek });
 
@@ -139,8 +137,6 @@ xmd({
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
             contextInfo: {
                 mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true
             }
         }, { quoted: mek });
 
@@ -163,8 +159,6 @@ xmd({
                         edit: initialMsg.key,
                         contextInfo: {
                             mentionedJid: [m.sender],
-                            forwardingScore: 999,
-                            isForwarded: true
                         }
                     });
                 } catch (e) {
@@ -219,8 +213,6 @@ xmd({
                         edit: initialMsg.key,
                         contextInfo: {
                             mentionedJid: [m.sender],
-                            forwardingScore: 999,
-                            isForwarded: true
                         }
                     });
                 } catch {
@@ -248,8 +240,6 @@ xmd({
                     edit: initialMsg.key,
                     contextInfo: {
                         mentionedJid: [m.sender],
-                        forwardingScore: 999,
-                        isForwarded: true
                     }
                 });
             } catch {
@@ -258,8 +248,6 @@ xmd({
                     caption: finalCaption,
                     contextInfo: {
                         mentionedJid: [m.sender],
-                        forwardingScore: 999,
-                        isForwarded: true
                     }
                 }, { quoted: mek });
             }
@@ -318,8 +306,6 @@ xmd({
                     edit: initialMsg.key,
                     contextInfo: {
                         mentionedJid: [m.sender],
-                        forwardingScore: 999,
-                        isForwarded: true
                     }
                 });
             } catch {

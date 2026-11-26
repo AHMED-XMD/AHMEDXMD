@@ -260,8 +260,6 @@ xmd({
                     caption: infoCap,
                     contextInfo: {
                         mentionedJid: [m.sender],
-                        forwardingScore: 999,
-                        isForwarded: true
                     }
                 }, { quoted: incoming });
 
@@ -369,8 +367,6 @@ xmd({
                                 caption: `✅ *${movie.title || 'Movie'}*\n📦 Size: ${target.size || 'Unknown'}\n\n Powered by AHMED XMD`,
                                 contextInfo: {
                                     mentionedJid: [m.sender],
-                                    forwardingScore: 999,
-                                    isForwarded: true
                                 }
                             }, { quoted: dlIncoming });
 

@@ -194,7 +194,7 @@ xmd({
 
 xmd({
     pattern: 'nightcore',
-    alias: ['night', 'speedup'],
+    alias: ['night'],
     desc: 'Apply nightcore effect',
     category: 'audio',
     react: '🎶',

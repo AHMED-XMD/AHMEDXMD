@@ -23,9 +23,9 @@ const DEV_INFO = {
     number: "923714628395",
     channel: "https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S",
     group: "https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S",
-    github: "https://github.com/AHMED XMD",
+    github: "https://github.com/AHMED-XMD",
     website: "https://ahmedxmd.com",
-    repo: "https://github.com/AHMED XMD/AHMED XMD"
+    repo: "https://github.com/AHMED-XMD/AHMEDXMD"
 };
 
 // ============================================

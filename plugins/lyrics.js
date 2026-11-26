@@ -13,7 +13,18 @@ const { xmd } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
 
 // API Base URL
-const API_BASE = 'https://discardapi.dpdns.org/api/music/lyrics';
+// Lyrics source: LRCLIB (free, no key) — the old discardapi provider is
+// dead (503 Service Suspended, verified 2026-11-26).
+async function fetchLyrics(query) {
+    const { data } = await axios.get('https://lrclib.net/api/search', {
+        params: { q: query },
+        timeout: 15000,
+        headers: { 'User-Agent': 'AHMEDXMD/1.0 (WhatsApp bot)' },
+    });
+    const hit = Array.isArray(data) ? data.find((r) => r && r.plainLyrics) : null;
+    if (!hit) return null;
+    return { artist: hit.artistName || 'Unknown Artist', title: hit.trackName || query, lyrics: hit.plainLyrics, image: null, url: null };
+}
 
 xmd({
     pattern: "lyrics",
@@ -52,11 +63,7 @@ async (xmd, mek, m, { from, reply, text }) => {
         });
 
         // ✅ STEP 1: Fetch lyrics from API
-        const apiUrl = `${API_BASE}?apikey=qasim&song=${encodeURIComponent(text)}`;
-        const { data } = await axios.get(apiUrl, { timeout: 15000 });
-
-        // Check if lyrics found
-        const messageData = data?.result?.message;
+        const messageData = await fetchLyrics(text);
         if (!messageData?.lyrics) {
             return reply(`Sorry, I couldn't find any lyrics for "${text}".`);
         }
@@ -137,10 +144,7 @@ async (xmd, mek, m, { from, reply, text }) => {
             react: { text: "🎵", key: mek.key }
         });
 
-        const apiUrl = `${API_BASE}?apikey=qasim&song=${encodeURIComponent(text)}`;
-        const { data } = await axios.get(apiUrl, { timeout: 15000 });
-
-        const messageData = data?.result?.message;
+        const messageData = await fetchLyrics(text);
         if (!messageData?.lyrics) {
             return reply(`No lyrics found for "${text}".`);
         }
@@ -203,10 +207,7 @@ async (xmd, mek, m, { from, reply, text }) => {
             react: { text: "📄", key: mek.key }
         });
 
-        const apiUrl = `${API_BASE}?apikey=qasim&song=${encodeURIComponent(text)}`;
-        const { data } = await axios.get(apiUrl, { timeout: 15000 });
-
-        const messageData = data?.result?.message;
+        const messageData = await fetchLyrics(text);
         if (!messageData?.lyrics) {
             return reply(`No lyrics found for "${text}".`);
         }
