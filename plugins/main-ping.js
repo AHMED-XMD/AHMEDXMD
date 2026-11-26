@@ -13,13 +13,13 @@ const getRandomImage = () => {
     try {
         // Girly theme images
         const girlyImages = [
-            'https://files.catbox.moe/bzgjf6.jpg'
+            'https://xmd.ahmedxmd.com/banner.jpg'
         ];
         
         return girlyImages[Math.floor(Math.random() * girlyImages.length)];
     } catch (e) {
         console.log('Error getting image:', e);
-        return 'https://files.catbox.moe/bzgjf6.jpg';
+        return 'https://xmd.ahmedxmd.com/banner.jpg';
     }
 };
 

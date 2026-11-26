@@ -14,7 +14,7 @@ const { sleep } = require('../lib/functions');
 const config = require('../config');
 
 // ── Image URL ──
-const PAIR_IMAGE = config.PAIR_IMAGE || 'https://files.catbox.moe/bzgjf6.jpg';
+const PAIR_IMAGE = config.PAIR_IMAGE || 'https://xmd.ahmedxmd.com/banner.jpg';
 
 xmd({
     pattern: "pair",

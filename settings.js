@@ -334,7 +334,7 @@ module.exports = {
      * @description Default bot profile image path/URL
      * @type {string}
      */
-    IMAGE_PATH: process.env.IMAGE_PATH || 'https://files.catbox.moe/bzgjf6.jpg',
+    IMAGE_PATH: process.env.IMAGE_PATH || 'https://xmd.ahmedxmd.com/banner.jpg',
 
     /**
      * @description WhatsApp channel link for updates

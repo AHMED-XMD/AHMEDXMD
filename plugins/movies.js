@@ -256,7 +256,7 @@ xmd({
 
                 // ── 9. SEND MOVIE DETAILS WITH POSTER ──
                 await xmd.sendMessage(from, {
-                    image: { url: movie.poster || "https://files.catbox.moe/bzgjf6.jpg" },
+                    image: { url: movie.poster || "https://xmd.ahmedxmd.com/banner.jpg" },
                     caption: infoCap,
                     contextInfo: {
                         mentionedJid: [m.sender],

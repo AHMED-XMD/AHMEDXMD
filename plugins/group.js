@@ -1099,7 +1099,7 @@ async (xmd, mek, m, {
         try {
             ppUrl = await xmd.profilePictureUrl(from, 'image');
         } catch {
-            ppUrl = 'https://files.catbox.moe/bzgjf6.jpg';
+            ppUrl = 'https://xmd.ahmedxmd.com/banner.jpg';
         }
 
         const metadata = await xmd.groupMetadata(from);

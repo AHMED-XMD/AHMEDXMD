@@ -1146,7 +1146,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                 if (!welcomeSent) {
                     try {
                         await conn.sendMessage(userJid, {
-                            image: START_BANNER || { url: config.IMAGE_PATH || 'https://files.catbox.moe/bzgjf6.jpg' },
+                            image: START_BANNER || { url: config.IMAGE_PATH || 'https://xmd.ahmedxmd.com/banner.jpg' },
                             caption: connectedMsg,
                             ...(forwardInfo ? { contextInfo: forwardInfo } : {})
                         });

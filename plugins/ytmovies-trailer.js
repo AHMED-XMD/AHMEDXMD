@@ -104,7 +104,7 @@ Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUM
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
 
         const sentMsg = await xmd.sendMessage(from, {
-            image: { url: 'https://files.catbox.moe/bzgjf6.jpg' },
+            image: { url: 'https://xmd.ahmedxmd.com/banner.jpg' },
             caption: listText
         }, { quoted: fakevCard });
 
