@@ -420,65 +420,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'support',
-      fromMe: false,
-      desc: 'community links & support',
-      type: 'general',
-      handler: async (sock, msg, args, ctx) => {
-        await ctx.replyLink(
-          [
-            '┌─── ❖ *𝐒𝐔𝐏𝐏𝐎𝐑𝐓* ❖ ───┐',
-            '│ 🤝 *AHMED XMD — Community & Support*',
-            '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
-            '',
-            '*COMMUNITY:*',
-            '',
-            '◦ *Channel:*',
-            '  whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W',
-            '',
-            '◦ *Stickers Channel:*',
-            '  whatsapp.com/channel/0029Vb8EK6l3gvWfrZpfOm23',
-            '',
-            '◦ *Website:* ahmedxmd.com',
-            '',
-            '⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗',
-          ].join('\n')
-        )
-      },
-    },
-    {
-      pattern: 'feedback',
-      fromMe: false,
-      desc: 'send feedback to the bot owner',
-      usage: '.feedback <message>',
-      type: 'general',
-      handler: async (sock, msg, args, ctx) => {
-        const text = (args || '').trim()
-        if (!text) return ctx.reply('❌ *Use:* .feedback <message>')
-        const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
-        const ownerJid = `${digits(String(sock.user?.id || '').split('@')[0].split(':')[0])}@s.whatsapp.net`
-        let where = 'DM'
-        if (ctx.isGroup) {
-          const meta = await ctx.getGroupMeta().catch(() => null)
-          where = meta?.subject || 'Group'
-        }
-        const from = `+${digits(ctx.sender)}${msg.pushName ? ` (${msg.pushName})` : ''}`
-        const box = [
-          '┌─── ❖ *𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊* ❖ ───┐',
-          `│ 👤 *From:* ${from}`,
-          `│ 💬 *Where:* ${where}`,
-          `│ ✉️ *Message:* ${text}`,
-          '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
-        ].join('\n')
-        try {
-          await sock.sendMessage(ownerJid, { text: box, mentions: [ctx.sender] })
-        } catch {
-          return ctx.reply('❌ Could not send your feedback right now. Please try again later.')
-        }
-        await ctx.reply('✅ *Feedback sent* — thank you!')
-      },
-    },
-    {
       pattern: 'help',
       fromMe: false,
       desc: 'command help. .help <command>',
