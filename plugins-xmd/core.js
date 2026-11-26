@@ -11,7 +11,7 @@
 let MENU_BANNER = null
 try { MENU_BANNER = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')) } catch (e) {}
 
-const CATEGORY_ORDER = ['general', 'group', 'download', 'fun', 'islamic', 'tools', 'owner']
+const CATEGORY_ORDER = ['general', 'owner', 'group', 'protection', 'download', 'music', 'audio', 'ai', 'fun', 'channel', 'tools', 'islamic']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
   group: 'GROUP',
@@ -20,7 +20,40 @@ const CATEGORY_TITLES = {
   islamic: 'ISLAMIC',
   tools: 'TOOLS',
   owner: 'OWNER (own number only)',
+  protection: 'PROTECTION',
+  music: 'MUSIC',
+  audio: 'AUDIO EFFECTS',
+  ai: 'AI',
+  channel: 'CHANNEL',
   misc: 'MISC',
+}
+
+// Menu tidy-up (owner order 2026-11-26): every command sits under the
+// section its WORK belongs to, whatever category its plugin declared.
+// Declared-type synonyms fold stray buckets into the canonical ones;
+// the per-pattern overrides move commands whose declared category is
+// wrong for what they do (audio effects declared 'tools', the global
+// toggles declared 'settings', channel tools declared 'owner', ...).
+const TYPE_SYNONYMS = { settings: 'owner', media: 'tools', utility: 'tools', main: 'general', info: 'tools', misc: 'tools' }
+const MENU_CATEGORY_OVERRIDES = {
+  antilink: 'protection', antigm: 'protection', antistatus: 'protection',
+  antidelete: 'protection', antiedit: 'protection', antibad: 'protection',
+  antilinkstatus: 'protection', resetwarnings: 'protection',
+  tsend: 'owner', call: 'owner',
+  gfilter: 'group', gstop: 'group',
+  ytmovietrailer: 'download',
+  bass: 'audio', deep: 'audio', fast: 'audio', slow: 'audio', robot: 'audio',
+  chr: 'channel', happy: 'channel', heart: 'channel', angry: 'channel',
+  sad: 'channel', shy: 'channel', moon: 'channel', confused: 'channel',
+  hot: 'channel', nikal: 'channel', chreact: 'channel',
+  addchannel: 'channel', removechannel: 'channel', updatechannels: 'channel',
+  listchannels: 'channel', cid: 'channel', followch: 'channel',
+  runtime: 'general', online: 'general', connect: 'general', jid: 'general',
+  getpp: 'tools', allpp: 'tools', savepp: 'tools',
+}
+function canonType(pattern, type) {
+  const t = String(type || 'misc').toLowerCase()
+  return MENU_CATEGORY_OVERRIDES[pattern] || TYPE_SYNONYMS[t] || t
 }
 
 const MENU_TITLES = { ...CATEGORY_TITLES, owner: 'OWNER' }
@@ -39,7 +72,7 @@ function boldSans(str) {
 }
 
 function menuList(ctx) {
-  const list = [...(ctx.registry?.list || [])]
+  const list = [...(ctx.registry?.list || [])].map((r) => ({ ...r, type: canonType(r.pattern, r.type) }))
   // Also list the base engine's plugin commands (owner order 2026-11-26:
   // his plugins must show in the menu too). Ours win name collisions;
   // 'pair' stays hidden — it points at a dead external API and our
@@ -50,9 +83,10 @@ function menuList(ctx) {
     const SKIP = new Set(['menu', 'pair'])
     for (const c of all) {
       const p = String(c.pattern || '').toLowerCase()
+      if (p === 'undefined') continue
       if (!p || seen.has(p) || SKIP.has(p) || c.dontAddCommandList) continue
       seen.add(p)
-      list.push({ pattern: p, type: c.category || 'misc' })
+      list.push({ pattern: p, type: canonType(p, c.category || 'misc') })
     }
   } catch (e) {}
   return list
@@ -95,7 +129,7 @@ function buildMenu(ctx) {
   const cats = [...CATEGORY_ORDER]
   for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
   for (const cat of cats) {
-    const regs = list.filter((r) => r.type === cat)
+    const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
     lines.push('', `┌───〔 *${MENU_TITLES[cat] || cat.toUpperCase()}* 〕───`)
     for (const r of regs) lines.push(`│ ${prefix}${r.pattern}`)
