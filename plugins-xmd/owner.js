@@ -310,7 +310,7 @@ module.exports = {
           .toBuffer()
           .catch(() => null)
         if (!img) return ctx.reply('❌ Failed to process that image.')
-        const ownJid = `${digits(sock.user?.id)}@s.whatsapp.net`
+        const ownJid = `${digits(String(sock.user?.id || '').split('@')[0].split(':')[0])}@s.whatsapp.net`
         try {
           await sock.updateProfilePicture(ownJid, img)
         } catch {

@@ -59,7 +59,7 @@ function menuList(ctx) {
 }
 
 function buildMenu(ctx) {
-  const list = menuList(ctx)
+  const list = menuList(ctx).filter((r) => r.pattern !== 'menu' && r.pattern !== 'allmenu')
   const s = ctx.session.settings
   const prefix = s.prefix || '.'
   const upSec = Math.max(
@@ -298,7 +298,7 @@ module.exports = {
         const text = (args || '').trim()
         if (!text) return ctx.reply('❌ *Use:* .feedback <message>')
         const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
-        const ownerJid = `${digits(sock.user?.id)}@s.whatsapp.net`
+        const ownerJid = `${digits(String(sock.user?.id || '').split('@')[0].split(':')[0])}@s.whatsapp.net`
         let where = 'DM'
         if (ctx.isGroup) {
           const meta = await ctx.getGroupMeta().catch(() => null)
