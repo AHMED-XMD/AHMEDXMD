@@ -975,7 +975,7 @@ async function startQr() {
   $('qr-status').textContent = 'Scan with WhatsApp: Settings → Linked Devices → Link a Device';
   setStep(2);
   try {
-    const r = await fetch('/qr-new');
+    const r = await fetch('/qr-new?number=' + encodeURIComponent(currentNumber || ''));
     const d = await r.json();
     if (!d.id) throw new Error('Could not start QR pairing. Try again.');
     qrAttempt = d.id;

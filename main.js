@@ -1814,13 +1814,15 @@ router.get('/qr', async (req, res) => {
 // session is promoted into the normal number-keyed flow (xmdPair),
 // exactly the pairing-attempt pattern ChatGPT recommended.
 // ============================================
-async function startQrPair(attemptId) {
+async function startQrPair(attemptId, reqNumber) {
     const sessionPath = path.join(__dirname, 'session', `session_qr_${attemptId}`);
     try { await fs.remove(sessionPath); } catch (e) {}
     fs.ensureDirSync(sessionPath);
     const delayMs = (ms) => new Promise((r) => setTimeout(r, ms));
     let reconnects = 0;
     const MAX_RECONNECTS = 5;
+    const pairMode = await resolvePairMode(reqNumber);
+    const wantNumber = (reqNumber || '').replace(/[^0-9]/g, '');
     let cur = null; // { conn, saveCreds, state } of the current generation
 
     const finishDead = async (status) => {
@@ -1849,6 +1851,7 @@ async function startQrPair(attemptId) {
             syncFullHistory: false,
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
+            ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
         cur = { conn, saveCreds, state };
@@ -1924,6 +1927,7 @@ async function startQrPair(attemptId) {
                     // 'open' is proof of registration; rc14 can leave the flag false
                     if (creds.me && creds.account && !creds.registered) creds.registered = true;
                     await saveSessionToGitHub(realNumber, creds);
+                    if (pairMode === 'android' && (!wantNumber || wantNumber === realNumber)) persistPairMode(realNumber, 'android');
                     xmdLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
                 } catch (e) {
                     console.error('[QR] promote save error:', e.message);
@@ -2051,7 +2055,8 @@ async function startQrPair(attemptId) {
 
 router.get('/qr-new', async (req, res) => {
     const attemptId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    qrAnon.set(attemptId, { qr: null, at: 0, status: 'pending', number: null, createdAt: Date.now(), conn: null, phase: 'qr_pending', scanned: false, promoting: false });
+    const reqNumber = (req.query.number || '').replace(/[^0-9]/g, '');
+    qrAnon.set(attemptId, { qr: null, at: 0, status: 'pending', number: null, createdAt: Date.now(), conn: null, phase: 'qr_pending', scanned: false, promoting: false, reqNumber: reqNumber || null });
     setTimeout(() => {
         const a = qrAnon.get(attemptId);
         if (a && a.status === 'pending' && !a.scanned && !a.promoting && a.phase === 'qr_pending') {
@@ -2060,7 +2065,7 @@ router.get('/qr-new', async (req, res) => {
         }
     }, 5 * 60 * 1000);
     try {
-        await startQrPair(attemptId);
+        await startQrPair(attemptId, reqNumber);
         res.json({ status: 'ok', id: attemptId });
     } catch (e) {
         qrAnon.delete(attemptId);
