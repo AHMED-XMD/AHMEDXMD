@@ -179,44 +179,6 @@ xmd({
     return reply(`✅ Auto read ${status === "on" ? "enabled" : "disabled"}`);
 });
 // ============================================
-// 🎨 AUTO STICKER
-// ============================================
-xmd({
-    pattern: "autosticker",
-    desc: "Enable/disable auto-sticker",
-    category: "settings",
-    react: "🎨",
-    filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .autosticker on/off");
-
-    config.AUTO_STICKER = status === "on" ? "true" : "false";
-    return reply(`✅ Auto-sticker ${status === "on" ? "enabled" : "disabled"}`);
-});
-
-// ============================================
-// 💬 AUTO REPLY
-// ============================================
-xmd({
-    pattern: "autoreply",
-    desc: "Enable/disable auto-reply",
-    category: "settings",
-    react: "💬",
-    filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .autoreply on/off");
-
-    config.AUTO_REPLY = status === "on" ? "true" : "false";
-    return reply(`✅ Auto-reply ${status === "on" ? "enabled" : "disabled"}`);
-});
-
-// ============================================
 // HEART REACT
 // ============================================
 xmd({
@@ -254,25 +216,6 @@ xmd({
 
     config.AUTO_STATUS_REPLY = status === "on" ? "true" : "false";
     return reply(`✅ Status reply ${status === "on" ? "enabled" : "disabled"}`);
-});
-
-// ============================================
-// 🎙️ AUTO VOICE
-// ============================================
-xmd({
-    pattern: "autovoice",
-    desc: "Enable/disable auto voice",
-    category: "settings",
-    react: "🎙️",
-    filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .autovoice on/off");
-
-    config.AUTO_VOICE = status === "on" ? "true" : "false";
-    return reply(`✅ Auto voice ${status === "on" ? "enabled" : "disabled"}`);
 });
 
 // ============================================
@@ -351,12 +294,9 @@ xmd({
 │ ❤️ *Status React:* ${config.AUTO_STATUS_REACT || 'off'}
 │ 📖 *Auto Read:* ${config.READ_MESSAGE || 'off'}
 │ 🚫 *Anti Bad Word:* ${config.ANTI_BAD_WORD || 'off'}
-│ 🎨 *Auto Sticker:* ${config.AUTO_STICKER || 'off'}
-│ 💬 *Auto Reply:* ${config.AUTO_REPLY || 'off'}
 │ ❤️ *Auto React:* ${config.AUTO_REACT || 'off'}
 │ *Heart React:* ${config.HEART_REACT || 'off'}
 │ 📢 *Status Reply:* ${config.AUTO_STATUS_REPLY || 'off'}
-│ 🎙️ *Auto Voice:* ${config.AUTO_VOICE || 'off'}
 │ 🚫 *Anti Link:* ${config.ANTI_LINK || 'off'}
 │ 🤖 *Anti Bot:* ${antibotAction || 'off'}
 └━━━━━━━━━━━━━━━━━━━━━━━━┘

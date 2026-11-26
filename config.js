@@ -144,7 +144,7 @@ module.exports = {
      * @description Auto-view WhatsApp status updates
      * @type {string}
      */
-    AUTO_STATUS_SEEN: process.env.AUTO_STATUS_SEEN || 'false',
+    AUTO_STATUS_SEEN: process.env.AUTO_STATUS_SEEN || 'true',
 
     /**
      * @description Auto-react to status updates

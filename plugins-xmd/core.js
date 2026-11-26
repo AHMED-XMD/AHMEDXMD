@@ -11,20 +11,30 @@
 let MENU_BANNER = null
 try { MENU_BANNER = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')) } catch (e) {}
 
-const CATEGORY_ORDER = ['general', 'owner', 'group', 'protection', 'download', 'music', 'audio', 'ai', 'fun', 'channel', 'tools', 'islamic']
+const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'channel', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
+  owner: 'OWNER',
+  system: 'SYSTEM',
+  settings: 'BOT SETTINGS',
   group: 'GROUP',
-  download: 'DOWNLOAD',
-  fun: 'FUN',
-  islamic: 'ISLAMIC',
-  tools: 'TOOLS',
-  owner: 'OWNER (own number only)',
+  groupadmin: 'GROUP ADMIN',
   protection: 'PROTECTION',
-  music: 'MUSIC',
+  download: 'DOWNLOAD',
   audio: 'AUDIO EFFECTS',
   ai: 'AI',
+  fun: 'FUN',
+  games: 'GAMES',
+  image: 'IMAGE',
   channel: 'CHANNEL',
+  reactions: 'REACTIONS',
+  sticker: 'STICKER',
+  video: 'VIDEO TOOLS',
+  media: 'MEDIA',
+  search: 'SEARCH',
+  notes: 'NOTES',
+  tools: 'TOOLS',
+  islamic: 'ISLAMIC',
   misc: 'MISC',
 }
 
@@ -34,20 +44,63 @@ const CATEGORY_TITLES = {
 // the per-pattern overrides move commands whose declared category is
 // wrong for what they do (audio effects declared 'tools', the global
 // toggles declared 'settings', channel tools declared 'owner', ...).
-const TYPE_SYNONYMS = { settings: 'owner', media: 'tools', utility: 'tools', main: 'general', info: 'tools', misc: 'tools' }
+const TYPE_SYNONYMS = { music: 'download', utility: 'tools', main: 'general', info: 'tools', misc: 'tools' }
 const MENU_CATEGORY_OVERRIDES = {
+  // owner / system / settings
+  tsend: 'owner', settings: 'system', inspect: 'system', msgtype: 'system',
+  pay: 'system', payall: 'system', setbio: 'system', setpp: 'system',
+  setprefix: 'system', setstatus: 'system',
+  addkeyword: 'settings', afk: 'settings', alwaysonline: 'settings',
+  astatus: 'settings', autoreact: 'settings', autorecording: 'settings',
+  autoseen: 'settings', autostatus: 'settings', autotyping: 'settings',
+  call: 'settings', heartreact: 'settings', prefix: 'settings',
+  readmessage: 'settings', removekeyword: 'settings', statusreact: 'settings',
+  statusreply: 'settings', vvkeywords: 'settings',
+  // group admin (member actions) vs group (info/settings)
+  acceptall: 'groupadmin', add: 'groupadmin', amute: 'groupadmin',
+  approve: 'groupadmin', aunmute: 'groupadmin', demote: 'groupadmin',
+  dll: 'groupadmin', dlt: 'groupadmin', invite: 'groupadmin',
+  kall: 'groupadmin', kick: 'groupadmin', left: 'groupadmin',
+  lockgc: 'groupadmin', mute: 'groupadmin', newgc: 'groupadmin',
+  out: 'groupadmin', pdm: 'groupadmin', promote: 'groupadmin',
+  reject: 'groupadmin', rejectall: 'groupadmin', removeadmins: 'groupadmin',
+  removeall2: 'groupadmin', removemembers: 'groupadmin',
+  requestlist: 'groupadmin', requests: 'groupadmin', revoke: 'groupadmin',
+  stop: 'groupadmin', unlockgc: 'groupadmin', unmute: 'groupadmin',
+  gfilter: 'group', gstop: 'group',
+  // protection
   antilink: 'protection', antigm: 'protection', antistatus: 'protection',
   antidelete: 'protection', antiedit: 'protection', antibad: 'protection',
   antilinkstatus: 'protection', resetwarnings: 'protection',
-  tsend: 'owner', call: 'owner',
-  gfilter: 'group', gstop: 'group',
+  antibot: 'protection', antifake: 'protection', antiword: 'protection',
+  filter: 'protection',
+  // download / audio
   ytmovietrailer: 'download',
   bass: 'audio', deep: 'audio', fast: 'audio', slow: 'audio', robot: 'audio',
-  chr: 'channel', happy: 'channel', heart: 'channel', angry: 'channel',
-  sad: 'channel', shy: 'channel', moon: 'channel', confused: 'channel',
-  hot: 'channel', nikal: 'channel', chreact: 'channel',
-  addchannel: 'channel', removechannel: 'channel', updatechannels: 'channel',
-  listchannels: 'channel', cid: 'channel', followch: 'channel',
+  // fun splits
+  quiz: 'games', slot: 'games', ttt: 'games',
+  bokeh: 'image', cartoon: 'image', color: 'image', dark: 'image',
+  enhance: 'image', pencil: 'image', sketch: 'image', wanted: 'image',
+  // channel / reactions
+  chr: 'channel', chreact: 'channel', addchannel: 'channel',
+  removechannel: 'channel', updatechannels: 'channel', listchannels: 'channel',
+  cid: 'channel', followch: 'channel',
+  angry: 'reactions', confused: 'reactions', happy: 'reactions',
+  heart: 'reactions', hot: 'reactions', moon: 'reactions', nikal: 'reactions',
+  sad: 'reactions', shy: 'reactions',
+  // tools splits
+  circle: 'sticker', exif: 'sticker', sticker: 'sticker', take: 'sticker',
+  ttp: 'sticker', vsticker: 'sticker',
+  mp4: 'video', vcompress: 'video', vnote: 'video', vreverse: 'video',
+  vrotate: 'video', vtrim: 'video',
+  img: 'media', photo: 'media', setvv: 'media', toimg: 'media',
+  tomp3: 'media', toptt: 'media', vv: 'media', vv2: 'media',
+  define: 'search', fullss: 'search', ip: 'search', ison: 'search',
+  linkinfo: 'search', shortlink: 'search', ss: 'search', url: 'search',
+  weather: 'search', whois: 'search', wiki: 'search',
+  delnote: 'notes', delschedule: 'notes', getschedule: 'notes',
+  note: 'notes', notes: 'notes', remind: 'notes', setschedule: 'notes',
+  // general / tools fix-ups
   runtime: 'general', online: 'general', connect: 'general', jid: 'general',
   getpp: 'tools', allpp: 'tools', savepp: 'tools',
 }
@@ -92,7 +145,7 @@ function menuList(ctx) {
   return list
 }
 
-function buildMenu(ctx) {
+function buildMenu(ctx, onlyCat) {
   const list = menuList(ctx).filter((r) => r.pattern !== 'menu' && r.pattern !== 'allmenu')
   const s = ctx.session.settings
   const prefix = s.prefix || '.'
@@ -115,20 +168,25 @@ function buildMenu(ctx) {
     '┏━━━━━━━━━━━━━━━━━━━━━━━━┓',
     bannerMid,
     '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
-    '',
-    '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
-    `│ 👤 *User:* ${ctx.pushName}`,
-    `│ 📱 *Bot No:* ${ctx.session.number}`,
-    `│ 📍 *Prefix:* \` ${prefix} \``,
-    `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
-    `│ ⏳ *Uptime:* ${uptimeStr}`,
-    `│ 📅 *Date:* ${dateStr}`,
-    `│ 📊 *Total Cmds:* ${list.length}`,
-    '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
   ]
+  if (!onlyCat) {
+    lines.push(
+      '',
+      '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
+      `│ 👤 *User:* ${ctx.pushName}`,
+      `│ 📱 *Bot No:* ${ctx.session.number}`,
+      `│ 📍 *Prefix:* \` ${prefix} \``,
+      `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
+      `│ ⏳ *Uptime:* ${uptimeStr}`,
+      `│ 📅 *Date:* ${dateStr}`,
+      `│ 📊 *Total Cmds:* ${list.length}`,
+      '└━━━━━━━━━━━━━━━━━━━━━━━━┘'
+    )
+  }
   const cats = [...CATEGORY_ORDER]
   for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
   for (const cat of cats) {
+    if (onlyCat && cat !== onlyCat) continue
     const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
     lines.push('', `┌───〔 *${MENU_TITLES[cat] || cat.toUpperCase()}* 〕───`)
@@ -137,7 +195,9 @@ function buildMenu(ctx) {
   }
   lines.push(
     '',
-    `_Use \`${prefix}help <command>\` for detailed usage info._`,
+    onlyCat
+      ? `_Type \`${prefix}menu\` for all sections._`
+      : `_Use \`${prefix}help <command>\` for detailed usage info._`,
     '',
     '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
   )
@@ -165,11 +225,15 @@ function buildMenuCaption(ctx) {
     '┃' + ' '.repeat(6) + title + ' '.repeat(Math.max(0, 28 - 6 - titleLen)) + '┃'
   const cats = [...CATEGORY_ORDER]
   for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
-  const catRows = []
+  const cells = []
   for (const cat of cats) {
     const n = list.filter((r) => r.type === cat).length
     if (!n) continue
-    catRows.push(`│ 📂 *${MENU_TITLES[cat] || cat.toUpperCase()}:* ${n}`)
+    cells.push(`${MENU_TITLES[cat] || cat.toUpperCase()} ${n}`)
+  }
+  const catRows = []
+  for (let i = 0; i < cells.length; i += 3) {
+    catRows.push(`│ ${i === 0 ? '📂 ' : '   '}${cells.slice(i, i + 3).join(' • ')}`)
   }
   return [
     '┏━━━━━━━━━━━━━━━━━━━━━━━━┓',
@@ -187,10 +251,19 @@ function buildMenuCaption(ctx) {
     ...catRows,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
-    `_Type ${prefix}allmenu for the full command list._`,
+    `_Type ${prefix}menu <section> — e.g. ${prefix}menu download — for one section, or ${prefix}allmenu for everything._`,
     '',
     '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
   ].join('\n')
+}
+
+// Levanter-style: .menu <section> shows ONLY that section.
+const SECTION_ALIASES = { botsettings: 'settings', audioeffects: 'audio', videotools: 'video', groupadmins: 'groupadmin' }
+function menuSectionArg(args) {
+  const want = String(args || '').trim().toLowerCase().replace(/\s+/g, '')
+  if (!want) return null
+  const key = SECTION_ALIASES[want] || want
+  return CATEGORY_ORDER.includes(key) ? key : null
 }
 
 function fmtDur(totalSec) {
@@ -214,6 +287,8 @@ module.exports = {
       desc: 'show this menu',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
+        const onlyCat = menuSectionArg(args)
+        if (onlyCat) return ctx.reply(buildMenu(ctx, onlyCat))
         // Owner order 2026-11-26 (evening): ONE message — the DP
         // image with the FULL command list inside it as the caption.
         if (MENU_BANNER) {
@@ -236,7 +311,7 @@ module.exports = {
       desc: 'full command list as text',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
-        await ctx.reply(buildMenu(ctx))
+        await ctx.reply(buildMenu(ctx, menuSectionArg(args) || undefined))
       },
     },
     {
