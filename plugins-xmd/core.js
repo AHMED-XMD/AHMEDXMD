@@ -139,7 +139,7 @@ function menuList(ctx) {
       if (p === 'undefined') continue
       if (!p || seen.has(p) || SKIP.has(p) || c.dontAddCommandList) continue
       seen.add(p)
-      list.push({ pattern: p, type: canonType(p, c.category || 'misc') })
+      list.push({ pattern: p, type: canonType(p, c.category || 'misc'), desc: c.desc || '' })
     }
   } catch (e) {}
   return list
@@ -257,6 +257,45 @@ function buildMenuCaption(ctx) {
   ].join('\n')
 }
 
+// .list — the full guide: every command with a one-line "what it does",
+// grouped in the same sections as the menu (owner order 2026-11-26).
+function cleanDesc(d) {
+  let t = String(d || '').replace(/\s+/g, ' ').trim()
+  t = t.replace(/^[\s\p{Extended_Pictographic}\uFE0F•\-—:]+/u, '').trim()
+  if (t.length > 72) t = t.slice(0, 69).trimEnd() + '...'
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No description'
+}
+function buildList(ctx) {
+  const list = menuList(ctx)
+  const s = ctx.session.settings
+  const prefix = s.prefix || '.'
+  const title = `✨ ${boldSans((s.botName || 'AHMED XMD').toUpperCase())} ✨`
+  const titleLen = [...title].length
+  const bannerMid =
+    '┃' + ' '.repeat(6) + title + ' '.repeat(Math.max(0, 28 - 6 - titleLen)) + '┃'
+  const lines = [
+    '┏━━━━━━━━━━━━━━━━━━━━━━━━┓',
+    bannerMid,
+    '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
+    '',
+    '┌─── ❖ *𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐆𝐔𝐈𝐃𝐄* ❖ ───┐',
+    `│ 📊 *Total Commands:* ${list.length}`,
+    '│ Every command shows what it does.',
+    '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+  ]
+  const cats = [...CATEGORY_ORDER]
+  for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
+  for (const cat of cats) {
+    const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
+    if (!regs.length) continue
+    lines.push('', `┌───〔 *${MENU_TITLES[cat] || cat.toUpperCase()}* 〕───`)
+    for (const r of regs) lines.push(`│ ${prefix}${r.pattern} — ${cleanDesc(r.desc)}`)
+    lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
+  }
+  lines.push('', '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !')
+  return lines.join('\n')
+}
+
 // Levanter-style: .menu <section> shows ONLY that section.
 const SECTION_ALIASES = { botsettings: 'settings', audioeffects: 'audio', videotools: 'video', groupadmins: 'groupadmin' }
 function menuSectionArg(args) {
@@ -312,6 +351,15 @@ module.exports = {
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
         await ctx.reply(buildMenu(ctx, menuSectionArg(args) || undefined))
+      },
+    },
+    {
+      pattern: 'list',
+      fromMe: false,
+      desc: 'Full command guide — every command with what it does',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        await ctx.reply(buildList(ctx))
       },
     },
     {
