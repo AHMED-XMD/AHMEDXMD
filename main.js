@@ -34,10 +34,49 @@ const {
     getSessionFromGitHub,
     deleteSessionFromGitHub,
     getAllSessionsFromGitHub,
+    getGitHubFile,
+    saveGitHubFile,
     createDbSignalKeyStore,
     importSignalKeysFromDir,
     isDbEnabled,
 } = require('./lib/dbsession');
+
+// ========== PAIR MODE (web / android companion) ==========
+// AHMED-XMD android companion registration (GPT-rechecked 2026-11-26):
+// a number pairs either as a web companion (default) or as an
+// ANDROID_PHONE companion, whose view-once media arrives with its key
+// so .vv works. The mode is decided ONCE at pairing time: the env list
+// ANDROID_PAIR_NUMBERS opts a number in for its first android pairing;
+// the mode is then persisted per number (xmd_files) and every restore
+// keeps it. Existing web sessions are never converted.
+const pairModeCache = new Map();
+async function resolvePairMode(number) {
+    const num = String(number || '').replace(/\D/g, '');
+    if (!num) return 'web';
+    if (pairModeCache.has(num)) return pairModeCache.get(num);
+    let mode = 'web';
+    try {
+        const raw = await getGitHubFile(`pair-mode-${num}.json`);
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (parsed && parsed.companionMode === 'android') mode = 'android';
+    } catch (e) {}
+    if (mode !== 'android') {
+        const opted = (process.env.ANDROID_PAIR_NUMBERS || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+        if (opted.includes(num)) mode = 'android';
+    }
+    pairModeCache.set(num, mode);
+    return mode;
+}
+function persistPairMode(number, mode) {
+    const num = String(number || '').replace(/\D/g, '');
+    if (!num || mode !== 'android') return;
+    saveGitHubFile(`pair-mode-${num}.json`, { companionMode: 'android' }).catch(
+        () => {}
+    );
+}
 
 // ============================================
 // 🔥 IMPORT AUTO REACT/VOTE (NO JOB SYSTEM)
@@ -816,6 +855,7 @@ async function xmdPair(number, res = null, mode = 'code') {
             signalStore = createDbSignalKeyStore(sanitizedNumber);
         }
 
+        const pairMode = await resolvePairMode(sanitizedNumber);
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
@@ -832,8 +872,10 @@ async function xmdPair(number, res = null, mode = 'code') {
             syncFullHistory: true,
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
+            ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
+        if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
 
         socketCreationTime.set(sanitizedNumber, Date.now());
         activeSockets.set(sanitizedNumber, conn);
@@ -2253,6 +2295,7 @@ router.get('/force-code', async (req, res) => {
         // STEP 3: CREATE SOCKET AND GET CODE
         // ============================================
 
+        const pairMode = await resolvePairMode(sanitizedNumber);
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
@@ -2269,8 +2312,10 @@ router.get('/force-code', async (req, res) => {
             syncFullHistory: true,
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
+            ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
+        if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
 
         // ============================================
         // STEP 4: SETUP CREDS UPDATE HANDLER (IMPORTANT!)
