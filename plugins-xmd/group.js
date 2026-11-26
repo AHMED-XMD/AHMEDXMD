@@ -103,9 +103,17 @@ module.exports = {
         const meta = await ctx.getGroupMeta()
         if (!meta) return ctx.reply('❌ Could not read group info.')
         const mentions = meta.participants.map((p) => p.id)
-        const header = args || '📣 Attention everyone!'
-        const list = meta.participants.map((p) => `◦ @${digits(p.id)}`).join('\n')
-        await sock.sendMessage(ctx.jid, { text: `${header}\n\n${list}`, mentions }, { quoted: msg }).catch(() => {})
+        const header = args || 'Attention everyone!'
+        const list = meta.participants.map((p) => `│ ◦ @${digits(p.id)}`).join('\n')
+        const text =
+          `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛\n\n` +
+          `┌─── ❖ *𝐓𝐀𝐆 𝐀𝐋𝐋* ❖ ───┐\n` +
+          `│ 📣 *Message:* ${header}\n` +
+          `│ 👥 *Members:* ${mentions.length}\n` +
+          `│\n` +
+          `${list}\n` +
+          `└──────────────────────┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+        await sock.sendMessage(ctx.jid, { text, mentions }, { quoted: msg }).catch(() => {})
       },
     },
     {
