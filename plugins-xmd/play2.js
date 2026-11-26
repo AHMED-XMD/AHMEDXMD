@@ -36,6 +36,19 @@ function xmdBox(title, lines) {
   return `╭━━〔 *AHMED XMD* 〕━━╮\n│ ${title}\n│\n${lines.map((l) => `│ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━╯`
 }
 
+// House typography (same bold-sans as the menu in core.js).
+function boldSans(str) {
+  return [...String(str)]
+    .map((ch) => {
+      const c = ch.codePointAt(0)
+      if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d5d4 + c - 65)
+      if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d5ee + c - 97)
+      if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ec + c - 48)
+      return ch
+    })
+    .join('')
+}
+
 function extractVideoId(url) {
   return String(url || '').match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i)?.[1] || null
 }
@@ -155,6 +168,7 @@ module.exports = {
                     thumbnail: info.thumbnail,
                     timestamp: info.timestamp,
                     seconds: info.seconds,
+                    author: info.author,
                   }
                 }
               }
@@ -177,13 +191,15 @@ module.exports = {
             return ctx.reply(xmdBox('❌ *TOO LONG*', ['This track is longer than 15 minutes.', 'Please pick a shorter one.']))
           }
 
-          // Info card (thumbnail + title + duration) while it downloads.
-          const caption =
-            xmdBox('🎵 *PLAY2*', [
-              `🎵 Title: ${video.title || text}`,
-              `⏱️ Duration: ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
-              '⏳ Downloading...',
-            ]) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
+          // Info card with house typography + footer (owner's style).
+          const artist = video.author?.name || video.author || ''
+          const cardLines = [
+            `🎧 ${boldSans('Title')}: ${video.title || text}`,
+            ...(artist ? [`👤 ${boldSans('Artist')}: ${artist}`] : []),
+            `⏱️ ${boldSans('Duration')}: ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
+            `⏳ ${boldSans('Downloading')}...`,
+          ]
+          const caption = xmdBox('🎵 *PLAY2*', cardLines) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
           if (video.thumbnail) {
             await sock.sendMessage(ctx.jid, { image: { url: video.thumbnail }, caption }, { quoted: msg })
           } else {

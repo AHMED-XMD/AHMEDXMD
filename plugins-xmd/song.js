@@ -1,74 +1,131 @@
 'use strict'
 
 /*
- * AHMED XMD — song downloader plugin (batch: song).
- * .song / .play downloads YouTube audio (MP3) and sends it here.
- * Fully self-contained: no external lib files needed. Download
- * chain: Izumi (by URL) -> Izumi (by search query) -> Okatsu.
- * Search and video info come from yt-search.
+ * AHMED XMD — song downloader plugin.
+ * .song / .play downloads YouTube audio (MP3) via the X CASPER
+ * YouTube Music API (https://ytm.xcasper.space) — free, no key.
+ * (The old Izumi/Okatsu chain died in Nov 2026: Izumi's domain
+ * stopped resolving and Okatsu went paid/402, so both were
+ * removed — owner order + ChatGPT recheck 2026-11-26.)
+ * Search and the info card come from yt-search. Production shape:
+ * stream to a temp file with the size cap enforced while
+ * streaming, validate the MP3 signature, one controlled retry, an
+ * alternative result is only used when its title matches, 1
+ * download per user / 2 globally, temp file always cleaned up,
+ * audio sent as a Buffer (rc14 getStream rejects bare streams).
+ * Every failure ends in an honest reply — never throws.
  */
 
 const axios = require('axios')
 const yts = require('yt-search')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const { pipeline } = require('stream/promises')
+const { Transform } = require('stream')
 
-const AXIOS_DEFAULTS = {
-  timeout: 60000,
-  headers: {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'application/json, text/plain, */*',
-  },
-}
+const CASPER_BASE = 'https://ytm.xcasper.space'
+const UA = { 'User-Agent': 'AHMEDXMD/1.0' }
+const MAX_BYTES = 20 * 1024 * 1024 // 20 MB cap
+const MIN_BYTES = 50 * 1024 // anything smaller is not a real song
+const MAX_SECONDS = 15 * 60 // 15 minute track cap
+const MAX_GLOBAL = 2
+
+let activeGlobal = 0
+const activeUsers = new Set()
 
 // AHMED XMD styled box (same house style as the other plugins-xmd).
 function xmdBox(title, lines) {
   return `╭━━〔 *AHMED XMD* 〕━━╮\n│ ${title}\n│\n${lines.map((l) => `│ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━╯`
 }
 
-async function tryRequest(getter, attempts = 3) {
-  let lastError
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      return await getter()
-    } catch (err) {
-      lastError = err
-      if (attempt < attempts) {
-        await new Promise((r) => setTimeout(r, 1000 * attempt))
-      }
-    }
-  }
-  throw lastError
-}
-
-async function getIzumiDownloadByUrl(youtubeUrl) {
-  const apiUrl = `https://izumiiiiiiii.dpdns.org/downloader/youtube?url=${encodeURIComponent(youtubeUrl)}&format=mp3`
-  const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS))
-  if (res?.data?.result?.download) return res.data.result
-  throw new Error('Izumi youtube?url returned no download')
-}
-
-async function getIzumiDownloadByQuery(query) {
-  const apiUrl = `https://izumiiiiiiii.dpdns.org/downloader/youtube-play?query=${encodeURIComponent(query)}`
-  const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS))
-  if (res?.data?.result?.download) return res.data.result
-  throw new Error('Izumi youtube-play returned no download')
-}
-
-async function getOkatsuDownloadByUrl(youtubeUrl) {
-  const apiUrl = `https://okatsu-rolezapiiz.vercel.app/downloader/ytmp3?url=${encodeURIComponent(youtubeUrl)}`
-  const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS))
-  // Okatsu response shape: { status, creator, title, format, thumb, duration, cached, dl }
-  if (res?.data?.dl) {
-    return { download: res.data.dl, title: res.data.title, thumbnail: res.data.thumb }
-  }
-  throw new Error('Okatsu ytmp3 returned no download')
+// House typography (same bold-sans as the menu in core.js).
+function boldSans(str) {
+  return [...String(str)]
+    .map((ch) => {
+      const c = ch.codePointAt(0)
+      if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d5d4 + c - 65)
+      if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d5ee + c - 97)
+      if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ec + c - 48)
+      return ch
+    })
+    .join('')
 }
 
 function extractVideoId(url) {
-  return url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i)?.[1] || null
+  return String(url || '').match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i)?.[1] || null
 }
 
 function safeFileName(name) {
   return String(name || 'song').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 80) || 'song'
+}
+
+// A real MP3 starts with an ID3 tag or an MPEG audio frame sync.
+function looksLikeMp3(buf) {
+  if (!buf || buf.length < 3) return false
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true // "ID3"
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true // frame sync
+  return false
+}
+
+// Stream the MP3 to a temp file, enforcing the cap on actual bytes.
+async function downloadFromCasper(videoId, filePath) {
+  const res = await axios.get(`${CASPER_BASE}/api/download/${videoId}`, {
+    responseType: 'stream',
+    timeout: 120000,
+    maxRedirects: 5,
+    headers: UA,
+    validateStatus: (s) => s === 200,
+  })
+  let received = 0
+  const counter = new Transform({
+    transform(chunk, _enc, cb) {
+      received += chunk.length
+      if (received > MAX_BYTES) return cb(new Error('audio too large'))
+      cb(null, chunk)
+    },
+  })
+  await pipeline(res.data, counter, fs.createWriteStream(filePath))
+  if (received < MIN_BYTES) throw new Error(`audio too small (${received} bytes)`)
+  const head = Buffer.alloc(3)
+  const fd = fs.openSync(filePath, 'r')
+  try {
+    fs.readSync(fd, head, 0, 3, 0)
+  } finally {
+    fs.closeSync(fd)
+  }
+  if (!looksLikeMp3(head)) throw new Error('response was not an MP3')
+  return received
+}
+
+// Casper search: first video result { id, title } or null.
+async function casperSearchTop(query) {
+  const res = await axios.get(`${CASPER_BASE}/api/search`, {
+    params: { q: query },
+    timeout: 30000,
+    headers: UA,
+  })
+  const results = res?.data?.results || []
+  const hit = results.find((r) => r && r.type === 'video' && r.id)
+  return hit ? { id: hit.id, title: hit.title || '' } : null
+}
+
+// Loose title match: same song, allowing punctuation/extra words.
+function titlesMatch(a, b) {
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  const na = norm(a)
+  const nb = norm(b)
+  if (!na || !nb) return false
+  if (na === nb || na.includes(nb) || nb.includes(na)) return true
+  const wa = new Set(na.split(' '))
+  const wb = new Set(nb.split(' '))
+  const shared = [...wa].filter((w) => wb.has(w)).length
+  return shared >= Math.min(wa.size, wb.size) * 0.6 && shared >= 2
 }
 
 module.exports = {
@@ -81,80 +138,148 @@ module.exports = {
       usage: '.song <song name or YouTube link>',
       type: 'download',
       handler: async (sock, msg, args, ctx) => {
-        const text = (args || '').trim()
-        if (!text) {
-          return ctx.reply(xmdBox('🎵 *SONG*', ['Usage: .song <song name or YouTube link>']))
-        }
+        const userKey = String(ctx.sender || msg?.key?.participant || ctx.jid || '')
+        let filePath = null
+        let counted = false
+        try {
+          const text = (args || '').trim()
+          if (!text) {
+            return ctx.reply(xmdBox('🎵 *SONG*', ['Usage: .song <song name or YouTube link>']))
+          }
 
-        const isUrl = text.includes('youtube.com') || text.includes('youtu.be')
-        let video
-        if (isUrl) {
-          video = { url: text }
-          // On a URL, fetch title/thumbnail too (otherwise the card is empty).
+          if (activeUsers.has(userKey)) {
+            return ctx.reply(xmdBox('⏳ *PLEASE WAIT*', ['Your previous download is still running.']))
+          }
+          if (activeGlobal >= MAX_GLOBAL) {
+            return ctx.reply(xmdBox('⏳ *BUSY*', ['Too many downloads right now.', 'Please try again in a moment.']))
+          }
+
+          const isUrl = text.includes('youtube.com') || text.includes('youtu.be')
+          let video = null
+          let videoId = null
+
+          if (isUrl) {
+            videoId = extractVideoId(text)
+            video = { url: text, title: text }
+            try {
+              if (videoId) {
+                const info = await yts({ videoId })
+                if (info?.title) {
+                  video = {
+                    url: text,
+                    title: info.title,
+                    thumbnail: info.thumbnail,
+                    timestamp: info.timestamp,
+                    seconds: info.seconds,
+                    author: info.author,
+                  }
+                }
+              }
+            } catch {}
+          } else {
+            const search = await yts(text)
+            if (!search || !search.videos.length) {
+              return ctx.reply(xmdBox('❌ *NOT FOUND*', ['No results found for that name.']))
+            }
+            video = search.videos[0]
+            videoId = extractVideoId(video.url)
+          }
+
+          if (!videoId) {
+            return ctx.reply(xmdBox('❌ *ERROR*', ['Could not read the video ID for that song.']))
+          }
+
+          const seconds = video.seconds || video.duration?.seconds || 0
+          if (seconds && seconds > MAX_SECONDS) {
+            return ctx.reply(xmdBox('❌ *TOO LONG*', ['This track is longer than 15 minutes.', 'Please pick a shorter one.']))
+          }
+
+          // Info card with house typography + footer (owner's style).
+          const artist = video.author?.name || video.author || ''
+          const cardLines = [
+            `🎧 ${boldSans('Title')}: ${video.title || text}`,
+            ...(artist ? [`👤 ${boldSans('Artist')}: ${artist}`] : []),
+            `⏱️ ${boldSans('Duration')}: ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
+            `⏳ ${boldSans('Downloading')}...`,
+          ]
+          const caption = xmdBox('🎵 *SONG*', cardLines) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
+          if (video.thumbnail) {
+            await sock.sendMessage(ctx.jid, { image: { url: video.thumbnail }, caption }, { quoted: msg })
+          } else {
+            await ctx.reply(caption)
+          }
+
+          activeUsers.add(userKey)
+          activeGlobal++
+          counted = true
+
+          filePath = path.join(os.tmpdir(), `xmd-song-${videoId}-${Date.now()}.mp3`)
+
+          let ok = false
           try {
-            const videoId = extractVideoId(text)
-            if (videoId) {
-              const info = await yts({ videoId })
-              if (info?.title) {
-                video = { url: text, title: info.title, thumbnail: info.thumbnail, timestamp: info.timestamp }
+            await downloadFromCasper(videoId, filePath)
+            ok = true
+          } catch (e1) {
+            console.error('[SONG] download failed:', e1?.message || e1)
+            try {
+              await downloadFromCasper(videoId, filePath)
+              ok = true
+            } catch (e2) {
+              console.error('[SONG] retry failed:', e2?.message || e2)
+              try {
+                const alt = await casperSearchTop(video.title || text)
+                if (alt && alt.id !== videoId && titlesMatch(alt.title, video.title || text)) {
+                  await downloadFromCasper(alt.id, filePath)
+                  ok = true
+                }
+              } catch (e3) {
+                console.error('[SONG] fallback failed:', e3?.message || e3)
               }
             }
-          } catch {}
-        } else {
-          const search = await yts(text)
-          if (!search || !search.videos.length) {
-            return ctx.reply(xmdBox('❌ *ERROR*', ['No results found.']))
           }
-          video = search.videos[0]
-        }
 
-        // Downloading card in the AHMED XMD box style.
-        const caption =
-          xmdBox('🎵 *SONG*', [
-            `🎵 Title: ${video.title || video.url}`,
-            `⏱️ Duration: ${video.timestamp || 'Unknown'}`,
-            '⏳ Downloading...',
-          ]) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
-        if (video.thumbnail) {
-          await sock.sendMessage(ctx.jid, { image: { url: video.thumbnail }, caption }, { quoted: msg })
-        } else {
-          await ctx.reply(caption)
-        }
+          if (!ok) {
+            return ctx.reply(
+              xmdBox('❌ *DOWNLOAD FAILED*', [
+                "Sorry, I couldn't download this song right now.",
+                'The audio service may be temporarily unavailable.',
+                'Please try again in a few minutes.',
+              ])
+            )
+          }
 
-        // Download chain: Izumi by URL -> Izumi by query -> Okatsu by URL.
-        let audioData
-        try {
-          audioData = await getIzumiDownloadByUrl(video.url)
-        } catch (e1) {
-          console.error('[SONG] Izumi URL failed:', e1?.message || e1)
+          const audioBuf = fs.readFileSync(filePath)
+          await sock.sendMessage(
+            ctx.jid,
+            {
+              audio: audioBuf,
+              mimetype: 'audio/mpeg',
+              fileName: `${safeFileName(video.title)}.mp3`,
+              ptt: false,
+            },
+            { quoted: msg }
+          )
+        } catch (err) {
+          console.error('[SONG] handler error:', err?.message || err)
           try {
-            audioData = await getIzumiDownloadByQuery(video.title || text)
-          } catch (e2) {
-            console.error('[SONG] Izumi query failed:', e2?.message || e2)
+            await ctx.reply(
+              xmdBox('❌ *DOWNLOAD FAILED*', [
+                "Sorry, I couldn't download this song right now.",
+                'Please try again in a few minutes.',
+              ])
+            )
+          } catch {}
+        } finally {
+          if (counted) {
+            activeUsers.delete(userKey)
+            activeGlobal = Math.max(0, activeGlobal - 1)
+          }
+          if (filePath) {
             try {
-              audioData = await getOkatsuDownloadByUrl(video.url)
-            } catch (e3) {
-              console.error('[SONG] Okatsu failed:', e3?.message || e3)
-              return ctx.reply(
-                xmdBox('❌ *DOWNLOAD FAILED*', [
-                  'Could not download this song right now.',
-                  'Try .play2 instead — it uses a different source.',
-                ])
-              )
-            }
+              fs.unlinkSync(filePath)
+            } catch {}
           }
         }
-
-        await sock.sendMessage(
-          ctx.jid,
-          {
-            audio: { url: audioData.download || audioData.dl || audioData.url },
-            mimetype: 'audio/mpeg',
-            fileName: `${safeFileName(audioData.title || video.title)}.mp3`,
-            ptt: false,
-          },
-          { quoted: msg }
-        )
       },
     },
   ],
