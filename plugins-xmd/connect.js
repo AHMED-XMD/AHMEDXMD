@@ -8,24 +8,21 @@
 // the pair page uses), so the code is generated locally and the new
 // session is hosted by this bot.
 //
-// Safety (ChatGPT-rechecked): private chats only; you can only pair
-// your OWN number (the one you are messaging from), unless you are
-// the bot owner/sudo; one attempt per minute per sender.
+// Safety: you can only pair your OWN number (the one you are
+// messaging from), unless you are the bot owner/sudo; one attempt
+// per minute per sender. Owner order 2026-11-27: works in groups
+// AND private chats; the .pair alias is removed — .connect only.
 const lastAttempt = new Map()
 
 module.exports = {
   commands: [
     {
       pattern: 'connect',
-      aliases: ['pair'],
       fromMe: false,
       desc: 'connect your number to AHMED XMD and get a pairing code',
       usage: '.connect 923001234567',
       type: 'tools',
       handler: async (sock, msg, args, ctx) => {
-        if (ctx.isGroup) {
-          return ctx.reply('❌ For safety, .connect works in private chat only.')
-        }
         const number = String(args || '').replace(/[^0-9]/g, '')
         if (!number || number.length < 10 || number.length > 15) {
           return ctx.reply('❌ Invalid number.\n◦ *Use:* .connect 923001234567')
