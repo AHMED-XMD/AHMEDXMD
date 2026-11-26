@@ -485,7 +485,17 @@ module.exports = {
       type: 'fun',
       handler: async (sock, msg, args, ctx) => {
         const text = (args || '').trim()
-        if (!text) return ctx.reply('❌ *Use:* .fancy <text>')
+        if (!text) return ctx.reply('❌ *Use:* .fancy <text> — or reply to a message with .fancy <number>')
+        // Levanter mode: .fancy <number> as a REPLY converts the quoted
+        // text in that one style and sends it plain (ready to copy).
+        if (/^\d+$/.test(text)) {
+          const num = parseInt(text, 10)
+          const quoted = (ctx.quotedText || '').trim()
+          if (num >= 1 && num <= FANCY_STYLES.length && quoted) {
+            return ctx.reply(fancyConvert(quoted, FANCY_STYLES[num - 1]))
+          }
+          return ctx.reply('❌ *Use:* reply to a message with .fancy <number> (1-47), or .fancy <text> to see all styles')
+        }
         const lines = FANCY_STYLES.map((st, i) => `│ ${i + 1}. ${fancyConvert(text, st)}`)
         await ctx.reply(`┌─── ❖ *𝐅𝐀𝐍𝐂𝐘* ❖ ───┐\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       },
