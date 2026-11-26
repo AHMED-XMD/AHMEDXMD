@@ -216,11 +216,7 @@ module.exports = {
           .sendMessage(ctx.jid, { text: '🏓 Pinging...' }, { quoted: msg })
           .catch(() => null)
         const ms = Date.now() - start
-        const pong =
-          `┌─── ❖ *𝐏𝐈𝐍𝐆* ❖ ───┐\n` +
-          `│ ⚡ *Speed:* ${ms} ms\n` +
-          `│ ◦ *Status:* Online ⚡\n` +
-          `└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        const pong = `🏓 *Pong!* ⚡ ${ms} ms`
         if (sent) {
           await sock
             .sendMessage(ctx.jid, { text: pong, edit: sent.key })
