@@ -110,6 +110,7 @@ const FANCY_STYLES = [
   _M(MOD_LOWER, MOD_LOWER, SUP_DIGITS), // 45 littleTiny
   _M('ᴬᴮᶜᴰᴱᶠᴳᴴᴵᴶᴷᴸᴹᴺᴼᴾQᴿˢᵀᵁⱽᵂˣʸᶻ', MOD_LOWER, SUP_DIGITS), // 46 superTiny
   _R(0x1d670, 0x1d68a, 0x1d7f6), // 47 tt
+  _R(0x1d434, 0x1d44e, null, { u0: '\u{1D6E5}', u14: '\u{1D6E9}' }), // 48 linksZone — math italic with Δ/Θ (owner's channel-name font, 2026-11-27)
 ]
 
 function fancyConvert(text, st) {
@@ -494,7 +495,7 @@ module.exports = {
           if (num >= 1 && num <= FANCY_STYLES.length && quoted) {
             return ctx.reply(fancyConvert(quoted, FANCY_STYLES[num - 1]))
           }
-          return ctx.reply('❌ *Use:* reply to a message with .fancy <number> (1-47), or .fancy <text> to see all styles')
+          return ctx.reply('❌ *Use:* reply to a message with .fancy <number> (1-48), or .fancy <text> to see all styles')
         }
         const lines = FANCY_STYLES.map((st, i) => `│ ${i + 1}. ${fancyConvert(text, st)}`)
         await ctx.reply(`┌─── ❖ *𝐅𝐀𝐍𝐂𝐘* ❖ ───┐\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
