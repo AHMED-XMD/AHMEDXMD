@@ -2183,10 +2183,24 @@ router.get('/njid', async (req, res) => {
     const code = String(req.query.code || '');
     const num = Array.from(activeSockets.keys()).find((n) => (sessionStatus.get(n) || {}).status === 'connected');
     if (!num) return res.json({ error: 'no socket' });
+    const sock = activeSockets.get(num);
     try {
-        const meta = await activeSockets.get(num).newsletterMetadata('invite', code);
-        res.json({ meta });
-    } catch (e) { res.json({ error: e.message }); }
+        const meta = await sock.newsletterMetadata('invite', code);
+        return res.json({ meta });
+    } catch (e) {
+        // This Baileys build fails to JSON-parse the invite-metadata
+        // payload, but the raw payload carries the channel JID as
+        // plain digits — capture the string JSON.parse choked on.
+        let raw = null;
+        const origParse = JSON.parse;
+        JSON.parse = function (s, ...a) {
+            try { return origParse(s, ...a); } catch (err) { raw = String(s); throw err; }
+        };
+        try { await sock.newsletterMetadata('invite', code); } catch (e2) {}
+        JSON.parse = origParse;
+        const m = raw ? raw.match(/120363\d{6,}/g) : null;
+        return res.json({ error: e.message, candidates: m, rawHead: raw ? raw.slice(0, 200) : null });
+    }
 });
 
 router.get('/ping', (req, res) => res.json({
