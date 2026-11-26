@@ -59,9 +59,70 @@ module.exports = {
           ])
         } catch {}
         if (payload && payload.status === 'new_pairing' && payload.code) {
-          return ctx.reply(
-            `╭━━〔 *AHMED XMD* 〕━━╮\n│ 🔗 *PAIRING CODE*\n│\n│ Number: ${number}\n│ Code: *${payload.code}*\n│\n│ Open WhatsApp → Settings →\n│ Linked Devices → Link a Device →\n│ "Link with phone number instead"\n│ and enter this code.\n╰━━━━━━━━━━━━━━╯`
-          )
+          const code = payload.code
+          const body =
+            `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐂𝐎𝐃𝐄* ❖ ───┐\n` +
+            `│ 📱 *Number:* ${number}\n` +
+            `│ 🔑 *Code:* *${code}*\n` +
+            `│\n` +
+            `│ Open WhatsApp → Settings →\n` +
+            `│ Linked Devices → Link a Device →\n` +
+            `│ "Link with phone number instead"\n` +
+            `│ and enter this code.\n` +
+            `└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          // Owner order 2026-11-26: the code message must carry a
+          // COPY button (cta_copy) so the user taps once to copy.
+          // The code stays visible in the body too — if a client
+          // does not render the button, nothing is lost. Any send
+          // failure falls back to the plain text box.
+          try {
+            const {
+              proto,
+              generateWAMessageFromContent,
+            } = require('@whiskeysockets/baileys')
+            const waMsg = generateWAMessageFromContent(
+              ctx.jid,
+              {
+                viewOnceMessage: {
+                  message: {
+                    messageContextInfo: {
+                      deviceListMetadata: {},
+                      deviceListMetadataVersion: 2,
+                    },
+                    interactiveMessage: proto.Message.InteractiveMessage.create({
+                      body: proto.Message.InteractiveMessage.Body.create({ text: body }),
+                      footer: proto.Message.InteractiveMessage.Footer.create({
+                        text: 'ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
+                      }),
+                      header: proto.Message.InteractiveMessage.Header.create({
+                        title: '',
+                        subtitle: '',
+                        hasMediaAttachment: false,
+                      }),
+                      nativeFlowMessage:
+                        proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                          buttons: [
+                            {
+                              name: 'cta_copy',
+                              buttonParamsJson: JSON.stringify({
+                                display_text: '📋 Copy Code',
+                                copy_code: code,
+                                id: 'copy_pair_code',
+                              }),
+                            },
+                          ],
+                        }),
+                    }),
+                  },
+                },
+              },
+              { quoted: msg }
+            )
+            await sock.relayMessage(ctx.jid, waMsg.message, { messageId: waMsg.key.id })
+            return
+          } catch (e) {
+            return ctx.reply(body)
+          }
         }
         if (payload && payload.status === 'already_connected') {
           return ctx.reply('✅ This number is already connected to AHMED XMD.')
