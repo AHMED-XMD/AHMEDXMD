@@ -756,6 +756,14 @@ async function xmdPair(number, res = null, mode = 'code') {
             // Presence in activeSockets must never fake an "already connected"
             // (the pair page trusted it and showed success before any pairing
             // happened). Young sockets are left alone (still connecting).
+            const existingSock = activeSockets.get(sanitizedNumber);
+            const existingRegistered = !!(existingSock && existingSock.authState && existingSock.authState.creds && (existingSock.authState.creds.registered || (existingSock.authState.creds.me && existingSock.authState.creds.account)));
+            if (existingRegistered) {
+                // A registered socket IS a live (or reconnecting) bot session —
+                // never a pairing in progress, never a stuck pairing to kill.
+                if (res && !res.headersSent) return res.json({ status: 'already_connected', message: 'Number is already connected' });
+                return;
+            }
             const stuckPairing = !isLive && (!st || !st.everOpened) && ageMs > 30000;
             if (!stuckPairing) {
                 if (isLive) {
