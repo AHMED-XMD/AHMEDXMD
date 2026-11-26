@@ -285,56 +285,6 @@ xmd({
 // 📥 IGDL4 - ALTERNATIVE API
 // ============================================
 xmd({
-    pattern: "igdl4",
-    alias: ["instagram4", "insta4", "ig4", "igvideo4"],
-    desc: "Download Instagram videos (Alternative API)",
-    category: "download",
-    react: "📥",
-    filename: __filename
-}, async (xmd, mek, m, { from, args, reply }) => {
-    try {
-        const igUrl = args[0] || m.quoted?.text;
-        if (!igUrl || !igUrl.includes("instagram.com")) {
-            return reply('Please provide a valid Instagram URL.\nExample: .igdl4 https://instagram.com/...');
-        }
-
-        await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
-
-        const apiUrl = `https://bk9.fun/download/instagram?url=${encodeURIComponent(igUrl)}`;
-        const response = await axios.get(apiUrl);
-
-        if (!response.data?.status || !response.data?.BK9?.[0]?.url) {
-            await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
-            return reply('Unable to fetch the video. Try .igdl for primary download.');
-        }
-
-        const videoUrl = response.data.BK9[0].url;
-        const videoResponse = await axios.get(videoUrl, { responseType: 'arraybuffer' });
-        if (!videoResponse.data) {
-            await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
-            return reply('Failed to download the video. Please try again later.');
-        }
-
-        const videoBuffer = Buffer.from(videoResponse.data, 'binary');
-
-        await xmd.sendMessage(from, {
-            video: videoBuffer,
-            caption: `┌─── ❖ *${boldSerif('INSTAGRAM DOWNLOADER')}* ❖ ───┐\n│ 👑 *Powered by:* AHMED XMD\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
-        }, { quoted: fakevCard });
-
-        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
-
-    } catch (error) {
-        console.error('IGDL4 Error:', error);
-        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply('API failed. Try .igdl for primary download.');
-    }
-});
-
-// ============================================
-// 📥 IGDL2 - API V5
-// ============================================
-xmd({
     pattern: "igdl2",
     alias: ["instagram2", "ig2", "instadl2"],
     desc: "Download Instagram videos (API v5)",
@@ -386,45 +336,6 @@ xmd({
 
 // ============================================
 // 📥 IG3 - SIMPLE DOWNLOADER
-// ============================================
-xmd({
-    pattern: "ig3",
-    alias: ["insta3", "instagram3"],
-    desc: "Download Instagram video (Simple)",
-    category: "download",
-    react: "📥",
-    filename: __filename
-}, async (xmd, mek, m, { from, q, reply }) => {
-    try {
-        if (!q) return reply("Please provide an Instagram video link.");
-        if (!q.includes("instagram.com")) return reply("Invalid Instagram link.");
-
-        await xmd.sendMessage(from, { react: { text: '📥', key: mek.key } });
-
-        reply("Downloading video, please wait...");
-
-        const apiUrl = `https://rest-lily.vercel.app/api/downloader/igdl?url=${q}`;
-        const { data } = await axios.get(apiUrl);
-
-        if (!data.status || !data.data || !data.data[0]) return reply("Failed to fetch Instagram video.");
-
-        const { url } = data.data[0];
-
-        await xmd.sendMessage(from, {
-            video: { url: url },
-            caption: `┌─── ❖ *${boldSerif('INSTAGRAM DOWNLOADER')}* ❖ ───┐\n│ 👑 *Powered by:* AHMED XMD\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
-            contextInfo: { mentionedJid: [m.sender] }
-        }, { quoted: fakevCard });
-
-        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
-
-    } catch (e) {
-        console.error("IG3 Error:", e);
-        reply(`Error: ${e.message}`);
-    }
-});
-// ============================================
-// 🎵 TIKTOK DOWNLOAD
 // ============================================
 xmd({
     pattern: "tiktok",

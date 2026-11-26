@@ -118,20 +118,3 @@ ${DEV_INFO.website}
     }
 });
 
-// ============================================
-// 👑 SHUTDOWN / RESTART COMMAND
-// ============================================
-xmd({
-    pattern: "shutdown",
-    alias: ["restart", "reboot"],
-    desc: "👑 Restart the bot (Owner only)",
-    category: "owner",
-    react: "🔄",
-    filename: __filename
-}, async (xmd, mek, m, { from, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*\n\nOnly owner can use this command.");
-
-    await reply("🔄 *Restarting bot...* Please wait!");
-    await sleep(2000);
-    process.exit(0);
-});
