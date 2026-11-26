@@ -738,29 +738,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'antidelete',
-      aliases: ['delete'],
-      fromMe: true,
-      desc: 'antidelete p / g / all / off — deleted messages are recovered and sent to your own chat (never your own messages)',
-      usage: '.antidelete p (private chats) • .antidelete g (groups) • .antidelete all (both) • .antidelete off',
-      type: 'group',
-      handler: async (sock, msg, args, ctx) => {
-        const s = ctx.session.settings
-        const map = { p: 'p', chats: 'p', g: 'g', groups: 'g', all: 'all', off: 'off' }
-        // Accept "p", "p on", "on p" — the first scope word wins.
-        const a = (args || '').trim().toLowerCase().split(/\s+/).find((t) => map[t]) || ''
-        if (map[a]) {
-          s.antideleteScope = map[a]
-          ctx.saveSettings()
-          const label = { p: 'PRIVATE CHATS', g: 'GROUPS', all: 'PRIVATE CHATS + GROUPS', off: 'OFF' }[map[a]]
-          return ctx.reply(`🗑️ Anti-delete scope is now *${label}* — recovered messages will be sent to your own chat.`)
-        }
-        const cur = { p: 'P (private chats)', g: 'G (groups)', all: 'ALL', off: 'OFF', chats: 'P (private chats)', groups: 'G (groups)' }[s.antideleteScope || 'off'] || 'OFF'
-        return ctx.reply(`🗑️ Anti-delete is currently *${cur}*.
-◦ *Use:* .antidelete p / g / all / off`)
-      },
-    },
-    {
       pattern: 'antiedit',
       fromMe: true,
       desc: 'antiedit p / g / all / off — edits by other users are reported to your own chat (never your own messages)',

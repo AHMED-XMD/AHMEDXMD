@@ -15,7 +15,7 @@ const path = require('path');
 // ════════════════════════════════════════════════════════════
 // 📁 ANTI-DELETE - Storage
 // ════════════════════════════════════════════════════════════
-let antiDeleteEnabled = false;
+let antiDeleteEnabled = true; // owner order 2026-11-26: his anti-delete is the live one, ON by default
 const deletedMessages = new Map(); // Store deleted messages
 const DELETED_LOG_FILE = path.join(__dirname, '../data/deleted_messages.json');
 
