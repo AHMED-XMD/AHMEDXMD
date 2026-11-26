@@ -178,11 +178,12 @@ module.exports = {
           }
 
           // Info card (thumbnail + title + duration) while it downloads.
-          const caption = xmdBox('🎵 *PLAY2*', [
-            `🎵 Title: ${video.title || text}`,
-            `⏱️ Duration: ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
-            '⏳ Downloading...',
-          ])
+          const caption =
+            xmdBox('🎵 *PLAY2*', [
+              `🎵 Title: ${video.title || text}`,
+              `⏱️ Duration: ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
+              '⏳ Downloading...',
+            ]) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
           if (video.thumbnail) {
             await sock.sendMessage(ctx.jid, { image: { url: video.thumbnail }, caption }, { quoted: msg })
           } else {

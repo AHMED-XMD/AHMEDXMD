@@ -109,11 +109,12 @@ module.exports = {
         }
 
         // Downloading card in the AHMED XMD box style.
-        const caption = xmdBox('🎵 *SONG*', [
-          `🎵 Title: ${video.title || video.url}`,
-          `⏱️ Duration: ${video.timestamp || 'Unknown'}`,
-          '⏳ Downloading...',
-        ])
+        const caption =
+          xmdBox('🎵 *SONG*', [
+            `🎵 Title: ${video.title || video.url}`,
+            `⏱️ Duration: ${video.timestamp || 'Unknown'}`,
+            '⏳ Downloading...',
+          ]) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
         if (video.thumbnail) {
           await sock.sendMessage(ctx.jid, { image: { url: video.thumbnail }, caption }, { quoted: msg })
         } else {
