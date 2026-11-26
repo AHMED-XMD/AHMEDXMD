@@ -180,9 +180,13 @@ module.exports = {
       desc: 'show this menu',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
-        // Owner order 2026-11-26 (evening): .menu = the full command
-        // list as text. (The image+category-caption form was tried
-        // and rejected by the owner the same day.)
+        // Owner order 2026-11-26 (evening): .menu = DP image on top
+        // (its own message), full command list as text right below.
+        if (MENU_BANNER) {
+          await sock
+            .sendMessage(ctx.jid, { image: MENU_BANNER })
+            .catch(() => null)
+        }
         await ctx.reply(buildMenu(ctx))
       },
     },
