@@ -247,10 +247,10 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         const start = Date.now()
         const sent = await sock
-          .sendMessage(ctx.jid, { text: '🏓 Pinging...' }, { quoted: msg })
+          .sendMessage(ctx.jid, { text: '⚡ Pinging...' }, { quoted: msg })
           .catch(() => null)
         const ms = Date.now() - start
-        const pong = `🏓 *Pong!* ⚡ ${ms} ms`
+        const pong = `⚡ *Pong!* ${ms} ms`
         if (sent) {
           await sock
             .sendMessage(ctx.jid, { text: pong, edit: sent.key })
