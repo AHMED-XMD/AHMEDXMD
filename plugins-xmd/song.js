@@ -130,7 +130,17 @@ module.exports = {
             audioData = await getIzumiDownloadByQuery(video.title || text)
           } catch (e2) {
             console.error('[SONG] Izumi query failed:', e2?.message || e2)
-            audioData = await getOkatsuDownloadByUrl(video.url)
+            try {
+              audioData = await getOkatsuDownloadByUrl(video.url)
+            } catch (e3) {
+              console.error('[SONG] Okatsu failed:', e3?.message || e3)
+              return ctx.reply(
+                xmdBox('❌ *DOWNLOAD FAILED*', [
+                  'Could not download this song right now.',
+                  'Try .play2 instead — it uses a different source.',
+                ])
+              )
+            }
           }
         }
 

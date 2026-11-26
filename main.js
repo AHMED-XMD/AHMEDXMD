@@ -358,6 +358,42 @@ function cleanNumber(number) {
     return String(number || "").replace(/[^0-9]/g, "");
 }
 
+// ========== LID -> PN IDENTITY RESOLUTION ==========
+// WhatsApp now addresses most DM/group senders by LID (@lid), whose
+// digits are NOT a phone number. Permission lists (OWNER_NUMBER,
+// sudo, ban) hold phone numbers, so identity comparisons must use a
+// resolved PN: alt field on the message key first, then Baileys'
+// signal LID mapping (cached — GPT recheck 2026-11-26). The original
+// LID JID stays the reply/addressing identity everywhere else.
+const lidPnCache = new Map();
+const lidPnNegative = new Map();
+async function resolveSenderPn(conn, mek, senderJid) {
+    try {
+        if (!senderJid) return null;
+        if (senderJid.endsWith("@s.whatsapp.net")) return cleanNumber(senderJid);
+        if (!senderJid.endsWith("@lid")) return null;
+        const alt = mek?.key?.participantAlt || mek?.key?.remoteJidAlt || "";
+        if (alt.endsWith("@s.whatsapp.net")) return cleanNumber(alt);
+        const lidDigits = cleanNumber(senderJid);
+        if (lidPnCache.has(lidDigits)) return lidPnCache.get(lidDigits);
+        const negAt = lidPnNegative.get(lidDigits);
+        if (negAt && Date.now() - negAt < 5 * 60 * 1000) return null;
+        const mapping = conn?.signalRepository?.lidMapping;
+        if (mapping && typeof mapping.getPNForLID === "function") {
+            const pn = await mapping.getPNForLID(senderJid);
+            if (pn) {
+                const pnDigits = cleanNumber(pn);
+                lidPnCache.set(lidDigits, pnDigits);
+                return pnDigits;
+            }
+        }
+        lidPnNegative.set(lidDigits, Date.now());
+        return null;
+    } catch {
+        return null;
+    }
+}
+
 function getBotNumber(socket) {
     try {
         const id = socket?.user?.id;
@@ -1320,7 +1356,21 @@ async function xmdPair(number, res = null, mode = 'code') {
                 const senderNumber = cleanNumber(sender);
                 const botNumber = getBotNumber(conn);
                 const isMe = mek.key.fromMe || sender === botJid;
-                const isOwner = OWNER_NUMBER.includes(senderNumber) || isMe;
+                // Resolved phone number for permission checks (sender is
+                // usually a LID under rc14 addressing — see resolver).
+                const senderPn = await resolveSenderPn(conn, mek, sender);
+                const isOwner = OWNER_NUMBER.includes(senderNumber) || (senderPn ? OWNER_NUMBER.includes(senderPn) : false) || isMe;
+                // Sudo: per-number list the owner manages with .setsudo.
+                let sudoHit = false;
+                if (senderPn && !isOwner) {
+                    try {
+                        const facade = require("./lib/xmd-adapter").getFacade(botNumber);
+                        await facade.load();
+                        sudoHit = Array.isArray(facade.settings.sudo) &&
+                            facade.settings.sudo.some((s) => cleanNumber(s) === senderPn);
+                    } catch {}
+                }
+                const isPrivileged = isOwner || sudoHit;
 
                 let groupMetadata = {};
                 let groupName = '';
@@ -1379,7 +1429,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                     bannedUsers = [];
                 }
 
-                const isBanned = bannedUsers.includes(senderNumber);
+                const isBanned = bannedUsers.includes(senderNumber) || (senderPn ? bannedUsers.includes(senderPn) : false);
                 if (isBanned && !isOwner) {
                     console.log(chalk.red(`[ 🚫 ] Banned user: ${senderNumber}`));
                     return;
@@ -1387,9 +1437,9 @@ async function xmdPair(number, res = null, mode = 'code') {
 
                 if (from !== "status@broadcast") {
                     const mode = config.MODE || "private";
-                    if (mode === "private" && !isOwner) return;
-                    if (mode === "inbox" && !isGroup && !isOwner) return;
-                    if (mode === "groups" && !isGroup && !isOwner) return;
+                    if (mode === "private" && !isPrivileged) return;
+                    if (mode === "inbox" && !isGroup && !isPrivileged) return;
+                    if (mode === "groups" && !isGroup && !isPrivileged) return;
                 }
 
                 if (isCmd) {
@@ -1429,6 +1479,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                                 isGroup,
                                 sender,
                                 senderNumber,
+                                senderPN: senderPn,
                                 botNumber,
                                 pushname: mek.pushName || "User",
                                 isMe,
@@ -1497,6 +1548,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                                 isGroup,
                                 sender,
                                 senderNumber,
+                                senderPN: senderPn,
                                 isOwner,
                                 isBotAdmins,
                                 isAdmins,
