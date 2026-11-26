@@ -85,6 +85,19 @@ index f2003ac..8602927 100644
          logger.debug({ recv: { tag: node.tag, attrs: node.attrs }, sent: stanza.attrs }, 'sent ack');
          await sendNode(stanza);
      };
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
+index d61e064..3a9d1ed 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
+@@ -205,7 +205,7 @@ export const makeMessagesSocket = (config) => {
+                 try {
+                     const lids = lidResults.map(a => a.lid);
+                     if (lids.length) {
+-                        await assertSessions(lids, true);
++                        await assertSessions(lids);
+                     }
+                 }
+                 catch (e) {
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js b/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
 index ae34a8f..e3c0112 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
