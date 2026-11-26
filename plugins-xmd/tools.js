@@ -24,7 +24,7 @@ const {
 const sharp = require('sharp')
 const ffmpegPath = require('ffmpeg-static')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
-const { getViewOnceCache, _shapes } = require('../lib/xmd-shim')
+const { getViewOnceCache, getViewOnceStored, _shapes } = require('../lib/xmd-shim')
 const anyContextInfo = _shapes.anyContextInfo
 const { fetchLinkPreview } = require('../lib/linkpreview')
 
@@ -1020,7 +1020,8 @@ module.exports = {
         // forwardOrBroadCast). The stored proto carries the original
         // key and the full media node; the quoted copy in the reply
         // is only the fallback source.
-        const stored = getViewOnceCache(ctx.session, ctx.jid, q.key.id)
+        let stored = getViewOnceCache(ctx.session, ctx.jid, q.key.id)
+        if (!stored) stored = await getViewOnceStored(ctx.session, ctx.jid, q.key.id)
         if (!stored) vlog(false, 'store-miss')
         const source = stored ? { key: stored.key, message: stored.message } : q
         const { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
