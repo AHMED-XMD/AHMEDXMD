@@ -51,11 +51,11 @@ const {
 // keeps it. Existing web sessions are never converted.
 const pairModeCache = new Map();
 async function resolvePairMode(number) {
+    if (process.env.ANDROID_ALL_PAIRINGS === '1') return 'android';
     const num = String(number || '').replace(/\D/g, '');
     if (!num) return 'web';
     if (pairModeCache.has(num)) return pairModeCache.get(num);
     let mode = 'web';
-    if (process.env.ANDROID_ALL_PAIRINGS === '1') mode = 'android';
     try {
         const raw = await getGitHubFile(`pair-mode-${num}.json`);
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
