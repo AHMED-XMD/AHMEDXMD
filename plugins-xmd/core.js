@@ -38,7 +38,7 @@ function boldSans(str) {
     .join('')
 }
 
-function buildMenu(ctx) {
+function menuList(ctx) {
   const list = [...(ctx.registry?.list || [])]
   // Also list the base engine's plugin commands (owner order 2026-11-26:
   // his plugins must show in the menu too). Ours win name collisions;
@@ -55,6 +55,11 @@ function buildMenu(ctx) {
       list.push({ pattern: p, type: c.category || 'misc' })
     }
   } catch (e) {}
+  return list
+}
+
+function buildMenu(ctx) {
+  const list = menuList(ctx)
   const s = ctx.session.settings
   const prefix = s.prefix || '.'
   const upSec = Math.max(
@@ -105,6 +110,55 @@ function buildMenu(ctx) {
   return lines.join('\n')
 }
 
+// Short menu for the .menu IMAGE CAPTION — Arslan's form (owner order
+// 2026-11-26: "jaisa Arslan ka aata tha, menu mai image waisa karo"):
+// one image message whose caption is the menu. WhatsApp cuts image
+// captions at ~1,000 chars, so the caption carries the system info and
+// the category index with real counts; the full command list is one
+// command away (.allmenu, plain text).
+function buildMenuCaption(ctx) {
+  const list = menuList(ctx)
+  const s = ctx.session.settings
+  const prefix = s.prefix || '.'
+  const upSec = Math.max(
+    0,
+    Math.floor((Date.now() - (ctx.session.startedAt || Date.now())) / 1000)
+  )
+  const uptimeStr = `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`
+  const title = `✨ ${boldSans((s.botName || 'AHMED XMD').toUpperCase())} ✨`
+  const titleLen = [...title].length
+  const bannerMid =
+    '┃' + ' '.repeat(6) + title + ' '.repeat(Math.max(0, 28 - 6 - titleLen)) + '┃'
+  const cats = [...CATEGORY_ORDER]
+  for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
+  const catRows = []
+  for (const cat of cats) {
+    const n = list.filter((r) => r.type === cat).length
+    if (!n) continue
+    catRows.push(`│ 📂 *${MENU_TITLES[cat] || cat.toUpperCase()}:* ${n}`)
+  }
+  return [
+    '┏━━━━━━━━━━━━━━━━━━━━━━━━┓',
+    bannerMid,
+    '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
+    '',
+    '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
+    `│ 👤 *User:* ${ctx.pushName}`,
+    `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
+    `│ ⏳ *Uptime:* ${uptimeStr}`,
+    `│ 📊 *Commands:* ${list.length}`,
+    '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+    '',
+    '┌─── ❖ *𝐂𝐀𝐓𝐄𝐆𝐎𝐑𝐈𝐄𝐒* ❖ ───┐',
+    ...catRows,
+    '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+    '',
+    `_Type ${prefix}allmenu for the full command list._`,
+    '',
+    '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
+  ].join('\n')
+}
+
 function fmtDur(totalSec) {
   const d = Math.floor(totalSec / 86400)
   const h = Math.floor((totalSec % 86400) / 3600)
@@ -126,24 +180,31 @@ module.exports = {
       desc: 'show this menu',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
-        const text = buildMenu(ctx)
         if (MENU_BANNER) {
-          // Owner order 2026-11-26: the image must come WITH the menu,
-          // not as a separate standing message. WhatsApp cannot put a
-          // full image and the ~6,850-char menu in ONE message (image
-          // captions cut at ~1,000 chars, and a link-preview thumbnail
-          // did not render on the owner's phone — live test 2026-11-26).
-          // So the banner goes with NO caption, quoted to the command,
-          // and the menu text follows immediately — one tight unit.
+          // Arslan's form (owner order 2026-11-26): ONE image message,
+          // the menu written in its caption. The caption is the short
+          // menu (buildMenuCaption — fits the ~1,000-char caption limit);
+          // the full command list is .allmenu.
           const sent = await sock
-            .sendMessage(ctx.jid, { image: MENU_BANNER }, { quoted: msg })
+            .sendMessage(
+              ctx.jid,
+              { image: MENU_BANNER, caption: buildMenuCaption(ctx) },
+              { quoted: msg }
+            )
             .catch(() => null)
-          if (sent) {
-            await sock.sendMessage(ctx.jid, { text }).catch(() => null)
-            return
-          }
+          if (sent) return
         }
-        await ctx.reply(text)
+        await ctx.reply(buildMenu(ctx))
+      },
+    },
+    {
+      pattern: 'allmenu',
+      aliases: ['fullmenu', 'allcmds'],
+      fromMe: false,
+      desc: 'full command list as text',
+      type: 'general',
+      handler: async (sock, msg, args, ctx) => {
+        await ctx.reply(buildMenu(ctx))
       },
     },
     {
