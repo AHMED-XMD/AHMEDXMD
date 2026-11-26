@@ -128,21 +128,30 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         const text = buildMenu(ctx)
         if (MENU_BANNER) {
-          // WhatsApp cuts image captions at ~1,000 characters and the full
-          // menu is ~6,850 — so the banner goes with a short caption and
-          // the complete menu follows as its own text message (GPT
-          // rechecked 2026-11-26: two sequential sends, no splitting).
+          // Owner order 2026-11-26: the image must come INSIDE the menu,
+          // not as a separate message. One single text message carries
+          // the full menu (~6,850 chars — too long for an image caption,
+          // which WhatsApp cuts at ~1,000) with the banner attached as a
+          // large thumbnail on the same message.
           const sent = await sock
             .sendMessage(
               ctx.jid,
-              { image: MENU_BANNER, caption: 'AHMED XMD | Complete Command Menu' },
+              {
+                text,
+                contextInfo: {
+                  externalAdReply: {
+                    title: 'AHMED XMD',
+                    body: 'Complete Command Menu',
+                    thumbnail: MENU_BANNER,
+                    mediaType: 1,
+                    renderLargerThumbnail: true,
+                  },
+                },
+              },
               { quoted: msg }
             )
             .catch(() => null)
-          if (sent) {
-            await sock.sendMessage(ctx.jid, { text }).catch(() => null)
-            return
-          }
+          if (sent) return
         }
         await ctx.reply(text)
       },
