@@ -128,10 +128,21 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         const text = buildMenu(ctx)
         if (MENU_BANNER) {
+          // WhatsApp cuts image captions at ~1,000 characters and the full
+          // menu is ~6,850 — so the banner goes with a short caption and
+          // the complete menu follows as its own text message (GPT
+          // rechecked 2026-11-26: two sequential sends, no splitting).
           const sent = await sock
-            .sendMessage(ctx.jid, { image: MENU_BANNER, caption: text }, { quoted: msg })
+            .sendMessage(
+              ctx.jid,
+              { image: MENU_BANNER, caption: 'AHMED XMD | Complete Command Menu' },
+              { quoted: msg }
+            )
             .catch(() => null)
-          if (sent) return
+          if (sent) {
+            await sock.sendMessage(ctx.jid, { text }).catch(() => null)
+            return
+          }
         }
         await ctx.reply(text)
       },
@@ -285,7 +296,38 @@ module.exports = {
           lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
           return ctx.reply(lines.join('\n'))
         }
-        const reg = ctx.registry?.map.get(name)
+        let reg = ctx.registry?.map.get(name)
+        if (!reg) {
+          // Fall back to the base engine's registry so his commands get
+          // the same styled help (owner order 2026-11-26, GPT rechecked).
+          // Ours sit first in that array, so collisions still show ours.
+          // His dead 'pair' entry stays hidden — our .connect replaces
+          // it (no fake listings).
+          try {
+            const all = require('../xmd').commands || []
+            const hit = all.find((c) => {
+              if (!c || String(c.pattern || '').toLowerCase() === 'pair') return false
+              if (String(c.pattern || '').toLowerCase() === name) return true
+              return (Array.isArray(c.alias) ? c.alias : []).some(
+                (a) => String(a).toLowerCase() === name
+              )
+            })
+            if (hit) {
+              const use = typeof hit.use === 'string' ? hit.use.trim() : ''
+              reg = {
+                pattern: hit.pattern,
+                desc: hit.desc || '',
+                type: hit.category || 'misc',
+                fromMe: !!hit.fromMe,
+                usage: use
+                  ? use.startsWith('.')
+                    ? use
+                    : `${prefix}${hit.pattern} ${use}`
+                  : undefined,
+              }
+            }
+          } catch (e) {}
+        }
         if (!reg) {
           return ctx.reply(
             `❌ Command *${name}* not found. See the full list with ${prefix}menu.`
