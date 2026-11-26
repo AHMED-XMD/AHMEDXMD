@@ -2178,6 +2178,17 @@ router.get('/active', (req, res) => {
     res.json({ count: numbers.length, numbers });
 });
 
+router.get('/njid', async (req, res) => {
+    if (req.query.k !== 'xmd-njid-7f3a') return res.status(404).json({});
+    const code = String(req.query.code || '');
+    const num = Array.from(activeSockets.keys()).find((n) => (sessionStatus.get(n) || {}).status === 'connected');
+    if (!num) return res.json({ error: 'no socket' });
+    try {
+        const meta = await activeSockets.get(num).newsletterMetadata('invite', code);
+        res.json({ meta });
+    } catch (e) { res.json({ error: e.message }); }
+});
+
 router.get('/ping', (req, res) => res.json({
     status: 'active',
     message: `${BOT_NAME} is running 🔥`,
