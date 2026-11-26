@@ -1088,14 +1088,33 @@ async function xmdPair(number, res = null, mode = 'code') {
         // ============================================
         // ✅ MESSAGE HANDLER
         // ============================================
-        conn.ev.on('messages.upsert', async (msg) => {
+        const handleUpsert = async (msg) => {
             try {
                 // AHMED XMD feature layer (anti-delete/edit capture,
                 // auto-react, status view, group moderation) — sees
                 // every message before the command pipeline runs.
                 try { require('./lib/xmd-features').onUpsert(conn, msg); } catch {}
+                // Batch fan-out (fix 2026-11-26): one upsert can carry
+                // SEVERAL messages (busy chats, primary-phone self-sync).
+                // This pipeline used to read only messages[0] — a command
+                // sitting later in the batch was silently dropped, which
+                // is why commands randomly got no response. Run every
+                // message in the batch through the full pipeline.
+                if (msg.messages && msg.messages.length > 1) {
+                    for (let i = 1; i < msg.messages.length; i++) {
+                        handleUpsert({ ...msg, messages: [msg.messages[i]] }).catch(() => {});
+                    }
+                }
                 let mek = msg.messages[0];
                 if (!mek.message) return;
+                // TEMP dispatch visibility (2026-11-26): show where a
+                // command goes — arrival, ciphertext stub, or dispatch.
+                try {
+                    const t = mek.message?.conversation || mek.message?.extendedTextMessage?.text || mek.message?.imageMessage?.caption || mek.message?.videoMessage?.caption || '';
+                    if (mek.key?.fromMe || mek.messageStubType || t.startsWith('.')) {
+                        console.log(`[DISP] type=${msg.type || '?'} jid=${mek.key?.remoteJid || '?'} fromMe=${!!mek.key?.fromMe} stub=${mek.messageStubType || '-'} text=${JSON.stringify(t.slice(0, 40))}`);
+                    }
+                } catch {}
 
                 const quotedMessage = mek.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
                                       mek.message?.imageMessage?.contextInfo?.quotedMessage ||
@@ -1496,7 +1515,8 @@ async function xmdPair(number, res = null, mode = 'code') {
             } catch (e) {
                 console.error("[ ❌ ] Message handler error:", e.message);
             }
-        });
+        };
+        conn.ev.on('messages.upsert', handleUpsert);
 
         conn.ev.on('messages.update', async (updates) => {
             try {
@@ -1542,6 +1562,10 @@ async function getCachedGroupMetadata(conn, jid) {
 // ========== CALL HANDLERS ==========
 async function setupCallHandlers(socket, number) {
     registerAntiCall(socket, config);
+    // Fix 2026-11-26: getUserConfig was never imported into main.js —
+    // every call event threw "getUserConfig is not defined" and the
+    // per-user anti-call setting was never honored.
+    const { getUserConfig } = require('./lib/userConfig');
 
     // Per-user anti-call (owner order 2026-11-26): .call on/off flips
     // THIS number's ANTI_CALL setting; when on, any incoming call is
