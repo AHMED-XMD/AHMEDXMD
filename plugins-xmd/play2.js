@@ -49,6 +49,38 @@ function boldSans(str) {
     .join('')
 }
 
+// Serif-bold (the menu's section headers, e.g. 𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎).
+function boldSerif(str) {
+  return [...String(str)]
+    .map((ch) => {
+      const c = ch.codePointAt(0)
+      if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d400 + c - 65)
+      if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d41a + c - 97)
+      if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ce + c - 48)
+      return ch
+    })
+    .join('')
+}
+
+// Menu-style card: banner box + section box + footer (core.js menu).
+function menuCard(botName, section, rows) {
+  const title = `✨ ${boldSans(String(botName || 'AHMED XMD').toUpperCase())} ✨`
+  const titleLen = [...title].length
+  const bannerMid =
+    '┃' + ' '.repeat(6) + title + ' '.repeat(Math.max(0, 28 - 6 - titleLen)) + '┃'
+  return [
+    '┏━━━━━━━━━━━━━━━━━━━━━━━━┓',
+    bannerMid,
+    '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
+    '',
+    `┌─── ❖ *${boldSerif(section)}* ❖ ───┐`,
+    ...rows,
+    '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
+    '',
+    '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
+  ].join('\n')
+}
+
 function extractVideoId(url) {
   return String(url || '').match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i)?.[1] || null
 }
@@ -191,15 +223,14 @@ module.exports = {
             return ctx.reply(xmdBox('❌ *TOO LONG*', ['This track is longer than 15 minutes.', 'Please pick a shorter one.']))
           }
 
-          // Info card with house typography + footer (owner's style).
+          // Info card in the full menu style (owner's order).
           const artist = video.author?.name || video.author || ''
-          const cardLines = [
-            `🎧 ${boldSans('Title')}: ${video.title || text}`,
-            ...(artist ? [`👤 ${boldSans('Artist')}: ${artist}`] : []),
-            `⏱️ ${boldSans('Duration')}: ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
-            `⏳ ${boldSans('Downloading')}...`,
-          ]
-          const caption = xmdBox('🎵 *PLAY2*', cardLines) + '\nᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
+          const caption = menuCard(ctx.session?.settings?.botName, 'PLAY2', [
+            `│ 🎧 *Title:* ${video.title || text}`,
+            ...(artist ? [`│ 👤 *Artist:* ${artist}`] : []),
+            `│ ⏱️ *Duration:* ${video.timestamp || video.duration?.timestamp || 'Unknown'}`,
+            '│ ⏳ *Status:* Downloading...',
+          ])
           if (video.thumbnail) {
             await sock.sendMessage(ctx.jid, { image: { url: video.thumbnail }, caption }, { quoted: msg })
           } else {
