@@ -738,6 +738,30 @@ module.exports = {
       },
     },
     {
+      pattern: 'antidelete',
+      aliases: ['antidel'],
+      fromMe: true,
+      desc: 'antidelete self / chat / off — deleted messages are recovered and sent to your own number (self) or the same chat (chat)',
+      usage: '.antidelete self (report to your own number) • .antidelete chat (report in the same chat) • .antidelete off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        const s = ctx.session.settings
+        const a = (args || '').trim().toLowerCase().split(/\s+/)[0] || ''
+        const map = { self: 'self', dm: 'self', me: 'self', chat: 'chat', here: 'chat', off: 'off', on: 'self' }
+        if (map[a]) {
+          s.antideleteDest = map[a]
+          ctx.saveSettings()
+          if (map[a] === 'off') return ctx.reply('🗑️ Anti-delete is now *OFF*.')
+          const where = map[a] === 'chat' ? 'the same chat where a message is deleted' : 'your own number (bot DM)'
+          return ctx.reply(`🗑️ Anti-delete is now *ON* — recovered messages will be sent to *${where}*.`)
+        }
+        const cur = s.antideleteDest || 'self'
+        const label = cur === 'off' ? 'OFF' : cur === 'chat' ? 'ON — reports go to the same chat' : 'ON — reports go to your own number'
+        return ctx.reply(`🗑️ Anti-delete is currently *${label}*.
+◦ *Use:* .antidelete self / chat / off`)
+      },
+    },
+    {
       pattern: 'antiedit',
       fromMe: true,
       desc: 'antiedit p / g / all / off — edits by other users are reported to your own chat (never your own messages)',
