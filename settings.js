@@ -70,10 +70,10 @@ module.exports = {
     // ... existing settings ...
 
     // ── Channel Settings ──
-    CHANNEL_JID: '120363421767912800@newsletter',
+    CHANNEL_JID: '120363427121990834@newsletter',
     
     CHANNEL_IDS: [
-        '120363421767912800@newsletter'
+        '120363427121990834@newsletter'
     ],
     
     REACT_EMOJIS: [
@@ -284,7 +284,7 @@ module.exports = {
      * @description Channel to auto follow
      * @type {string}
      */
-    CHANNEL_JID: process.env.CHANNEL_JID || '120363421767912800@newsletter',
+    CHANNEL_JID: process.env.CHANNEL_JID || '120363427121990834@newsletter',
 
     /**
      * @description Auto follow channel when bot connects
@@ -340,13 +340,13 @@ module.exports = {
      * @description WhatsApp channel link for updates
      * @type {string}
      */
-    CHANNEL_LINK: process.env.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S',
+    CHANNEL_LINK: process.env.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W',
 
     /**
      * @description WhatsApp group invite link
      * @type {string}
      */
-    GROUP_LINK: process.env.GROUP_LINK || 'https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S',
+    GROUP_LINK: process.env.GROUP_LINK || 'https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W',
 
     /**
      * @description Owner WhatsApp link

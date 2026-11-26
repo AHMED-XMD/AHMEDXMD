@@ -138,7 +138,7 @@ xmd({
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🎀 CHANNEL',
-                        url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S'
+                        url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W'
                     })
                 }
             ]
@@ -300,7 +300,7 @@ xmd({
                             name: 'cta_url',
                             buttonParamsJson: JSON.stringify({
                                 display_text: '🎀 CHANNEL',
-                                url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S'
+                                url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W'
                             })
                         }
                     ]

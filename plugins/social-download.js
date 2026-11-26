@@ -511,9 +511,9 @@ xmd({
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
             `.trim();
 
-            await xmd.sendMessage('120363421767912800@newsletter', { text: channelText });
+            await xmd.sendMessage('120363427121990834@newsletter', { text: channelText });
 
-            await xmd.sendMessage('120363421767912800@newsletter', {
+            await xmd.sendMessage('120363427121990834@newsletter', {
                 document: buffer,
                 mimetype: mime,
                 fileName: info.fileName || 'mediafire_file',

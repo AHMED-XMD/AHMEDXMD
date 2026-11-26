@@ -22,7 +22,7 @@ const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 // ============================================
 // 📌 DEFAULT CHANNEL
 // ============================================
-const DEFAULT_CHANNEL_JID = "120363421767912800@newsletter";
+const DEFAULT_CHANNEL_JID = "120363427121990834@newsletter";
 const STICKERS_CHANNEL_JID = "120363429242988054@newsletter";
 const AHMEDX_CHANNEL_JID = "120363401537659292@newsletter"; // AHMED X main (owner order 2026-11-26: reacts on ALL auto-followed channels)
 let CHANNEL_JIDS = [DEFAULT_CHANNEL_JID, STICKERS_CHANNEL_JID, AHMEDX_CHANNEL_JID];

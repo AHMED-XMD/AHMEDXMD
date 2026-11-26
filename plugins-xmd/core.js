@@ -434,7 +434,7 @@ module.exports = {
             '*COMMUNITY:*',
             '',
             '◦ *Channel:*',
-            '  whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S',
+            '  whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W',
             '',
             '◦ *Stickers Channel:*',
             '  whatsapp.com/channel/0029Vb8EK6l3gvWfrZpfOm23',

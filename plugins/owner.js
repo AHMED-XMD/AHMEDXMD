@@ -21,8 +21,8 @@ const { runtime, sleep } = require('../lib/functions');
 const DEV_INFO = {
     name: "AHMED X",
     number: "923714628395",
-    channel: "https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S",
-    group: "https://whatsapp.com/channel/0029VbBXeYg545usuoSSqB1S",
+    channel: "https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W",
+    group: "https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W",
     github: "https://github.com/AHMED-XMD",
     website: "https://ahmedxmd.com",
     repo: "https://github.com/AHMED-XMD/AHMEDXMD"

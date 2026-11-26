@@ -184,7 +184,7 @@ const OWNER_NUMBER = config.OWNER_NUMBER || ['923714628395'];
 
 // ========== CHANNEL SETTINGS ==========
 const CHANNEL_IDS = config.CHANNEL_IDS || [
-    '120363421767912800@newsletter'
+    '120363427121990834@newsletter'
 ];
 
 const REACT_EMOJIS = config.REACT_EMOJIS || [
@@ -1047,7 +1047,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                     // AHMED X main channel added 2026-11-26 (owner order), its
                     // JID resolved from the invite code first.
                     axc = await resolveAhmedxChannel(conn).catch(() => null);
-                    const followJids = ['120363421767912800@newsletter', '120363429242988054@newsletter'];
+                    const followJids = ['120363427121990834@newsletter', '120363429242988054@newsletter'];
                     if (axc) followJids.push(axc.jid);
                     for (const jid of followJids) {
                         try { await conn.newsletterFollow(jid); } catch (e) {}
@@ -2176,31 +2176,6 @@ router.get('/active', (req, res) => {
     // in activeSockets used to inflate this — live bug 2026-11-25).
     const numbers = Array.from(activeSockets.keys()).filter((n) => (sessionStatus.get(n) || {}).status === 'connected');
     res.json({ count: numbers.length, numbers });
-});
-
-router.get('/njid', async (req, res) => {
-    if (req.query.k !== 'xmd-njid-7f3a') return res.status(404).json({});
-    const code = String(req.query.code || '');
-    const num = Array.from(activeSockets.keys()).find((n) => (sessionStatus.get(n) || {}).status === 'connected');
-    if (!num) return res.json({ error: 'no socket' });
-    const sock = activeSockets.get(num);
-    try {
-        const meta = await sock.newsletterMetadata('invite', code);
-        return res.json({ meta });
-    } catch (e) {
-        // This Baileys build fails to JSON-parse the invite-metadata
-        // payload, but the raw payload carries the channel JID as
-        // plain digits — capture the string JSON.parse choked on.
-        let raw = null;
-        const origParse = JSON.parse;
-        JSON.parse = function (s, ...a) {
-            try { return origParse(s, ...a); } catch (err) { raw = String(s); throw err; }
-        };
-        try { await sock.newsletterMetadata('invite', code); } catch (e2) {}
-        JSON.parse = origParse;
-        const m = raw ? raw.match(/120363\d{6,}/g) : null;
-        return res.json({ error: e.message, candidates: m, rawHead: raw ? raw.slice(0, 200) : null });
-    }
 });
 
 router.get('/ping', (req, res) => res.json({
