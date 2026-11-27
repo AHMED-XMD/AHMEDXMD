@@ -314,6 +314,31 @@ const processedMessages = new Set();
 // 🔥 FIX: SESSION STATUS TRACKING (ADDED)
 // ============================================
 const sessionStatus = new Map();
+// AHMED-XMD (Ahmed's order 2026-11-27): reconnect tries persist per number
+// across sockets — a fresh socket must NOT reset the count, or a refused
+// session loops forever at (1/N). After 5 failed tries the session is
+// parked and the site is told ONCE to tag the deploy session_expired.
+const reconnectFails = new Map();
+const expiredTagSent = new Set();
+async function notifySessionExpired(n) {
+    if (!process.env.SITE_WEBHOOK_URL) return;
+    if (expiredTagSent.has(n)) return;
+    expiredTagSent.add(n);
+    try {
+        await fetch(process.env.SITE_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET || ''
+            },
+            body: JSON.stringify({ number: n, host: HOST_ID, event: 'session_expired' }),
+            signal: AbortSignal.timeout(5000),
+        });
+        xmdLog(`Site tagged session_expired for ${n} — user can re-pair from the dashboard`, 'warning');
+    } catch (e) {
+        expiredTagSent.delete(n); // let a later close retry the tag
+    }
+}
 const pairQr = new Map(); // number -> { qr, at } latest QR string for QR-mode pairing
 // AHMED X main channel (owner order 2026-11-26): the welcome message's
 // forward source + third auto-follow channel. Only its invite code is
@@ -1735,8 +1760,9 @@ async function setupCallHandlers(socket, number) {
 
 // ========== AUTO RESTART ==========
 function setupAutoRestart(socket, number) {
-    let restartAttempts = 0;
-    const maxRestartAttempts = 3;
+    const sNum = number.replace(/[^0-9]/g, '');
+    let restartAttempts = reconnectFails.get(sNum) || 0;
+    const maxRestartAttempts = 5;
 
     socket.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect } = update;
@@ -1791,6 +1817,7 @@ function setupAutoRestart(socket, number) {
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
                 socket.ev.removeAllListeners();
+                notifySessionExpired(sanitizedNumber).catch(() => {});
                 return;
             }
 
@@ -1816,6 +1843,7 @@ function setupAutoRestart(socket, number) {
 
             if (restartAttempts < maxRestartAttempts) {
                 restartAttempts++;
+                reconnectFails.set(sNum, restartAttempts);
                 xmdLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in ${10 * restartAttempts}s...`, 'warning');
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 activeSockets.delete(sanitizedNumber);
@@ -1828,10 +1856,21 @@ function setupAutoRestart(socket, number) {
                     await xmdPair(number, mockRes);
                 } catch (e) { xmdLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
             } else {
-                xmdLog(`Max restart attempts reached for ${number}.`, 'error');
+                // 5 failed reconnects (Ahmed's order 2026-11-27): park the
+                // session (creds KEPT — a re-pair or a later restore can
+                // still revive it) and tell the site ONCE, so the deploy
+                // shows the session_expired tag and the owner is notified.
+                const prevSt = sessionStatus.get(sNum) || {};
+                const carrySt = prevSt.everOpened ? { everOpened: true, lastOpenedAt: prevSt.lastOpenedAt } : {};
+                xmdLog(`Max restart attempts reached for ${number} — parking as session_expired and tagging on the site.`, 'error');
+                activeSockets.delete(sNum);
+                socketCreationTime.delete(sNum);
+                sessionStatus.set(sNum, { status: 'session_expired', lastActive: Date.now(), pairCode: null, ...carrySt });
+                socket.ev.removeAllListeners();
+                notifySessionExpired(sNum).catch(() => {});
             }
         }
-        if (connection === 'open') { restartAttempts = 0; }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); expiredTagSent.delete(sNum); }
     });
 }
 
