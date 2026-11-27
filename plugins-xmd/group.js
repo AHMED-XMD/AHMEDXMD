@@ -153,6 +153,38 @@ module.exports = {
       },
     },
     {
+      pattern: 'welcome',
+      fromMe: false,
+      desc: 'welcome on/off — new-member welcome message in THIS group only',
+      usage: '.welcome on / .welcome off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        if (a === 'on') { gs.welcome = true; ctx.saveSettings(); return ctx.reply('👋 Welcome is now *ON* for this group only.') }
+        if (a === 'off') { gs.welcome = false; ctx.saveSettings(); return ctx.reply('👋 Welcome is now *OFF* for this group.') }
+        return ctx.reply(`👋 Welcome is currently *${gs.welcome ? 'ON' : 'OFF'}* in this group.\n◦ *Use:* .welcome on / .welcome off`)
+      },
+    },
+    {
+      pattern: 'goodbye',
+      fromMe: false,
+      desc: 'goodbye on/off — leaving-member goodbye message in THIS group only',
+      usage: '.goodbye on / .goodbye off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        if (a === 'on') { gs.goodbye = true; ctx.saveSettings(); return ctx.reply('👋 Goodbye is now *ON* for this group only.') }
+        if (a === 'off') { gs.goodbye = false; ctx.saveSettings(); return ctx.reply('👋 Goodbye is now *OFF* for this group.') }
+        return ctx.reply(`👋 Goodbye is currently *${gs.goodbye ? 'ON' : 'OFF'}* in this group.\n◦ *Use:* .goodbye on / .goodbye off`)
+      },
+    },
+    {
       pattern: 'antigm',
       fromMe: false,
       desc: 'antigm del / warn / kick / off — act on status mentions in this group',
