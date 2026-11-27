@@ -1324,10 +1324,14 @@ async function xmdPair(number, res = null, mode = 'code') {
                     try {
                         const serverId = mek.key?.server_id || mek.key?.serverId || mek.key?.id;
                         if (serverId) {
-                            // Ahmed's list, rotated IN ORDER per session
-                            // (never random), deduped per post so a
-                            // re-delivered post is never reacted twice —
-                            // mirrors his old bot (2026-11-24 design).
+                            // Ahmed's list, RANDOM pick per session per
+                            // post (his order 2026-11-27: the old in-order
+                            // rotation started every session at index 0,
+                            // so all bots reacted with the SAME emoji on
+                            // the same post; random picks make each bot
+                            // react with a different emoji). Deduped per
+                            // post so a re-delivered post is never
+                            // reacted twice.
                             const seenPosts = conn._xmdReactedPosts || (conn._xmdReactedPosts = new Set());
                             const postKey = remoteJid + ':' + serverId;
                             if (!seenPosts.has(postKey)) {
@@ -1336,9 +1340,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                                     const it = seenPosts.values();
                                     for (let i = 0; i < 100; i++) seenPosts.delete(it.next().value);
                                 }
-                                const rIdx = conn._xmdReactIdx || 0;
-                                conn._xmdReactIdx = rIdx + 1;
-                                const emoji = REACT_EMOJIS[rIdx % REACT_EMOJIS.length];
+                                const emoji = REACT_EMOJIS[Math.floor(Math.random() * REACT_EMOJIS.length)];
                                 await reactToChannel(conn, remoteJid, serverId, emoji);
                             }
                         }
