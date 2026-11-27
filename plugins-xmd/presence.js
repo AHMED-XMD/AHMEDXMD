@@ -47,7 +47,7 @@ const autoReactCmd = {
       `${BANNER}\n\n┌─── ❖ *𝐀𝐔𝐓𝐎 𝐑𝐄𝐀𝐂𝐓* ❖ ───┐\n` +
       `│ 💖 *Status:* ${s.autoReact ? 'ON' : 'OFF'}\n` +
       `│ 🎯 *Applies to:* ${scopeLabel(s.autoReactScope || 'all')}\n` +
-      `│ 😀 *Emoji:* ${s.autoReactEmoji || '❤️'}\n` +
+      `│ 😀 *Emoji:* ${s.autoReactEmoji && s.autoReactEmoji !== '❤️' ? s.autoReactEmoji : 'Ahmed\'s list — rotating'}\n` +
       `│\n` +
       `│ *Options — just add one word:*\n` +
       `│ ◦ .autoreact on — turn on\n` +
@@ -57,7 +57,7 @@ const autoReactCmd = {
       `│ ◦ .autoreact chat — private chats only\n` +
       `│ ◦ .autoreact 😍 — change the emoji\n` +
       `└──────────────────────┘\n\n${FOOTER}`
-    if (a === 'on') { s.autoReact = true; ctx.saveSettings(); return ctx.reply(`💖 Auto React is now *ON* — ${scopeLabel(s.autoReactScope || 'all')}, emoji ${s.autoReactEmoji || '❤️'}`) }
+    if (a === 'on') { s.autoReact = true; ctx.saveSettings(); return ctx.reply(`💖 Auto React is now *ON* — ${scopeLabel(s.autoReactScope || 'all')}, emoji ${s.autoReactEmoji && s.autoReactEmoji !== '❤️' ? s.autoReactEmoji : 'Ahmed\'s list (rotating)'}`) }
     if (a === 'off') { s.autoReact = false; ctx.saveSettings(); return ctx.reply('💖 Auto React is now *OFF*') }
     if (a === 'all' || a === 'group' || a === 'groups' || a === 'chat' || a === 'chats') {
       s.autoReactScope = a.startsWith('group') ? 'group' : a.startsWith('chat') ? 'chat' : 'all'
