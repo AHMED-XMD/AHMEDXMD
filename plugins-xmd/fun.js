@@ -808,5 +808,44 @@ module.exports = {
         )
       },
     },
+    {
+      pattern: 'ship',
+      fromMe: false,
+      desc: 'fun love-match percentage for two people',
+      usage: '.ship — tag two people, or tag one person to ship with yourself',
+      type: 'fun',
+      handler: async (sock, msg, args, ctx) => {
+        const list = ctx.mentionedJids().filter((j, i, a) => a.indexOf(j) === i)
+        let a = null
+        let b = null
+        if (list.length >= 2) {
+          a = list[0]
+          b = list[1]
+        } else if (list.length === 1) {
+          a = ctx.sender
+          b = list[0]
+          if (digits(a) === digits(b)) return ctx.reply('❌ Tag someone else to ship with. 😄')
+        } else {
+          return ctx.reply('❌ *Use:* .ship — tag two people.')
+        }
+        // Same pair gets the same score all day (seeded by pair + date).
+        const day = new Date().toISOString().slice(0, 10)
+        const seed = [digits(a), digits(b)].sort().join(':') + ':' + day
+        let h = 0
+        for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0
+        const pct = h % 101
+        const filled = Math.round(pct / 10)
+        const bar = '💖'.repeat(filled) + '🤍'.repeat(10 - filled)
+        const verdict =
+          pct >= 80 ? 'Made for each other! 💍'
+            : pct >= 60 ? 'Strong match! 🔥'
+              : pct >= 40 ? 'There is a spark ✨'
+                : pct >= 20 ? 'Just friends, probably 😅'
+                  : 'Ouch. Run. 🏃'
+        await ctx.reply(`💘 *SHIP*\n@${digits(a)} × @${digits(b)}\n${bar} *${pct}%*\n${verdict}`, {
+          mentions: [a, b],
+        })
+      },
+    },
   ],
 }

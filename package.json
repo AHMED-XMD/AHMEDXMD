@@ -42,6 +42,7 @@
     "qrcode": "^1.5.4",
     "ruhend-scraper": "9.0.1",
     "sharp": "^0.32.6",
+    "tesseract.js": "^7.0.0",
     "wa-sticker-formatter": "^4.4.4",
     "yt-search": "latest",
     "ytdl-core": "^4.11.5"

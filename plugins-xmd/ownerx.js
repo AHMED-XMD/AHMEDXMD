@@ -5,8 +5,8 @@
  * All commands are fromMe (owner only). The payment commands mirror
  * the settled .paay construction from Ahmed's Levanter plugin
  * exactly: generateWAMessageFromContent + proto.Message.fromObject +
- * relayMessage, requestFrom = the bot's own device-stripped JID, USD
- * so WhatsApp renders $, and NO `background` field (it hides the
+ * relayMessage, requestFrom = the bot's own device-stripped JID, EUR
+ * so WhatsApp renders € (owner order 2026-11-27; was USD/$), and NO `background` field (it hides the
  * amount on this fork). .alwaysonline's presence interval engine
  * lives in lib/handler.js (startAlwaysOnline/stopAlwaysOnline).
  */
@@ -53,7 +53,7 @@ async function sendPayRequest(sock, jid, { amount, note }, participants) {
     jid,
     proto.Message.fromObject({
       requestPaymentMessage: {
-        currencyCodeIso4217: 'USD',
+        currencyCodeIso4217: 'EUR',
         amount1000: String(amount * 1000),
         requestFrom,
         noteMessage: {
@@ -66,7 +66,7 @@ async function sendPayRequest(sock, jid, { amount, note }, participants) {
         amount: {
           value: String(amount),
           offset: 1000,
-          currencyCode: 'USD',
+          currencyCode: 'EUR',
         },
       },
     }),

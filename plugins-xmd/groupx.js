@@ -265,7 +265,7 @@ async function allGroupsAudience(sock) {
 module.exports = {
   // Exposed for plugins/owner.js (.setstatus) — the plugin loader
   // ignores this key.
-  _internals: { resolveStatusContent, postStatus, postGroupStatus, botAdminIn, allGroupsAudience, buildAudience, audienceStats, shortErr },
+  _internals: { resolveStatusContent, postStatus, postGroupStatus, botAdminIn, allGroupsAudience, buildAudience, audienceStats, shortErr, buildGroupCard, relayCard },
   commands: [
     {
       pattern: 'left',

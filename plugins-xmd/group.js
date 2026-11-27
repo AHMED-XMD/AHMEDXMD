@@ -1212,5 +1212,30 @@ module.exports = {
     },
     decideCommand('approve', 'approve'),
     decideCommand('reject', 'reject'),
+    {
+      pattern: 'rank',
+      fromMe: false,
+      desc: 'most active members of this group (message counts)',
+      usage: '.rank — use inside a group',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!ctx.isGroup) return ctx.reply('❌ *Use:* .rank — inside a group.')
+        const { getRank } = require('../lib/xmd-features')
+        const rank = getRank(ctx.session)
+        const counts = (rank.groups && rank.groups[ctx.jid]) || {}
+        const top = Object.entries(counts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+        if (!top.length) {
+          return ctx.reply('📊 No messages counted in this group yet — counting runs from now on.')
+        }
+        const medals = ['🥇', '🥈', '🥉']
+        const lines = top.map(([jid, n], i) => `${medals[i] || `${i + 1}.`} @${digits(jid)} — *${n}* messages`)
+        await ctx.reply(
+          `✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨\n┌─── ❖ *𝐑𝐀𝐍𝐊* ❖ ───┐\n${lines.join('\n')}\n└──────────────┘\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
+          { mentions: top.map(([jid]) => jid) }
+        )
+      },
+    },
   ],
 }

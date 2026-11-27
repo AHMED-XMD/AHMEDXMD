@@ -30,6 +30,27 @@ const { fetchLinkPreview } = require('../lib/linkpreview')
 
 const MAX_STICKER_BYTES = 500 * 1024
 
+/*
+ * .ocr engine (owner order 2026-11-27): tesseract.js, fully offline
+ * after the first language-data download (cached in tmp). One shared
+ * worker per process; a failed init clears the cache so the next call
+ * retries cleanly.
+ */
+let _ocrWorkerPromise = null
+async function ocrImage(buf) {
+  const { createWorker } = require('tesseract.js')
+  if (!_ocrWorkerPromise) {
+    _ocrWorkerPromise = createWorker('eng', 1, { cachePath: os.tmpdir() }).catch((e) => {
+      _ocrWorkerPromise = null
+      throw e
+    })
+  }
+  const worker = await _ocrWorkerPromise
+  const { data } = await worker.recognize(buf)
+  const text = (data?.text || '').trim()
+  return text || null
+}
+
 const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
 const userPart = (jid) => (jid || '').split('@')[0].split(':')[0]
 
@@ -1722,6 +1743,27 @@ module.exports = {
         s.schedules = s.schedules.filter((x) => x !== target)
         ctx.saveSettings()
         await ctx.reply(`🗑️ *Schedule cancelled:* ${String(target.text).slice(0, 60)}`)
+      }),
+    },
+    {
+      pattern: 'ocr',
+      fromMe: false,
+      desc: 'read the text inside a photo (offline OCR)',
+      usage: '.ocr — reply to an image',
+      type: 'tools',
+      handler: safe(async (sock, msg, args, ctx) => {
+        const q = ctx.quoted()
+        const target = q || msg
+        const tm = ctx.unwrap(target)
+        if (getContentType(tm) !== 'imageMessage') {
+          return ctx.reply('❌ *Use:* .ocr — reply to an *image*')
+        }
+        const buf = await downloadMediaMessage(target, 'buffer', {}).catch(() => null)
+        if (!buf) return ctx.reply('❌ Failed to download that image.')
+        await ctx.reply('🔎 Reading the text in that image…')
+        const text = await ocrImage(buf).catch(() => null)
+        if (!text) return ctx.reply('❌ I could not read any text from that image.')
+        return ctx.reply(`📝 *Text found:*\n\n${text.slice(0, 3500)}`)
       }),
     },
   ],
