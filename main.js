@@ -38,6 +38,12 @@ const {
     saveGitHubFile,
     createDbSignalKeyStore,
     importSignalKeysFromDir,
+    claimSessionHost,
+    claimSessionHostIfFree,
+    getSessionHost,
+    getSessionHostRow,
+    setSessionHostStatus,
+    releaseSessionHost,
     isDbEnabled,
 } = require('./lib/dbsession');
 
@@ -181,6 +187,12 @@ try { START_BANNER = fs.readFileSync(path.join(__dirname, 'assets', 'start-banne
 const BOT_NAME = config.BOT_NAME || 'AHMED XMD';
 const OWNER_NAME = config.OWNER_NAME || 'AHMED X';
 const OWNER_NUMBER = config.OWNER_NUMBER || ['923714628395'];
+
+// ========== HOST POOL ==========
+// This code runs on several Heroku apps sharing one database. HOST_ID
+// names THIS app inside the pool; a number is owned by exactly one
+// host at a time (xmd_session_hosts in lib/dbsession.js).
+const HOST_ID = process.env.HOST_ID || process.env.HEROKU_APP_NAME || 'primary';
 
 // ========== CHANNEL SETTINGS ==========
 const CHANNEL_IDS = config.CHANNEL_IDS || [
@@ -1017,7 +1029,17 @@ async function xmdPair(number, res = null, mode = 'code') {
                     everOpened: true,
                     lastOpenedAt: Date.now()
                 });
-                
+
+                // Host pool: a FRESH pairing just opened (the pre-open
+                // status was a pairing state: 'paired' from /code or
+                // 'qr_pairing' from /qr-start) — this number now belongs
+                // to THIS host, so claim it before any other host's boot
+                // restore can pick it up. Plain reconnects skip this and
+                // keep their existing owner.
+                if (stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) {
+                    claimSessionHost(sanitizedNumber, HOST_ID).catch(() => {});
+                }
+
                 const userJid = jidNormalizedUser(conn.user.id);
                 
                 try {
@@ -1728,6 +1750,25 @@ function setupAutoRestart(socket, number) {
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
+                if (explicitLogout) {
+                    // Host pool: a logged-out number belongs to no host —
+                    // release the assignment so another host may take a
+                    // future re-pair, and notify the site. Fire and forget:
+                    // neither step may block or break this teardown.
+                    releaseSessionHost(sanitizedNumber).catch(() => {});
+                    if (process.env.SITE_WEBHOOK_URL) {
+                        try {
+                            fetch(process.env.SITE_WEBHOOK_URL, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET || ''
+                                },
+                                body: JSON.stringify({ number: sanitizedNumber, host: HOST_ID, event: 'logout' })
+                            }).catch(() => {});
+                        } catch (e) {}
+                    }
+                }
                 socket.ev.removeAllListeners();
                 return;
             }
@@ -1788,11 +1829,23 @@ router.get('/banner.jpg', (req, res) => res.sendFile(path.join(__dirname, 'asset
 
 router.get('/code', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
+    // Host pool: reserve the number for THIS host BEFORE the pairing
+    // socket exists — if another host already owns it, pairing here
+    // would only create a rival socket. Atomic (INSERT ... DO NOTHING).
+    const n = req.query.number.replace(/[^0-9]/g, '');
+    if (!(await claimSessionHostIfFree(n, HOST_ID))) {
+        return res.json({ error: 'number_busy_other_host' });
+    }
     await xmdPair(req.query.number, res);
 });
 
 router.get('/qr-start', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
+    // Same host-pool reservation as /code (see above).
+    const n = req.query.number.replace(/[^0-9]/g, '');
+    if (!(await claimSessionHostIfFree(n, HOST_ID))) {
+        return res.json({ error: 'number_busy_other_host' });
+    }
     await xmdPair(req.query.number, res, 'qr');
 });
 
@@ -1980,6 +2033,21 @@ async function startQrPair(attemptId, reqNumber) {
                 for (let i = 0; i < 10 && global[`xmd_lock_${realNumber}`]; i++) await new Promise((r) => setTimeout(r, 500));
                 // Mark the attempt connected only once the canonical session is actually open.
                 if (stDead) sessionStatus.delete(realNumber);
+                // Host pool: this fresh QR pairing belongs to THIS host —
+                // reserve it atomically before the canonical session starts
+                // (the promote enters xmdPair as a restore, so the
+                // pairing-state claim in the open handler would not fire
+                // for it). If another host already owns the number, abort:
+                // the anon socket is already ended and its temp dir removed
+                // by the handover above, so only the attempt record remains
+                // to clean up, exactly like the !verified abort.
+                const reserved = await claimSessionHostIfFree(realNumber, HOST_ID);
+                if (!reserved) {
+                    xmdLog(`QR promotion aborted for ${realNumber} — owned by another host`, 'warning');
+                    a.status = 'error';
+                    setTimeout(() => qrAnon.delete(attemptId), 60 * 1000);
+                    return;
+                }
                 xmdPair(realNumber, null).catch((e) => console.error('[QR] promote pair error:', e.message));
                 const waitOpen = setInterval(() => {
                     const s = sessionStatus.get(realNumber);
@@ -2176,6 +2244,105 @@ router.get('/disconnect', async (req, res) => {
         res.json({ status: 'success', message: 'Disconnected' });
     } catch (e) {
         res.status(500).json({ error: 'Failed to disconnect' });
+    }
+});
+
+// ============================================
+// 🏊 HOST POOL CONTROLS (site-driven)
+// Same key rule as /disconnect. Unlike /disconnect, these NEVER
+// delete credentials: /pause stops this host's socket but keeps the
+// session and its host assignment; /resume restarts a stored session
+// on THIS host (claiming it first); /release stops the socket and
+// hands the number back to the pool.
+// ============================================
+function hostPoolKeyOk(number, key) {
+    const isOwnerReq = OWNER_NUMBER.some(on => number.includes(on));
+    return isOwnerReq || key === 'xmd_owner_2024';
+}
+
+// /disconnect's teardown minus the credential delete.
+async function teardownSocketOnly(n) {
+    const socket = activeSockets.get(n);
+    if (!socket) return false;
+    try { await socket.ws.close(); } catch (e) {}
+    try { socket.ev.removeAllListeners(); } catch (e) {}
+    activeSockets.delete(n);
+    socketCreationTime.delete(n);
+    sessionStatus.delete(n);
+    return true;
+}
+
+router.get('/pause', async (req, res) => {
+    const { number, key } = req.query;
+    if (!number) return res.status(400).json({ error: 'Number required' });
+    if (!hostPoolKeyOk(number, key)) {
+        return res.status(403).json({
+            error: 'Unauthorized. Only owner can disconnect sessions.',
+            tip: 'Add ?key=xmd_owner_2024 to bypass'
+        });
+    }
+    const n = number.replace(/[^0-9]/g, '');
+    try {
+        const wasActive = await teardownSocketOnly(n);
+        // Persistent pause: the assignment row keeps the number but is
+        // marked 'paused', so this host's boot restore skips it after a
+        // restart — an in-memory stop alone would silently resurrect it.
+        await setSessionHostStatus(n, 'paused');
+        return res.json({ status: 'success', state: wasActive ? 'paused' : 'already_paused' });
+    } catch (e) {
+        return res.status(500).json({ error: 'Failed to pause' });
+    }
+});
+
+router.get('/resume', async (req, res) => {
+    const { number, key } = req.query;
+    if (!number) return res.status(400).json({ error: 'Number required' });
+    if (!hostPoolKeyOk(number, key)) {
+        return res.status(403).json({
+            error: 'Unauthorized. Only owner can disconnect sessions.',
+            tip: 'Add ?key=xmd_owner_2024 to bypass'
+        });
+    }
+    const n = number.replace(/[^0-9]/g, '');
+    if (activeSockets.has(n)) return res.json({ status: 'success', state: 'already_connected' });
+    try {
+        const existing = await getSessionFromGitHub(n);
+        if (!existing) return res.status(404).json({ error: 'no_session' });
+        // Anti-steal: a number owned by ANOTHER host is never claimed
+        // or started here — the site must /release it there first (or
+        // that host must die and be cleaned up). Claiming anyway would
+        // put two hosts on one session.
+        const ownerHost = await getSessionHost(n);
+        if (ownerHost && ownerHost !== HOST_ID) {
+            return res.status(409).json({ error: 'owned_by_other_host', host: ownerHost });
+        }
+        // Unassigned or already ours. The claim also flips the row
+        // status back to 'running' (undoing a persistent /pause).
+        await claimSessionHost(n, HOST_ID);
+        const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
+        xmdPair(n, mockRes).catch((e) => xmdLog(`Resume failed for ${n}: ${e.message}`, 'error'));
+        return res.json({ status: 'success', state: 'connecting' });
+    } catch (e) {
+        return res.status(500).json({ error: 'Failed to resume' });
+    }
+});
+
+router.get('/release', async (req, res) => {
+    const { number, key } = req.query;
+    if (!number) return res.status(400).json({ error: 'Number required' });
+    if (!hostPoolKeyOk(number, key)) {
+        return res.status(403).json({
+            error: 'Unauthorized. Only owner can disconnect sessions.',
+            tip: 'Add ?key=xmd_owner_2024 to bypass'
+        });
+    }
+    const n = number.replace(/[^0-9]/g, '');
+    try {
+        await teardownSocketOnly(n);
+        await releaseSessionHost(n);
+        return res.json({ status: 'success', state: 'released' });
+    } catch (e) {
+        return res.status(500).json({ error: 'Failed to release' });
     }
 });
 
@@ -3653,6 +3820,32 @@ async function autoReconnectFromGitHub() {
         const numbers = await getAllSessionsFromGitHub();
         if (!numbers.length) { xmdLog('No sessions in database', 'info'); return; }
         for (const number of numbers) {
+            // Host pool: restore only numbers THIS host owns — two hosts
+            // restoring the same number would fight over one session.
+            // Unassigned numbers are adopted by the primary host alone
+            // (atomically reserved first, then restored); other hosts
+            // skip them. Numbers the site paused stay down across
+            // restarts: their row says so.
+            const hostRow = await getSessionHostRow(number);
+            if (hostRow && hostRow.host_id !== HOST_ID) {
+                xmdLog(`Skipping ${number} — owned by host ${hostRow.host_id}`, 'info');
+                continue;
+            }
+            if (!hostRow) {
+                if (process.env.PRIMARY_HOST === '1') {
+                    const claimed = await claimSessionHostIfFree(number, HOST_ID);
+                    if (!claimed) {
+                        xmdLog(`Skipping ${number} — another host reserved it during boot`, 'info');
+                        continue;
+                    }
+                } else {
+                    xmdLog(`Skipping ${number} — unassigned and this is not the primary host`, 'info');
+                    continue;
+                }
+            } else if (hostRow.status === 'paused') {
+                xmdLog(`Skipping ${number} — paused (persistent, via /pause)`, 'info');
+                continue;
+            }
             if (!activeSockets.has(number)) {
                 xmdLog(`🔄 Auto-reconnecting ${number}...`, 'info');
                 const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
