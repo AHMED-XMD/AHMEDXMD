@@ -82,9 +82,9 @@ async function _gifToMp4(buf) {
   }
 }
 
-const _reactionCache = { nope: [], facepalm: [] }
+const _reactionCache = {}
 async function _reactionMp4(kind) {
-  const cache = _reactionCache[kind]
+  const cache = (_reactionCache[kind] ||= [])
   if (cache.length >= 4) return pick(cache)
   const d = await fetchJson(`https://nekos.best/api/v2/${kind}`, 6000)
   const url = d?.results?.[0]?.url
@@ -597,6 +597,45 @@ module.exports = {
         'cringe'
       ),
     },
+    // Full reaction family (owner order 2026-11-27): same helper, one
+    // entry per nekos.best category. NOTE: no reaction .kick — .kick
+    // stays the group moderation command (member removal).
+    ...[
+      ['yes', 'nod', (s, t) => `@${digits(s)} said yes to @${digits(t)}`],
+      ['hug', 'hug', (s, t) => `@${digits(s)} hugged @${digits(t)}`],
+      ['kiss', 'kiss', (s, t) => `@${digits(s)} kissed @${digits(t)}`],
+      ['pat', 'pat', (s, t) => `@${digits(s)} patted @${digits(t)}`],
+      ['poke', 'poke', (s, t) => `@${digits(s)} poked @${digits(t)}`],
+      ['highfive', 'highfive', (s, t) => `@${digits(s)} high-fived @${digits(t)}`],
+      ['wave', 'wave', (s, t) => `@${digits(s)} waved at @${digits(t)}`],
+      ['dance', 'dance', (s, t) => `@${digits(s)} is dancing with @${digits(t)}`],
+      ['laugh', 'laugh', (s, t) => `@${digits(s)} is laughing at @${digits(t)}`],
+      ['wink', 'wink', (s, t) => `@${digits(s)} winked at @${digits(t)}`],
+      ['thumbsup', 'thumbsup', (s, t) => `@${digits(s)} gave @${digits(t)} a thumbs up`],
+      ['slap', 'slap', (s, t) => `@${digits(s)} slapped @${digits(t)}`],
+      ['bonk', 'bonk', (s, t) => `@${digits(s)} bonked @${digits(t)}`],
+      ['punch', 'punch', (s, t) => `@${digits(s)} punched @${digits(t)}`],
+      ['bite', 'bite', (s, t) => `@${digits(s)} bit @${digits(t)}`],
+      ['baka', 'baka', (s, t) => `@${digits(s)} thinks @${digits(t)} is a baka`],
+      ['yeet', 'yeet', (s, t) => `@${digits(s)} yeeted @${digits(t)}`],
+      ['tableflip', 'tableflip', (s, t) => `@${digits(s)} flipped a table at @${digits(t)}`],
+      ['cry', 'cry', (s, t) => `@${digits(s)} started crying because of @${digits(t)}`],
+      ['angry', 'angry', (s, t) => `@${digits(s)} is angry at @${digits(t)}`],
+      ['bored', 'bored', (s, t) => `@${digits(s)} is bored of @${digits(t)}`],
+      ['sleep', 'sleep', (s, t) => `@${digits(s)} fell asleep because of @${digits(t)}`],
+      ['shrug', 'shrug', (s, t) => `@${digits(s)} shrugged at @${digits(t)}`],
+      ['smug', 'smug', (s, t) => `@${digits(s)} is feeling smug at @${digits(t)}`],
+      ['stare', 'stare', (s, t) => `@${digits(s)} is staring at @${digits(t)}`],
+      ['confused', 'confused', (s, t) => `@${digits(s)} is confused by @${digits(t)}`],
+      ['shocked', 'shocked', (s, t) => `@${digits(s)} is shocked by @${digits(t)}`],
+    ].map(([pattern, kind, caption]) => ({
+      pattern,
+      fromMe: false,
+      desc: `reaction GIF (reply or tag a user)`,
+      usage: `.${pattern} — reply to a message or tag a user`,
+      type: 'fun',
+      handler: _reactionHandler(kind, caption, null, pattern),
+    })),
     {
       pattern: 'readmore',
       fromMe: false,
