@@ -1766,30 +1766,20 @@ function setupAutoRestart(socket, number) {
                 let dataStr = '';
                 try { const d = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data; if (d) dataStr = typeof d === 'string' ? d : JSON.stringify(d); } catch (e) {}
                 const explicitLogout = /device.?removed|logged.?out|unlink/i.test(dataStr + ' ' + errBlob) && !/replaced|connectionReplaced/i.test(dataStr);
-                const st = explicitLogout ? 'logged_out' : 'auth_error';
-                xmdLog(`${explicitLogout ? 'Logged out' : 'Ambiguous 401'} for ${number} — session marked ${st} (re-pair to revive)`, 'warning');
+                if (explicitLogout) {
+                    // Shared logout finalizer (GPT recheck 2026-11-27):
+                    // fenced teardown + host release + site webhook.
+                    // Creds are KEPT — the 2026-11-25 design quarantines
+                    // a logged-out session until a re-pair replaces it.
+                    xmdLog(`Logged out for ${number} — session marked logged_out (re-pair to revive)`, 'warning');
+                    finalizeLogout(sanitizedNumber, socket, { deleteCreds: false, notifySite: true, skipProtocolLogout: true }).catch(() => {});
+                    return;
+                }
+                const st = 'auth_error';
+                xmdLog(`Ambiguous 401 for ${number} — session marked ${st} (re-pair to revive)`, 'warning');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
-                if (explicitLogout) {
-                    // Host pool: a logged-out number belongs to no host —
-                    // release the assignment so another host may take a
-                    // future re-pair, and notify the site. Fire and forget:
-                    // neither step may block or break this teardown.
-                    releaseSessionHost(sanitizedNumber).catch(() => {});
-                    if (process.env.SITE_WEBHOOK_URL) {
-                        try {
-                            fetch(process.env.SITE_WEBHOOK_URL, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET || ''
-                                },
-                                body: JSON.stringify({ number: sanitizedNumber, host: HOST_ID, event: 'logout' })
-                            }).catch(() => {});
-                        } catch (e) {}
-                    }
-                }
                 socket.ev.removeAllListeners();
                 return;
             }
@@ -2313,6 +2303,87 @@ async function teardownSocketOnly(n) {
     return true;
 }
 
+// ============================================
+// 🚪 LOGOUT FINALIZER (site Logout button + the 401 close handler)
+// One idempotent path that ends a WhatsApp session for real
+// (ChatGPT recheck 2026-11-27): try the protocol logout first, then
+// ALWAYS finish locally — unregister the socket, delete the stored
+// auth state when asked (creds + signal keys together, via
+// deleteSessionFromGitHub), release the host assignment and notify
+// the site. The user's per-number SETTINGS are never touched.
+// Generation fencing: if a NEWER socket owns the number, a stale
+// caller (a delayed 401 from the old socket) aborts untouched.
+// deleteCreds=false is the 401 path: its separately approved design
+// (2026-11-25 recheck) keeps dead creds quarantined until an
+// explicit re-pair replaces them. skipProtocolLogout is also the
+// 401 path — that socket is already closed. Note: rc14 logout()
+// does not await the server ack, so outcomes are reported honestly
+// (logged_out = call completed, local_removed = no live socket,
+// logout_failed = call threw; local cleanup finished in all cases).
+// ============================================
+const logoutInFlight = new Map();
+function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true, skipProtocolLogout = false } = {}) {
+    if (logoutInFlight.has(n)) return logoutInFlight.get(n);
+    const job = (async () => {
+        const current = activeSockets.get(n);
+        if (sourceSocket && current && current !== sourceSocket) {
+            xmdLog(`Logout for ${n} fenced — a newer socket owns this number, leaving it untouched`, 'warning');
+            return { state: 'fenced' };
+        }
+        const socket = sourceSocket || current || null;
+        let outcome = socket ? 'logged_out' : 'local_removed';
+        if (socket && !skipProtocolLogout) {
+            // Register the close wait BEFORE calling logout.
+            let onClose;
+            const closed = new Promise((r) => { onClose = r; });
+            try { socket.ev.on('connection.update', (u) => { if (u.connection === 'close') onClose(); }); } catch (e) {}
+            try {
+                await Promise.race([
+                    socket.logout('AHMED X site logout'),
+                    new Promise((r) => setTimeout(r, 10000)),
+                ]);
+                await Promise.race([closed, new Promise((r) => setTimeout(r, 5000))]);
+            } catch (e) {
+                outcome = 'logout_failed';
+                xmdLog(`WhatsApp logout call failed for ${n}: ${e.message} — finishing locally`, 'warning');
+            }
+        }
+        // A re-pair may have registered a newer socket while the
+        // logout call was in flight — never delete under it.
+        const nowCurrent = activeSockets.get(n);
+        if (nowCurrent && socket && nowCurrent !== socket) {
+            xmdLog(`Logout for ${n} fenced mid-flight — a newer socket took over, leaving it untouched`, 'warning');
+            return { state: 'fenced' };
+        }
+        // Local cleanup is committed BEFORE the caller responds.
+        try { if (socket) await socket.ws.close(); } catch (e) {}
+        try { if (socket) socket.ev.removeAllListeners(); } catch (e) {}
+        activeSockets.delete(n);
+        socketCreationTime.delete(n);
+        const prevStatus = sessionStatus.get(n) || {};
+        sessionStatus.set(n, { ...prevStatus, status: 'logged_out', lastActive: Date.now(), pairCode: null });
+        if (deleteCreds) await deleteSessionFromGitHub(n).catch(() => {});
+        await releaseSessionHost(n).catch(() => {});
+        if (notifySite && process.env.SITE_WEBHOOK_URL) {
+            try {
+                await fetch(process.env.SITE_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET || ''
+                    },
+                    body: JSON.stringify({ number: n, host: HOST_ID, event: 'logout' })
+                }).catch(() => {});
+            } catch (e) {}
+        }
+        xmdLog(`Logout finalized for ${n}: ${outcome} (creds ${deleteCreds ? 'deleted' : 'kept'})`, 'info');
+        return { state: outcome };
+    })();
+    logoutInFlight.set(n, job);
+    job.finally(() => { logoutInFlight.delete(n); });
+    return job;
+}
+
 router.get('/pause', async (req, res) => {
     const { number, key } = req.query;
     if (!number) return res.status(400).json({ error: 'Number required' });
@@ -2384,6 +2455,28 @@ router.get('/release', async (req, res) => {
         return res.json({ status: 'success', state: 'released' });
     } catch (e) {
         return res.status(500).json({ error: 'Failed to release' });
+    }
+});
+
+// Full WhatsApp logout for the site's My Bots Logout button: ends
+// the session (protocol logout + stored auth state deleted). The
+// site sends its own "logged out" notification, so the webhook
+// stays silent here to avoid a confusing double message.
+router.get('/logout', async (req, res) => {
+    const { number, key } = req.query;
+    if (!number) return res.status(400).json({ error: 'Number required' });
+    if (!hostPoolKeyOk(number, key)) {
+        return res.status(403).json({
+            error: 'Unauthorized. Only owner can disconnect sessions.',
+            tip: 'Add ?key=xmd_owner_2024 to bypass'
+        });
+    }
+    const n = number.replace(/[^0-9]/g, '');
+    try {
+        const r = await finalizeLogout(n, null, { deleteCreds: true, notifySite: false });
+        return res.json({ status: 'success', state: r.state });
+    } catch (e) {
+        return res.status(500).json({ error: 'Failed to logout' });
     }
 });
 
