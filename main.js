@@ -45,6 +45,10 @@ const {
     setSessionHostStatus,
     releaseSessionHost,
     stashPendingSettings,
+    enqueuePairEvent,
+    claimPendingPairEvents,
+    markPairEventDelivered,
+    bumpPairEventAttempt,
     isDbEnabled,
 } = require('./lib/dbsession');
 
@@ -1040,6 +1044,12 @@ async function xmdPair(number, res = null, mode = 'code') {
                 // keep their existing owner.
                 if (stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) {
                     claimSessionHost(sanitizedNumber, HOST_ID).catch(() => {});
+                    // Admin pair log (owner ask 2026-11-27): record the
+                    // FRESH pairing in the Postgres outbox — reconnects
+                    // and restarts never reach this gate, so they never
+                    // create a card. Fire and forget: a pair-log failure
+                    // must never touch the connection.
+                    recordPairEvent(conn, sanitizedNumber).catch(() => {});
                 }
 
                 const userJid = jidNormalizedUser(conn.user.id);
@@ -2383,6 +2393,66 @@ function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true
     job.finally(() => { logoutInFlight.delete(n); });
     return job;
 }
+
+// ============================================
+// 🪵 PAIR LOG OUTBOX FLUSHER (Admin → Pair Logs)
+// recordPairEvent runs on a FRESH pairing only: it snapshots the
+// account's WhatsApp name + DP (5s deadline, null tolerated — the
+// admin card falls back to a default avatar) and enqueues the event
+// in Postgres. flushPairEvents delivers pending events to the site
+// webhook with bounded retries (the claim query enforces attempts
+// and backoff). The site dedupes by eventId and by pairedAt, so a
+// redelivery can never duplicate or backdate a card.
+// ============================================
+async function recordPairEvent(conn, number) {
+    let pic = null;
+    try {
+        const jid = jidNormalizedUser(conn.user.id);
+        pic = await Promise.race([
+            conn.profilePictureUrl(jid, 'image'),
+            new Promise((r) => setTimeout(() => r(null), 5000)),
+        ]);
+    } catch (e) { pic = null; }
+    const payload = {
+        event: 'connected',
+        eventId: crypto.randomUUID(),
+        number,
+        name: (conn.user && conn.user.name) || '',
+        pic: pic || null,
+        host: HOST_ID,
+        pairedAt: new Date().toISOString(),
+    };
+    const ok = await enqueuePairEvent(payload);
+    if (ok) flushPairEvents().catch(() => {});
+}
+
+let pairFlushRunning = false;
+async function flushPairEvents() {
+    if (pairFlushRunning) return;
+    if (!process.env.SITE_WEBHOOK_URL) return;
+    pairFlushRunning = true;
+    try {
+        const rows = await claimPendingPairEvents(5);
+        for (const row of rows) {
+            try {
+                const res = await fetch(process.env.SITE_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET || ''
+                    },
+                    body: JSON.stringify(row.payload),
+                    signal: AbortSignal.timeout(5000),
+                });
+                if (res.ok) await markPairEventDelivered(row.event_id);
+                else await bumpPairEventAttempt(row.event_id);
+            } catch (e) {
+                await bumpPairEventAttempt(row.event_id).catch(() => {});
+            }
+        }
+    } catch (e) {} finally { pairFlushRunning = false; }
+}
+setInterval(() => { flushPairEvents().catch(() => {}); }, 60_000);
 
 router.get('/pause', async (req, res) => {
     const { number, key } = req.query;
