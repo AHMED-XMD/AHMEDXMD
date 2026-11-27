@@ -44,6 +44,7 @@ const {
     getSessionHostRow,
     setSessionHostStatus,
     releaseSessionHost,
+    stashPendingSettings,
     isDbEnabled,
 } = require('./lib/dbsession');
 
@@ -1827,6 +1828,23 @@ router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
 // The pair page's share thumbnail: the current AHMED XMD banner.
 router.get('/banner.jpg', (req, res) => res.sendFile(path.join(__dirname, 'assets', 'start-banner.jpg')));
 
+// AHMED X pre-deploy settings: the website deploy flow may ride its
+// toggle picks along with the pairing start (?deploy=<id>&settings=
+// <json>). Stash them keyed by deploy id; the number's settings facade
+// consumes them once on first load (lib/xmd-adapter load()). The
+// standalone pair page sends neither param, so nothing is stashed.
+function stashDeployPicks(req, number) {
+    try {
+        const deployId = String(req.query.deploy || '');
+        if (!/^[A-Za-z0-9-]{8,64}$/.test(deployId)) return;
+        let picks = {};
+        if (req.query.settings) {
+            try { picks = JSON.parse(String(req.query.settings)); } catch (e) { picks = {}; }
+        }
+        stashPendingSettings(deployId, String(number).replace(/[^0-9]/g, ''), picks).catch(() => {});
+    } catch (e) {}
+}
+
 router.get('/code', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
     // Host pool: reserve the number for THIS host BEFORE the pairing
@@ -1836,6 +1854,7 @@ router.get('/code', async (req, res) => {
     if (!(await claimSessionHostIfFree(n, HOST_ID))) {
         return res.json({ error: 'number_busy_other_host' });
     }
+    stashDeployPicks(req, n);
     await xmdPair(req.query.number, res);
 });
 
@@ -1846,6 +1865,7 @@ router.get('/qr-start', async (req, res) => {
     if (!(await claimSessionHostIfFree(n, HOST_ID))) {
         return res.json({ error: 'number_busy_other_host' });
     }
+    stashDeployPicks(req, n);
     await xmdPair(req.query.number, res, 'qr');
 });
 
@@ -2141,6 +2161,7 @@ router.get('/qr-new', async (req, res) => {
             try { if (a.conn) a.conn.end(undefined); } catch (e) {}
         }
     }, 5 * 60 * 1000);
+    stashDeployPicks(req, reqNumber);
     try {
         await startQrPair(attemptId, reqNumber);
         res.json({ status: 'ok', id: attemptId });
