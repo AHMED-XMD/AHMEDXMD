@@ -36,6 +36,117 @@ function funTarget(ctx) {
 }
 
 /*
+ * .no / .cringe — reaction GIF commands (ChatGPT recheck 2026-11-27).
+ * Media: nekos.best (categories nope / facepalm), converted GIF to MP4
+ * with the bundled ffmpeg (gifPlayback needs MP4); converted clips are
+ * cached in memory (max 4 per kind) so repeat uses do not depend on
+ * the API being up. Target: the quoted message's author first, then
+ * the first real mention. Addressing JIDs (including @lid) are kept
+ * as-is in mentions. Cooldowns: 5s per user, 3s per chat.
+ */
+const { execFile: _execFile } = require('child_process')
+const _ffmpegPath = require('ffmpeg-static')
+const _fs = require('fs')
+const _os = require('os')
+const _path = require('path')
+
+function _runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    _execFile(_ffmpegPath, args, { timeout: 30000, maxBuffer: 1024 * 1024 * 8 }, (err) =>
+      err ? reject(err) : resolve()
+    )
+  })
+}
+
+async function _gifToMp4(buf) {
+  const dir = _fs.mkdtempSync(_path.join(_os.tmpdir(), 'xmd-react-'))
+  try {
+    const inFile = _path.join(dir, 'in.gif')
+    const outFile = _path.join(dir, 'out.mp4')
+    _fs.writeFileSync(inFile, buf)
+    await _runFfmpeg([
+      '-y', '-i', inFile, '-t', '6',
+      '-vf', 'scale=480:-2:flags=lanczos',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+      outFile,
+    ])
+    if (_fs.existsSync(outFile)) {
+      const out = _fs.readFileSync(outFile)
+      if (out.length) return out
+    }
+    return null
+  } catch {
+    return null
+  } finally {
+    try { _fs.rmSync(dir, { recursive: true, force: true }) } catch {}
+  }
+}
+
+const _reactionCache = { nope: [], facepalm: [] }
+async function _reactionMp4(kind) {
+  const cache = _reactionCache[kind]
+  if (cache.length >= 4) return pick(cache)
+  const d = await fetchJson(`https://nekos.best/api/v2/${kind}`, 6000)
+  const url = d?.results?.[0]?.url
+  if (!url) throw new Error('no media')
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 8000)
+  let gif
+  try {
+    const res = await fetch(url, { signal: ctrl.signal })
+    if (!res.ok) throw new Error(`http ${res.status}`)
+    gif = Buffer.from(await res.arrayBuffer())
+  } finally {
+    clearTimeout(t)
+  }
+  const mp4 = await _gifToMp4(gif)
+  if (!mp4) throw new Error('convert failed')
+  cache.push(mp4)
+  return mp4
+}
+
+const _reactionCooldowns = new Map()
+function _reactionAllowed(chatId, senderId) {
+  const now = Date.now()
+  const ku = `${chatId}|${senderId}`
+  const kc = `${chatId}|*`
+  if (now - (_reactionCooldowns.get(ku) || 0) < 5000) return false
+  if (now - (_reactionCooldowns.get(kc) || 0) < 3000) return false
+  _reactionCooldowns.set(ku, now)
+  _reactionCooldowns.set(kc, now)
+  return true
+}
+
+function _reactionHandler(kind, makeCaption, reactEmoji, usageCmd) {
+  return async (sock, msg, args, ctx) => {
+    const q = ctx.quoted()
+    let target = (q && q.key && q.key.participant) || null
+    if (!target) {
+      const mentions = ctx.mentionedJids()
+      if (mentions.length) target = mentions[0]
+    }
+    if (!target && q && !ctx.isGroup) target = ctx.jid
+    if (!target) {
+      return ctx.reply(`❌ *Use:* reply to a message with ${ctx.prefix}${usageCmd}, or tag a user`)
+    }
+    if (!_reactionAllowed(ctx.jid, ctx.sender)) return
+    try {
+      const mp4 = await _reactionMp4(kind)
+      const caption = makeCaption(ctx.sender, target)
+      const mentions = [...new Set([ctx.sender, target])]
+      await ctx.send({ video: mp4, mimetype: 'video/mp4', gifPlayback: true, caption, mentions })
+      if (reactEmoji && q && q.key) {
+        try {
+          await sock.sendMessage(ctx.jid, { react: { text: reactEmoji, key: q.key } })
+        } catch {}
+      }
+    } catch {
+      await ctx.reply(FAIL)
+    }
+  }
+}
+
+/*
  * .fancy — Levanter's full style set: all 47 styles, in Levanter's
  * fontType order (names in the trailing comments). A style is data:
  * u/l/d are the replacement glyphs for A-Z / a-z / 0-9 (arrays of
@@ -459,6 +570,32 @@ module.exports = {
         const target = funTarget(ctx)
         await ctx.reply(`💐 @${digits(target)} ${pick(COMPLIMENTS)}`, { mentions: [target] })
       },
+    },
+    {
+      pattern: 'no',
+      fromMe: false,
+      desc: 'say no to a user with a reaction GIF (reply or tag)',
+      usage: '.no — reply to a message or tag a user',
+      type: 'fun',
+      handler: _reactionHandler(
+        'nope',
+        (s, t) => `@${digits(s)} said no to @${digits(t)}`,
+        null,
+        'no'
+      ),
+    },
+    {
+      pattern: 'cringe',
+      fromMe: false,
+      desc: 'call a user cringe with a facepalm GIF (reply or tag)',
+      usage: '.cringe — reply to a message or tag a user',
+      type: 'fun',
+      handler: _reactionHandler(
+        'facepalm',
+        (s, t) => `@${digits(s)} thinks @${digits(t)} is cringe`,
+        '😬',
+        'cringe'
+      ),
     },
     {
       pattern: 'readmore',
