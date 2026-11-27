@@ -244,13 +244,13 @@ module.exports = {
      * @description Send welcome message when new member joins
      * @type {string}
      */
-    GROUP_WELCOME: process.env.GROUP_WELCOME || 'true',
+    GROUP_WELCOME: process.env.GROUP_WELCOME || 'false',
 
     /**
      * @description Send goodbye message when member leaves
      * @type {string}
      */
-    GROUP_GOODBYE: process.env.GROUP_GOODBYE || 'true',
+    GROUP_GOODBYE: process.env.GROUP_GOODBYE || 'false',
 
     /**
      * @description Send promote message when member becomes admin
