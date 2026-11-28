@@ -1,0 +1,19 @@
+{
+  "name": "AHMEDXMD",
+  "description": "AHMED XMD - Best WhatsApp Bot | Free Multi Device WhatsApp Bot. Get your free bot at https://ahmedxmd.com",
+  "repository": "https://github.com/AHMED-XMD/AHMEDXMD",
+  "logo": "https://ahmedxmd.com/logo-v2.png",
+  "keywords": ["whatsapp-bot", "whatsapp", "baileys", "multi-device", "bot"],
+  "env": {
+    "SESSION_ID": {
+      "description": "Your session ID — get it free from the pair site https://xmd.ahmedxmd.com",
+      "required": false
+    },
+    "PREFIX": {
+      "description": "Bot command prefix",
+      "value": ".",
+      "required": false
+    }
+  },
+  "stack": "heroku-22"
+}
