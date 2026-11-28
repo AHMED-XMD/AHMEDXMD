@@ -10,10 +10,19 @@
 </p>
 
 <p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=700&size=24&pause=1000&color=B6FF2E&center=true&width=700&lines=Best+Free+WhatsApp+Bot;Multi+Device+%E2%80%A2+Fast+%E2%80%A2+Always+Online;Pair+Your+Number+in+Seconds" alt="AHMED XMD - Best Free WhatsApp Bot"/>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Platform-AHMED%20X-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="AHMED X"/>
   <img src="https://img.shields.io/badge/Type-Multi%20Device-blue?style=for-the-badge" alt="Multi Device"/>
   <img src="https://img.shields.io/badge/Price-FREE-success?style=for-the-badge" alt="Free"/>
   <img src="https://img.shields.io/badge/Status-Online-brightgreen?style=for-the-badge" alt="Online"/>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/stars/AHMED-XMD/AHMEDXMD?style=for-the-badge&color=b6ff2e&labelColor=060606" alt="GitHub stars"/>
+  <img src="https://img.shields.io/github/forks/AHMED-XMD/AHMEDXMD?style=for-the-badge&color=b6ff2e&labelColor=060606" alt="GitHub forks"/>
 </p>
 
 <p align="center">
@@ -31,6 +40,14 @@
 AHMED XMD is built for real daily use: group management, song and video downloaders, AI tools, sticker makers, media converters, Islamic features, games and full privacy controls, all inside one bot. It works on multi device WhatsApp, stays online around the clock, and answers commands at lightning speed.
 
 > **One bot. Every feature. Free forever.**
+
+---
+
+## ✦ Contents
+
+<p align="center">
+  <a href="#-what-is-ahmed-xmd">What is AHMED XMD</a> • <a href="#-why-ahmed-xmd-is-the-best-free-whatsapp-bot">Why AHMED XMD</a> • <a href="#-get-your-bot">Get Your Bot</a> • <a href="#-features">Features</a> • <a href="#-commands">Commands</a> • <a href="#-official-ahmed-x-whatsapp-channel">Official Channel</a> • <a href="#-frequently-asked-questions">FAQ</a> • <a href="#-about-the-developer">Developer</a>
+</p>
 
 ---
 
@@ -275,3 +292,7 @@ Follow the official AHMED X WhatsApp channel: https://whatsapp.com/channel/0029V
 </p>
 
 <h3 align="center">✦ Developed by AHMED — Owner of AHMED X ✦</h3>
+
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:060606,100:b6ff2e&height=110&section=footer" width="100%" alt=""/>
+</div>
