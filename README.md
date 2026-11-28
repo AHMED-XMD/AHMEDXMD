@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="banner.jpg" alt="AHMED XMD" width="100%"/>
+  <img src="banner.jpg" alt="AHMED XMD - Best Free WhatsApp Bot" width="100%"/>
 </div>
 
 <h1 align="center">A H M E D &nbsp; X M D</h1>
@@ -17,20 +17,37 @@
 </p>
 
 <p align="center">
-  <a href="https://xmd.ahmedxmd.com"><img src="https://img.shields.io/badge/PAIR%20YOUR%20BOT-Click%20Here-ff004c?style=for-the-badge" alt="Pair"/></a>
-  <a href="https://ahmedxmd.com"><img src="https://img.shields.io/badge/DEPLOY%20FREE-ahmedxmd.com-6f42c1?style=for-the-badge" alt="Deploy"/></a>
-  <a href="https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V"><img src="https://img.shields.io/badge/WHATSAPP-Channel-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Channel"/></a>
+  <a href="https://ahmedxmd.com"><img src="https://img.shields.io/badge/GET%20YOUR%20BOT-FREE-ff004c?style=for-the-badge" alt="Get AHMED XMD free"/></a>
+  <a href="https://ahmedxmd.com"><img src="https://img.shields.io/badge/DEPLOY%20ON-ahmedxmd.com-6f42c1?style=for-the-badge" alt="Deploy on AHMED X"/></a>
+  <a href="https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V"><img src="https://img.shields.io/badge/WHATSAPP-Channel-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="AHMED X WhatsApp Channel"/></a>
 </p>
 
 ---
 
-## ✦ About
+## ✦ What is AHMED XMD?
 
-**AHMED XMD** is a premium multi-device WhatsApp bot developed by **AHMED** — the owner of **AHMED X**, the free WhatsApp bot deployment platform at **[ahmedxmd.com](https://ahmedxmd.com)**.
+**AHMED XMD** is a free multi device WhatsApp bot developed by **AHMED**, the owner of **AHMED X**. It is one of the best WhatsApp bots for anyone who wants a powerful bot without paying for a server, without coding, and without any setup headache. You get the bot free on the AHMED X platform at **[ahmedxmd.com](https://ahmedxmd.com)**, pair your WhatsApp number with a simple pairing code, and your bot goes live in under a minute.
 
-No server. No coding. No cost. Pair your number and your bot goes live in under a minute — loaded with group management, downloaders, AI, sticker tools, media tools and full privacy controls.
+AHMED XMD is built for real daily use: group management, song and video downloaders, AI tools, sticker makers, media converters, Islamic features, games and full privacy controls, all inside one bot. It works on multi device WhatsApp, stays online around the clock, and answers commands at lightning speed.
 
 > **One bot. Every feature. Free forever.**
+
+---
+
+## ✦ Why AHMED XMD is the Best Free WhatsApp Bot
+
+- **100% free** - no payment, no premium lock, no hidden charges
+- **No server needed** - the bot runs on the AHMED X platform, you only pair your number
+- **Multi device support** - works with WhatsApp multi device linking, phone can stay offline
+- **Fast pairing** - get a pairing code on the website and link your number in seconds
+- **Always online** - your bot stays active day and night
+- **Group protection** - antilink, anti delete, anti edit, welcome messages and full admin controls
+- **Downloaders built in** - songs, videos, TikTok, Facebook, Instagram, Spotify, MediaFire and more
+- **AI inside** - AI chat, AI music and lyrics tools ready in your chat
+- **Privacy first** - private mode by default, your number works under your own rules
+- **Regular updates** - new features and fixes keep coming from the AHMED X team
+
+If you are searching for the **best WhatsApp bot**, a **free WhatsApp bot**, a **multi device WhatsApp bot**, or a **WhatsApp bot with pairing code**, AHMED XMD is made for you.
 
 ---
 
@@ -38,11 +55,12 @@ No server. No coding. No cost. Pair your number and your bot goes live in under 
 
 | Step | What to do |
 | :---: | :--- |
-| **1** | Open the pair site — **https://xmd.ahmedxmd.com** |
-| **2** | Enter your WhatsApp number and take your **pairing code** (or scan the QR) |
-| **3** | Link the device in WhatsApp → type `.menu` → **your bot is live** |
+| **1** | Open the AHMED X platform - **https://ahmedxmd.com** and create your free account |
+| **2** | Open the deploy section and select **AHMED XMD** |
+| **3** | Enter your WhatsApp number and take your **pairing code** on the website |
+| **4** | Open WhatsApp, link the device with the code, then type `.menu` - **your bot is live** |
 
-Prefer the platform? Deploy from **https://ahmedxmd.com** — same bot, same power.
+No server. No coding. No cost. The whole process takes less than a minute.
 
 ---
 
@@ -56,7 +74,7 @@ Prefer the platform? Deploy from **https://ahmedxmd.com** — same bot, same pow
     </td>
     <td width="50%" valign="top">
       <h3>⬇️ Downloaders</h3>
-      Songs, videos, TikTok, Facebook, Instagram, Pinterest, Spotify, MediaFire and APK — straight into your chat.
+      Songs, videos, TikTok, Facebook, Instagram, Pinterest, Spotify, MediaFire and APK, straight into your chat.
     </td>
   </tr>
   <tr>
@@ -72,11 +90,11 @@ Prefer the platform? Deploy from **https://ahmedxmd.com** — same bot, same pow
   <tr>
     <td width="50%" valign="top">
       <h3>🔒 Privacy Controls</h3>
-      Block controls, call privacy, status privacy, presence settings — your number, your rules.
+      Block controls, call privacy, status privacy, presence settings. Your number, your rules.
     </td>
     <td width="50%" valign="top">
       <h3>🎮 Fun &amp; Islamic</h3>
-      Games, truth &amp; dare, ship, roast, jokes and memes — plus ayat, hadith, dua, prayer times, hijri date and zakat calculator.
+      Games, truth &amp; dare, ship, roast, jokes and memes, plus ayat, hadith, dua, prayer times, hijri date and zakat calculator.
     </td>
   </tr>
 </table>
@@ -159,10 +177,54 @@ Prefer the platform? Deploy from **https://ahmedxmd.com** — same bot, same pow
 
 ---
 
+## ✦ Official AHMED X WhatsApp Channel
+
+Follow the official **AHMED X** WhatsApp channel for bot updates, new features, announcements and support news:
+
+<p align="center">
+  <a href="https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V"><img src="https://img.shields.io/badge/FOLLOW-AHMED%20X%20Channel-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Follow the AHMED X WhatsApp Channel"/></a>
+</p>
+
+<p align="center">
+  <b>AHMED X Channel</b> - https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V
+</p>
+
+---
+
+## ✦ Frequently Asked Questions
+
+**What is the best free WhatsApp bot?**
+AHMED XMD is one of the best free WhatsApp bots. It is a multi device bot with group management, downloaders, AI tools, sticker tools and privacy controls, and it is completely free on the AHMED X platform.
+
+**Is AHMED XMD really free?**
+Yes. AHMED XMD is 100% free. There is no payment and no premium version. You create a free account on ahmedxmd.com, deploy the bot and pair your number.
+
+**How do I get AHMED XMD on my number?**
+Open https://ahmedxmd.com, create your free account, open the deploy section, select AHMED XMD, enter your WhatsApp number and take the pairing code shown on the website. Link the device in WhatsApp with that code and type .menu to start.
+
+**Does AHMED XMD support multi device WhatsApp?**
+Yes. AHMED XMD is a multi device WhatsApp bot. Once linked, it stays online even when your phone is offline.
+
+**Do I need a server or coding to run AHMED XMD?**
+No. The bot runs on the AHMED X platform. You do not need a server, a VPS or any coding knowledge.
+
+**Who developed AHMED XMD?**
+AHMED XMD is developed by AHMED, the owner of AHMED X, the free WhatsApp bot deployment platform at ahmedxmd.com.
+
+**Where can I get AHMED XMD updates?**
+Follow the official AHMED X WhatsApp channel: https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V
+
+---
+
+## ✦ About the Developer
+
+**AHMED** is a WhatsApp bot developer and the owner of **AHMED X**, the free WhatsApp bot platform. AHMED XMD is his flagship bot, built to give everyone a fast, powerful and free WhatsApp bot experience with simple pairing code deployment and nonstop updates.
+
+---
+
 ## ✦ Official Links
 
 <p align="center">
-  <b>Pair Site</b> — https://xmd.ahmedxmd.com<br/>
   <b>Platform</b> — https://ahmedxmd.com<br/>
   <b>WhatsApp Channel</b> — https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V
 </p>
@@ -170,7 +232,11 @@ Prefer the platform? Deploy from **https://ahmedxmd.com** — same bot, same pow
 ---
 
 <p align="center">
-  AHMED XMD is free for everyone. The bot is deployed and managed through the AHMED X platform — this page is the official information page of the bot.
+  AHMED XMD is free for everyone. The bot is deployed and managed through the AHMED X platform. This page is the official information page of the bot.
+</p>
+
+<p align="center">
+  <i>AHMED XMD - best free WhatsApp bot, free WhatsApp bot, multi device WhatsApp bot, WhatsApp bot pairing code, WhatsApp group management bot, WhatsApp downloader bot, AHMED X, ahmedxmd.com</i>
 </p>
 
 <h3 align="center">✦ Developed by AHMED — Owner of AHMED X ✦</h3>
