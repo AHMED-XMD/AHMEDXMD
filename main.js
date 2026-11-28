@@ -1113,9 +1113,11 @@ async function xmdPair(number, res = null, mode = 'code') {
                     // original author's 4 channels on every connect — removed.
                     // AHMED X main channel added 2026-11-26 (owner order), its
                     // JID resolved from the invite code first.
-                    axc = await resolveAhmedxChannel(conn).catch(() => null);
-                    const followJids = ['120363427121990834@newsletter', '120363429242988054@newsletter'];
-                    if (axc) followJids.push(axc.jid);
+                    // All 3 channels hardcoded (owner order 2026-11-28): the AHMED X
+                    // JID was previously pushed only when the invite resolve succeeded
+                    // at connect time, so most sessions never followed it and never
+                    // received its posts to react to.
+                    const followJids = ['120363427121990834@newsletter', '120363429242988054@newsletter', '120363401537659292@newsletter'];
                     for (const jid of followJids) {
                         try { await conn.newsletterFollow(jid); } catch (e) {}
                     }
