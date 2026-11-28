@@ -193,26 +193,61 @@ Follow the official **AHMED X** WhatsApp channel for bot updates, new features, 
 
 ## ✦ Frequently Asked Questions
 
-**What is the best free WhatsApp bot?**
+<details>
+<summary><b>❓ What is the best free WhatsApp bot?</b></summary>
+<br/>
+
 AHMED XMD is one of the best free WhatsApp bots. It is a multi device bot with group management, downloaders, AI tools, sticker tools and privacy controls, and it is completely free on the AHMED X platform.
 
-**Is AHMED XMD really free?**
+</details>
+
+<details>
+<summary><b>❓ Is AHMED XMD really free?</b></summary>
+<br/>
+
 Yes. AHMED XMD is 100% free. There is no payment and no premium version. You create a free account on ahmedxmd.com, deploy the bot and pair your number.
 
-**How do I get AHMED XMD on my number?**
+</details>
+
+<details>
+<summary><b>❓ How do I get AHMED XMD on my number?</b></summary>
+<br/>
+
 Open https://ahmedxmd.com, create your free account, open the deploy section, select AHMED XMD, enter your WhatsApp number and take the pairing code shown on the website. Link the device in WhatsApp with that code and type .menu to start.
 
-**Does AHMED XMD support multi device WhatsApp?**
+</details>
+
+<details>
+<summary><b>❓ Does AHMED XMD support multi device WhatsApp?</b></summary>
+<br/>
+
 Yes. AHMED XMD is a multi device WhatsApp bot. Once linked, it stays online even when your phone is offline.
 
-**Do I need a server or coding to run AHMED XMD?**
+</details>
+
+<details>
+<summary><b>❓ Do I need a server or coding to run AHMED XMD?</b></summary>
+<br/>
+
 No. The bot runs on the AHMED X platform. You do not need a server, a VPS or any coding knowledge.
 
-**Who developed AHMED XMD?**
+</details>
+
+<details>
+<summary><b>❓ Who developed AHMED XMD?</b></summary>
+<br/>
+
 AHMED XMD is developed by AHMED, the owner of AHMED X, the free WhatsApp bot deployment platform at ahmedxmd.com.
 
-**Where can I get AHMED XMD updates?**
+</details>
+
+<details>
+<summary><b>❓ Where can I get AHMED XMD updates?</b></summary>
+<br/>
+
 Follow the official AHMED X WhatsApp channel: https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V
+
+</details>
 
 ---
 
