@@ -751,13 +751,23 @@ function toast(text) {
 
 /* ---------- header status + live count ---------- */
 async function refreshStatus() {
+  // Fleet-wide live total (all 20 apps) via the site; stays null when
+  // unavailable, in which case this app's own /active count is used.
+  let fleetCount = null;
+  try {
+    const fr = await fetch('https://ahmedxmd.com/api/live-total');
+    if (fr.ok) {
+      const fd = await fr.json();
+      if (typeof fd.count === 'number' && Number.isFinite(fd.count)) fleetCount = fd.count;
+    }
+  } catch { /* use local count */ }
   try {
     const r = await fetch('/active');
     if (!r.ok) throw new Error('x');
     const d = await r.json();
     $('status-dot').className = 'status-dot on';
     $('status-text').textContent = 'Bot service online';
-    $('stat-total').textContent = String(d.count || 0);
+    $('stat-total').textContent = String(fleetCount !== null ? fleetCount : (d.count || 0));
   } catch {
     $('status-dot').className = 'status-dot bad';
     $('status-text').textContent = 'Server unreachable';
