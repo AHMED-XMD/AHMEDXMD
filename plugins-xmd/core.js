@@ -112,6 +112,21 @@ function canonType(pattern, type) {
 
 const MENU_TITLES = { ...CATEGORY_TITLES, owner: 'OWNER' }
 
+// Mathematical bold (𝐀𝐋𝐈𝐕𝐄 style) for menu titles + commands
+// (owner order 2026-11-30: menu font change + UPPERCASE — the
+// commands themselves, their order and the layout stay untouched).
+function boldSerif(str) {
+  return [...String(str)]
+    .map((ch) => {
+      const c = ch.codePointAt(0)
+      if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d400 + c - 65)
+      if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d41a + c - 97)
+      if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ce + c - 48)
+      return ch
+    })
+    .join('')
+}
+
 // Mathematical bold sans (𝗔𝗛𝗠𝗘𝗗 style) for the menu banner title.
 function boldSans(str) {
   return [...String(str)]
@@ -190,8 +205,8 @@ function buildMenu(ctx, onlyCat) {
     if (onlyCat && cat !== onlyCat) continue
     const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
-    lines.push('', `┌───〔 *${MENU_TITLES[cat] || cat.toUpperCase()}* 〕───`)
-    for (const r of regs) lines.push(`│ ${prefix}${r.pattern}`)
+    lines.push('', `┌───〔 *${boldSerif(MENU_TITLES[cat] || cat.toUpperCase())}* 〕───`)
+    for (const r of regs) lines.push(`│ ${prefix}${boldSerif(r.pattern.toUpperCase())}`)
     lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
   }
   lines.push(
