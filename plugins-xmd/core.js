@@ -112,9 +112,17 @@ function canonType(pattern, type) {
 
 const MENU_TITLES = { ...CATEGORY_TITLES, owner: 'OWNER' }
 
-// Mathematical bold (𝐀𝐋𝐈𝐕𝐄 style) for menu titles + commands
-// (owner order 2026-11-30: menu font change + UPPERCASE — the
-// commands themselves, their order and the layout stay untouched).
+// Small caps (ᴀʟɪᴠᴇ style) for menu command names — owner pick
+// 2026-11-30 (sample 2 of 4). s/x have no small-cap glyph and stay
+// as-is, same quirk as the channel template.
+const SMALL_CAPS = { a: 'ᴀ', b: 'ʙ', c: 'ᴄ', d: 'ᴅ', e: 'ᴇ', f: 'ꜰ', g: 'ɢ', h: 'ʜ', i: 'ɪ', j: 'ᴊ', k: 'ᴋ', l: 'ʟ', m: 'ᴍ', n: 'ɴ', o: 'ᴏ', p: 'ᴘ', q: 'ǫ', r: 'ʀ', s: 's', t: 'ᴛ', u: 'ᴜ', v: 'ᴠ', w: 'ᴡ', x: 'x', y: 'ʏ', z: 'ᴢ' }
+function smallCaps(str) {
+  return [...String(str).toLowerCase()].map((c) => SMALL_CAPS[c] || c).join('')
+}
+
+// Mathematical bold (𝐆𝐄𝐍𝐄𝐑𝐀𝐋 style) for menu section titles
+// (owner order 2026-11-30: font change — the commands themselves,
+// their order and the layout stay untouched).
 function boldSerif(str) {
   return [...String(str)]
     .map((ch) => {
@@ -206,7 +214,7 @@ function buildMenu(ctx, onlyCat) {
     const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
     lines.push('', `┌───〔 *${boldSerif(MENU_TITLES[cat] || cat.toUpperCase())}* 〕───`)
-    for (const r of regs) lines.push(`│ ${prefix}${boldSerif(r.pattern.toUpperCase())}`)
+    for (const r of regs) lines.push(`│ ${prefix}${smallCaps(r.pattern)}`)
     lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
   }
   lines.push(
