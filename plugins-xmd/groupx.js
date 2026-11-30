@@ -40,16 +40,27 @@ async function dlBuf(u) {
 async function buildGroupCard(sock, code) {
   const info = await sock.groupGetInviteInfo(code)
   if (!info || !info.id) return null
+  // TEMP [CARDDBG] — owner report 2026-11-30: cards render "Invite
+  // expired" on phones. Log the raw invite info once per build.
+  console.log('[CARDDBG]', JSON.stringify({ code, id: info.id, subject: info.subject, inviteExpiration: info.inviteExpiration, nowSec: Math.floor(Date.now() / 1000) }))
   let thumb
   try {
     const pu = await sock.profilePictureUrl(info.id, 'preview')
     if (pu) thumb = await dlBuf(pu)
   } catch (e) {}
+  // WhatsApp renders "Invite expired" when inviteExpiration (unix
+  // SECONDS) is missing or in the past. The value Baileys hands back
+  // for share-links can be stale/zero — always send a future
+  // expiration, the way the phone itself does.
+  let exp = Number(info.inviteExpiration) || 0
+  if (exp > 1e12) exp = Math.floor(exp / 1000)
+  const nowSec = Math.floor(Date.now() / 1000)
+  if (!exp || exp < nowSec) exp = nowSec + 30 * 24 * 3600
   return {
     groupInviteMessage: {
       groupJid: info.id,
       inviteCode: code,
-      ...(info.inviteExpiration ? { inviteExpiration: info.inviteExpiration } : {}),
+      inviteExpiration: exp,
       groupName: info.subject || 'WhatsApp Group',
       ...(thumb ? { jpegThumbnail: thumb } : {}),
       groupType: 'DEFAULT',
