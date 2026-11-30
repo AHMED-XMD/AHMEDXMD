@@ -97,6 +97,175 @@ function unwrapViewOnce(content) {
   return { innerType, innerMsg, wasViewOnce }
 }
 
+// Styled card shown when a view-once can no longer be opened
+// (owner order 2026-11-30) — expired on WhatsApp, or the media
+// never reached the bot. Bot card style, like every AHMED XMD card.
+const VV_EXPIRED_BOX = [
+  '✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨',
+  '┌─── ❖ *𝐕𝐈𝐄𝐖-𝐎𝐍𝐂𝐄 𝐄𝐗𝐏𝐈𝐑𝐄𝐃* ❖ ───┐',
+  '*Status:* Expired',
+  'Ye view-once expire ho chuki hai —',
+  'ab isay open nahi kia ja sakta.',
+  '└──────────────┘',
+  '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
+].join('\n')
+
+// Shared view-once opener behind .vv (and its aliases) and .vv2.
+// Works from the STORED original / arrival-captured copy only —
+// never a substitute. Sets ctx._vvSent when a copy goes out.
+const vvOpen = safe(async (sock, msg, args, ctx) => {
+        const q = ctx.quoted()
+        if (!q) return ctx.reply('❌ Reply to a *view-once* message with .vv')
+        // Decision logging (audit 2026-11-24): every .vv attempt
+        // leaves exactly one trail of INFO lines — lookup hit/miss,
+        // relay result, fallback result — so a live failure says
+        // WHERE the chain broke instead of just "didn't work".
+        const vlog = (fired, reason) => {
+          try {
+            ctx.logger?.info?.({ feature: 'vv', jid: ctx.jid, id: q.key?.id, fired, reason }, 'vv: open decided')
+          } catch {}
+        }
+
+        // Delivery target: this chat by default; .vv2 sets
+        // ctx._vvDest to the sender's DM before delegating here,
+        // and cross-chat sends drop the quote (it belongs to the
+        // invoking chat).
+        const dest = ctx._vvDest || ctx.jid
+        const sendOpts = dest === ctx.jid ? { quoted: msg } : {}
+
+        // Levanter mechanism: work from the STORED original message
+        // (lib/handler stores every view-once proto on arrival, the
+        // way Levanter's message store feeds its .save/.forward →
+        // forwardOrBroadCast). The stored proto carries the original
+        // key and the full media node; the quoted copy in the reply
+        // is only the fallback source.
+        const voProto = ctx.session?._voProtos?.get(q.key.id)
+        const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
+        if (!stored) vlog(false, 'store-miss')
+        const source = stored ? { key: stored.key, message: stored.message } : q
+        let { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
+        if (!wasViewOnce && stored) {
+          // Plain-delivery case: WhatsApp delivered this view-once
+          // to the bot as an unmarked media message (same id, media
+          // attached). The quoted copy in the user's reply is the
+          // phone-side original and IS marked view-once — that plus
+          // the exact-id store hit proves it is the same message.
+          const qu = unwrapViewOnce(q.message)
+          if (qu.wasViewOnce && qu.innerType === innerType) wasViewOnce = true
+        }
+        if (!wasViewOnce) {
+          vlog(false, 'not-view-once')
+          return ctx.reply('❌ Reply to a *view-once* message with .vv')
+        }
+
+        // View-once text — re-send it as a normal text message.
+        if (innerType === 'conversation' || innerType === 'extendedTextMessage') {
+          const txt = innerType === 'conversation' ? innerMsg : innerMsg?.text
+          if (typeof txt === 'string' && txt.trim()) {
+            await sock.sendMessage(dest, { text: txt }, sendOpts)
+            ctx._vvSent = true; vlog(true, 'text-resent')
+            return
+          }
+          vlog(false, 'media-unavailable')
+          return ctx.reply(VV_EXPIRED_BOX)
+        }
+
+        if (innerType !== 'imageMessage' && innerType !== 'videoMessage' && innerType !== 'audioMessage') {
+          vlog(false, 'not-view-once')
+          return ctx.reply('❌ Reply to a *view-once* message with .vv')
+        }
+
+        // No media key = WhatsApp never delivered the media content
+        // to this companion (web-class placeholder). Trying to relay
+        // or download it can only produce a broken/empty message, so
+        // say so honestly instead (owner's no-fake rule).
+        const mk = innerMsg?.mediaKey
+        if (!mk || (typeof mk !== 'string' && !(mk.length > 0)) || (typeof mk === 'string' && mk.length === 0)) {
+          // Arrival-capture fallback: if the copy that reached the
+          // bot at arrival was downloaded and stashed under this
+          // exact message id, send that buffer — it is the same
+          // message the user replied to, never a substitute.
+          const byIdMap = ctx.session?._voSavedById
+          let saved = byIdMap?.get(`${ctx.jid}|${q.key.id}`)
+          if (!saved && byIdMap) {
+            for (const [k, v] of byIdMap) {
+              if (k.endsWith('|' + q.key.id)) { saved = v; break }
+            }
+          }
+          if (saved?.buffer?.length) {
+            const cap = saved.caption || undefined
+            if (saved.kind === 'image') {
+              await sock.sendMessage(dest, { image: saved.buffer, caption: cap }, sendOpts)
+            } else if (saved.kind === 'video') {
+              await sock.sendMessage(dest, { video: saved.buffer, caption: cap }, sendOpts)
+            } else {
+              await sock.sendMessage(dest, { audio: saved.buffer, mimetype: saved.mimetype || 'audio/ogg; codecs=opus', ptt: saved.ptt }, sendOpts)
+            }
+            ctx._vvSent = true; vlog(true, 'saved-copy')
+            return
+          }
+          vlog(false, 'no-media-key')
+          return ctx.reply(VV_EXPIRED_BOX)
+        }
+
+        // PRIMARY — proto-level re-send (the Levanter way): rebuild
+        // a fresh message from the UNWRAPPED inner proto (media node
+        // carried over verbatim — mediaKey/directPath intact) and
+        // relay it. No download happens, so the "media expired"
+        // failure of the download path cannot occur here. The media
+        // node's own viewOnce flag (V2-extension style) is stripped
+        // so the copy arrives as a normal, openable message.
+        try {
+          const inner = { ...innerMsg }
+          delete inner.viewOnce
+          const waMsg = generateWAMessageFromContent(dest, { [innerType]: inner }, {
+            userJid: sock.user?.id,
+            quoted: dest === ctx.jid ? msg : undefined,
+            logger: ctx.logger,
+          })
+          await sock.relayMessage(dest, waMsg.message, { messageId: waMsg.key.id })
+          ctx._vvSent = true; vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
+          return
+        } catch {
+          vlog(false, 'relay-failed')
+        }
+
+        // FALLBACK — download, from the stored original first (its
+        // key is the one WhatsApp issued, so a re-upload request
+        // reaches the sender), then from the quoted copy.
+        let buf = null
+        const dlOpts = {
+          logger: ctx.logger,
+          reuploadRequest: (m) => sock.updateMediaMessage(m),
+        }
+        buf = await downloadMediaMessage(source, 'buffer', {}, dlOpts).catch(() => null)
+        if (!buf && stored) {
+          buf = await downloadMediaMessage(q, 'buffer', {}, dlOpts).catch(() => null)
+        }
+        if (!buf) {
+          vlog(false, 'media-unavailable')
+          return ctx.reply(VV_EXPIRED_BOX)
+        }
+        ctx._vvSent = true; vlog(true, 'downloaded')
+
+        const caption = innerMsg?.caption || undefined
+        if (innerType === 'imageMessage') {
+          await sock.sendMessage(dest, { image: buf, caption }, sendOpts)
+        } else if (innerType === 'videoMessage') {
+          await sock.sendMessage(dest, { video: buf, caption }, sendOpts)
+        } else {
+          await sock.sendMessage(
+            dest,
+            {
+              audio: buf,
+              mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
+              ptt: !!innerMsg?.ptt,
+            },
+            sendOpts
+          )
+        }
+})
+
 function withStickerExif(webp) {
   try {
     return injectStickerExif(webp, STICKER_EXIF_META)
@@ -1018,265 +1187,34 @@ module.exports = {
     },
     {
       pattern: 'vv',
+      aliases: ['openviewonce', 'openphoto', 'openvideo'],
       fromMe: false,
       desc: 'open a view-once message (reply to it)',
       usage: '.vv — reply to a view-once image, video, voice note or text',
       type: 'tools',
-      handler: safe(async (sock, msg, args, ctx) => {
-        const q = ctx.quoted()
-        if (!q) return ctx.reply('❌ Reply to a *view-once* message with .vv')
-        // Decision logging (audit 2026-11-24): every .vv attempt
-        // leaves exactly one trail of INFO lines — lookup hit/miss,
-        // relay result, fallback result — so a live failure says
-        // WHERE the chain broke instead of just "didn't work".
-        const vlog = (fired, reason) => {
-          try {
-            ctx.logger?.info?.({ feature: 'vv', jid: ctx.jid, id: q.key?.id, fired, reason }, 'vv: open decided')
-          } catch {}
-        }
-
-        // Levanter mechanism: work from the STORED original message
-        // (lib/handler stores every view-once proto on arrival, the
-        // way Levanter's message store feeds its .save/.forward →
-        // forwardOrBroadCast). The stored proto carries the original
-        // key and the full media node; the quoted copy in the reply
-        // is only the fallback source.
-        const voProto = ctx.session?._voProtos?.get(q.key.id)
-        const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
-        if (!stored) vlog(false, 'store-miss')
-        const source = stored ? { key: stored.key, message: stored.message } : q
-        let { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
-        if (!wasViewOnce && stored) {
-          // Plain-delivery case: WhatsApp delivered this view-once
-          // to the bot as an unmarked media message (same id, media
-          // attached). The quoted copy in the user's reply is the
-          // phone-side original and IS marked view-once — that plus
-          // the exact-id store hit proves it is the same message.
-          const qu = unwrapViewOnce(q.message)
-          if (qu.wasViewOnce && qu.innerType === innerType) wasViewOnce = true
-        }
-        if (!wasViewOnce) {
-          vlog(false, 'not-view-once')
-          return ctx.reply('❌ Reply to a *view-once* message with .vv')
-        }
-
-        // View-once text — re-send it as a normal text message.
-        if (innerType === 'conversation' || innerType === 'extendedTextMessage') {
-          const txt = innerType === 'conversation' ? innerMsg : innerMsg?.text
-          if (typeof txt === 'string' && txt.trim()) {
-            await sock.sendMessage(ctx.jid, { text: txt }, { quoted: msg })
-            vlog(true, 'text-resent')
-            return
-          }
-          vlog(false, 'media-unavailable')
-          return ctx.reply('❌ Could not open it — the media may have expired.')
-        }
-
-        if (innerType !== 'imageMessage' && innerType !== 'videoMessage' && innerType !== 'audioMessage') {
-          vlog(false, 'not-view-once')
-          return ctx.reply('❌ Reply to a *view-once* message with .vv')
-        }
-
-        // No media key = WhatsApp never delivered the media content
-        // to this companion (web-class placeholder). Trying to relay
-        // or download it can only produce a broken/empty message, so
-        // say so honestly instead (owner's no-fake rule).
-        const mk = innerMsg?.mediaKey
-        if (!mk || (typeof mk !== 'string' && !(mk.length > 0)) || (typeof mk === 'string' && mk.length === 0)) {
-          // Arrival-capture fallback: if the copy that reached the
-          // bot at arrival was downloaded and stashed under this
-          // exact message id, send that buffer — it is the same
-          // message the user replied to, never a substitute.
-          const byIdMap = ctx.session?._voSavedById
-          let saved = byIdMap?.get(`${ctx.jid}|${q.key.id}`)
-          if (!saved && byIdMap) {
-            for (const [k, v] of byIdMap) {
-              if (k.endsWith('|' + q.key.id)) { saved = v; break }
-            }
-          }
-          if (saved?.buffer?.length) {
-            const cap = saved.caption || undefined
-            if (saved.kind === 'image') {
-              await sock.sendMessage(ctx.jid, { image: saved.buffer, caption: cap }, { quoted: msg })
-            } else if (saved.kind === 'video') {
-              await sock.sendMessage(ctx.jid, { video: saved.buffer, caption: cap }, { quoted: msg })
-            } else {
-              await sock.sendMessage(ctx.jid, { audio: saved.buffer, mimetype: saved.mimetype || 'audio/ogg; codecs=opus', ptt: saved.ptt }, { quoted: msg })
-            }
-            vlog(true, 'saved-copy')
-            return
-          }
-          vlog(false, 'no-media-key')
-          return ctx.reply('❌ Could not open it — WhatsApp did not deliver this media to the bot.')
-        }
-
-        // PRIMARY — proto-level re-send (the Levanter way): rebuild
-        // a fresh message from the UNWRAPPED inner proto (media node
-        // carried over verbatim — mediaKey/directPath intact) and
-        // relay it. No download happens, so the "media expired"
-        // failure of the download path cannot occur here. The media
-        // node's own viewOnce flag (V2-extension style) is stripped
-        // so the copy arrives as a normal, openable message.
-        try {
-          const inner = { ...innerMsg }
-          delete inner.viewOnce
-          const waMsg = generateWAMessageFromContent(ctx.jid, { [innerType]: inner }, {
-            userJid: sock.user?.id,
-            quoted: msg,
-            logger: ctx.logger,
-          })
-          await sock.relayMessage(ctx.jid, waMsg.message, { messageId: waMsg.key.id })
-          vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
-          return
-        } catch {
-          vlog(false, 'relay-failed')
-        }
-
-        // FALLBACK — download, from the stored original first (its
-        // key is the one WhatsApp issued, so a re-upload request
-        // reaches the sender), then from the quoted copy.
-        let buf = null
-        const dlOpts = {
-          logger: ctx.logger,
-          reuploadRequest: (m) => sock.updateMediaMessage(m),
-        }
-        buf = await downloadMediaMessage(source, 'buffer', {}, dlOpts).catch(() => null)
-        if (!buf && stored) {
-          buf = await downloadMediaMessage(q, 'buffer', {}, dlOpts).catch(() => null)
-        }
-        if (!buf) {
-          vlog(false, 'media-unavailable')
-          return ctx.reply('❌ Could not open it — the media may have expired.')
-        }
-        vlog(true, 'downloaded')
-
-        const caption = innerMsg?.caption || undefined
-        if (innerType === 'imageMessage') {
-          await sock.sendMessage(ctx.jid, { image: buf, caption }, { quoted: msg })
-        } else if (innerType === 'videoMessage') {
-          await sock.sendMessage(ctx.jid, { video: buf, caption }, { quoted: msg })
-        } else {
-          await sock.sendMessage(
-            ctx.jid,
-            {
-              audio: buf,
-              mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
-              ptt: !!innerMsg?.ptt,
-            },
-            { quoted: msg }
-          )
-        }
-      }),
+      handler: vvOpen,
     },
     {
       pattern: 'vv2',
       fromMe: false,
-      desc: 'open a view-once message via the quoted copy, sent to your DM (trial)',
+      desc: 'open a view-once message, sent to your DM',
       usage: '.vv2 — reply to a view-once image, video or voice note',
       type: 'tools',
       handler: safe(async (sock, msg, args, ctx) => {
-        // Knightbot-style trial (owner-supplied code 2026-11-25):
-        // download from the RAW quoted copy inside the reply's
-        // contextInfo (not the stored original), send to the
-        // sender's DM. Kept as its own command so .vv is untouched
-        // until a live test proves this path.
-        const fail = (text) => sock.sendMessage(ctx.jid, { text }, { quoted: msg })
-        const ci =
-          msg.message?.extendedTextMessage?.contextInfo ||
-          msg.message?.imageMessage?.contextInfo ||
-          msg.message?.videoMessage?.contextInfo ||
-          msg.message?.buttonsResponseMessage?.contextInfo ||
-          msg.message?.listResponseMessage?.contextInfo
-        if (!ci?.quotedMessage) {
-          return fail('🗑️ Reply to a *view-once* message.\nIt will be sent to your DM.')
-        }
-        const quotedMsg = ci.quotedMessage
-        const hasViewOnce =
-          !!quotedMsg.viewOnceMessageV2 ||
-          !!quotedMsg.viewOnceMessageV2Extension ||
-          !!quotedMsg.viewOnceMessage ||
-          !!quotedMsg.viewOnce ||
-          !!quotedMsg?.imageMessage?.viewOnce ||
-          !!quotedMsg?.videoMessage?.viewOnce ||
-          !!quotedMsg?.audioMessage?.viewOnce
-        if (!hasViewOnce) {
-          return fail('❌ This is not a view-once message!')
-        }
-        let actualMsg = null
-        let mtype = null
-        if (quotedMsg.viewOnceMessageV2Extension?.message) {
-          actualMsg = quotedMsg.viewOnceMessageV2Extension.message
-          mtype = Object.keys(actualMsg)[0]
-        } else if (quotedMsg.viewOnceMessageV2?.message) {
-          actualMsg = quotedMsg.viewOnceMessageV2.message
-          mtype = Object.keys(actualMsg)[0]
-        } else if (quotedMsg.viewOnceMessage?.message) {
-          actualMsg = quotedMsg.viewOnceMessage.message
-          mtype = Object.keys(actualMsg)[0]
-        } else if (quotedMsg.imageMessage?.viewOnce) {
-          actualMsg = { imageMessage: quotedMsg.imageMessage }
-          mtype = 'imageMessage'
-        } else if (quotedMsg.videoMessage?.viewOnce) {
-          actualMsg = { videoMessage: quotedMsg.videoMessage }
-          mtype = 'videoMessage'
-        } else if (quotedMsg.audioMessage?.viewOnce) {
-          actualMsg = { audioMessage: quotedMsg.audioMessage }
-          mtype = 'audioMessage'
-        }
-        if (!actualMsg || !mtype) {
-          return fail('❌ Unsupported view-once message type.')
-        }
-        // Diagnostic (2026-11-25): log the SHAPE of the raw quoted
-        // copy — which fields it carries and whether a media key is
-        // present (length only, never the value) — so a failed .vv2
-        // says exactly where the chain broke.
-        try {
-          const inner = actualMsg[mtype] || {}
-          ctx.logger?.info?.(
-            {
-              feature: 'vv2',
-              jid: ctx.jid,
-              mtype,
-              fields: Object.keys(inner).slice(0, 24),
-              hasMediaKey: !!inner.mediaKey,
-              hasUrl: !!inner.url,
-              hasDirectPath: !!inner.directPath,
-            },
-            'vv2: quoted shape'
-          )
-        } catch {}
+        // .vv2 = the same proven opener as .vv (stored original +
+        // arrival-captured copy), delivered to the sender's DM
+        // instead of this chat. The old quoted-copy download path
+        // is gone — quoted copies carry no media key.
         let dest = ctx.sender || msg.key.participant || msg.key.remoteJid || ''
         if (String(dest).endsWith('@g.us')) dest = msg.key.participant || ''
         dest = String(dest).replace(/:\d+@/, '@')
-        if (!dest || dest.endsWith('@g.us') || dest.endsWith('@broadcast')) {
-          return fail('❌ Could not find your DM.')
+        if (!dest || dest.endsWith('@g.us') || dest.endsWith('@broadcast') || dest.endsWith('@newsletter')) {
+          return ctx.reply('❌ Could not find your DM.')
         }
-        const downloadType =
-          mtype === 'imageMessage' ? 'image' : mtype === 'videoMessage' ? 'video' : 'audio'
-        let buffer
-        try {
-          const mediaStream = await downloadContentFromMessage(actualMsg[mtype], downloadType)
-          buffer = Buffer.from([])
-          for await (const chunk of mediaStream) {
-            buffer = Buffer.concat([buffer, chunk])
-          }
-        } catch (e) {
-          try {
-            ctx.logger?.error?.({ feature: 'vv2', jid: ctx.jid, err: e?.message }, 'vv2: download failed')
-          } catch {}
-          return fail('❌ Download failed: ' + (e?.message || 'unknown error'))
-        }
-        if (!buffer.length) {
-          return fail('❌ Could not open it — WhatsApp did not deliver this media to the bot.')
-        }
-        const caption = actualMsg[mtype]?.caption || ''
-        const payload = /video/.test(mtype)
-          ? { video: buffer, caption, mimetype: 'video/mp4' }
-          : /image/.test(mtype)
-            ? { image: buffer, caption, mimetype: 'image/jpeg' }
-            : { audio: buffer, ptt: true, mimetype: 'audio/ogg; codecs=opus' }
-        await sock.sendMessage(dest, payload)
-        if (dest !== ctx.jid) {
+        ctx._vvDest = dest
+        ctx._vvSent = false
+        await vvOpen(sock, msg, args, ctx)
+        if (ctx._vvSent && dest !== ctx.jid) {
           await sock.sendMessage(ctx.jid, { text: '✅ Sent to your DM.' }, { quoted: msg })
         }
       }),
