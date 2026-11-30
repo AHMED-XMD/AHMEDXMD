@@ -165,6 +165,16 @@ async function postStatus(sock, content, isText, statusJidList) {
   if (isText) {
     options.backgroundColor = '#25D366'
     options.font = 1
+    // Text status carrying a link goes out WITH its link preview
+    // (owner order 2026-11-30 — previews everywhere the bot sends
+    // a channel/group link, status included).
+    try {
+      const url = findFirstUrl(content.text || '')
+      if (url) {
+        const preview = await fetchLinkPreview(url)
+        if (preview) content = { ...content, linkPreview: preview }
+      }
+    } catch {}
   }
   await sock.sendMessage('status@broadcast', content, options)
 }
@@ -181,14 +191,30 @@ async function postStatus(sock, content, isText, statusJidList) {
 async function postGroupStatus(sock, groupJid, resolved) {
   let inner
   if (resolved.isText) {
-    inner = {
-      extendedTextMessage: {
-        text: resolved.content.text,
-        backgroundArgb: 0xff25d366,
-        font: 1,
-        contextInfo: { isGroupStatus: true },
-      },
+    const ext = {
+      text: resolved.content.text,
+      backgroundArgb: 0xff25d366,
+      font: 1,
+      contextInfo: { isGroupStatus: true },
     }
+    // Link preview inside the group status too (owner order
+    // 2026-11-30 — previews everywhere a link is sent). The raw
+    // proto takes the WAUrlInfo fields directly.
+    try {
+      const url = findFirstUrl(resolved.content.text || '')
+      if (url) {
+        const p = await fetchLinkPreview(url)
+        if (p) {
+          ext.matchedText = p['matched-text']
+          ext.canonicalUrl = p['canonical-url']
+          ext.title = p.title
+          if (p.description) ext.description = p.description
+          if (p.jpegThumbnail) ext.jpegThumbnail = p.jpegThumbnail
+          ext.previewType = 0
+        }
+      }
+    } catch {}
+    inner = { extendedTextMessage: ext }
   } else {
     const prepared = await generateWAMessageContent(resolved.content, { upload: sock.waUploadToServer })
     const type = Object.keys(prepared || {}).find((k) => /^(image|video|audio)Message$/.test(k))
