@@ -1572,9 +1572,21 @@ async function xmdPair(number, res = null, mode = 'code') {
 
                 if (from !== "status@broadcast") {
                     const mode = config.MODE || "private";
-                    if (mode === "private" && !isPrivileged) return;
-                    if (mode === "inbox" && !isGroup && !isPrivileged) return;
-                    if (mode === "groups" && !isGroup && !isPrivileged) return;
+                    // Per-number mode wins: .mode public opens THIS bot to
+                    // everyone even though the global default stays private
+                    // (bug found 2026-11-30: the global gate ignored the
+                    // owner's .mode public and dropped every user message).
+                    let ownerPublic = false;
+                    try {
+                        const fac = require("./lib/xmd-adapter").getFacade(botNumber);
+                        await fac.load();
+                        ownerPublic = fac.settings && fac.settings.mode === "public";
+                    } catch {}
+                    if (!ownerPublic) {
+                        if (mode === "private" && !isPrivileged) return;
+                        if (mode === "inbox" && !isGroup && !isPrivileged) return;
+                        if (mode === "groups" && !isGroup && !isPrivileged) return;
+                    }
                 }
 
                 if (isCmd) {
