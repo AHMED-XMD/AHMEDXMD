@@ -171,7 +171,7 @@ async function postStatus(sock, content, isText, statusJidList) {
     try {
       const url = findFirstUrl(content.text || '')
       if (url) {
-        const preview = await fetchLinkPreview(url)
+        const preview = await fetchLinkPreview(url, sock.waUploadToServer)
         if (preview) content = { ...content, linkPreview: preview }
       }
     } catch {}
@@ -203,13 +203,24 @@ async function postGroupStatus(sock, groupJid, resolved) {
     try {
       const url = findFirstUrl(resolved.content.text || '')
       if (url) {
-        const p = await fetchLinkPreview(url)
+        const p = await fetchLinkPreview(url, sock.waUploadToServer)
         if (p) {
           ext.matchedText = p['matched-text']
           ext.canonicalUrl = p['canonical-url']
           ext.title = p.title
           if (p.description) ext.description = p.description
           if (p.jpegThumbnail) ext.jpegThumbnail = p.jpegThumbnail
+          const hq = p.highQualityThumbnail
+          if (hq) {
+            if (hq.jpegThumbnail) ext.jpegThumbnail = hq.jpegThumbnail
+            if (hq.directPath) ext.thumbnailDirectPath = hq.directPath
+            if (hq.mediaKey) ext.thumbnailMediaKey = hq.mediaKey
+            if (hq.mediaKeyTimestamp) ext.mediaKeyTimestamp = hq.mediaKeyTimestamp
+            if (hq.fileEncSha256) ext.thumbnailEncSha256 = hq.fileEncSha256
+            if (hq.fileSha256) ext.thumbnailSha256 = hq.fileSha256
+            if (hq.width) ext.thumbnailWidth = hq.width
+            if (hq.height) ext.thumbnailHeight = hq.height
+          }
           ext.previewType = 0
         }
       }
@@ -510,7 +521,7 @@ module.exports = {
           let preview = null
           try {
             const url = findFirstUrl(text)
-            if (url) preview = await fetchLinkPreview(url)
+            if (url) preview = await fetchLinkPreview(url, sock.waUploadToServer)
           } catch (e) {
             console.log('[tsend] preview build failed:', shortErr(e))
           }
