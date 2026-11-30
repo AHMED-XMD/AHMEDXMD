@@ -923,7 +923,17 @@ async function xmdPair(number, res = null, mode = 'code') {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Safari', '10.15.7'],
+            // Device-class split (owner's fix, proven live on the
+            // test build 2026-11-30): a FRESH pairing must present
+            // as a web-class companion or WhatsApp refuses to link
+            // it at all; an ALREADY-REGISTERED session reconnects
+            // claiming the Android class, which is what makes
+            // WhatsApp deliver view-once media to the bot (.vv).
+            // The registration itself never changes — only the
+            // class claimed in each connection's payload.
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
+                ? ['Mac OS', 'Android', '13']
+                : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });

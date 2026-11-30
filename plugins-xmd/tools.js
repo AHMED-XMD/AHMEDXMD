@@ -1041,10 +1041,20 @@ module.exports = {
         // forwardOrBroadCast). The stored proto carries the original
         // key and the full media node; the quoted copy in the reply
         // is only the fallback source.
-        const stored = getViewOnceCache(ctx.session, ctx.jid, q.key.id)
+        const voProto = ctx.session?._voProtos?.get(q.key.id)
+        const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
         if (!stored) vlog(false, 'store-miss')
         const source = stored ? { key: stored.key, message: stored.message } : q
-        const { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
+        let { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
+        if (!wasViewOnce && stored) {
+          // Plain-delivery case: WhatsApp delivered this view-once
+          // to the bot as an unmarked media message (same id, media
+          // attached). The quoted copy in the user's reply is the
+          // phone-side original and IS marked view-once — that plus
+          // the exact-id store hit proves it is the same message.
+          const qu = unwrapViewOnce(q.message)
+          if (qu.wasViewOnce && qu.innerType === innerType) wasViewOnce = true
+        }
         if (!wasViewOnce) {
           vlog(false, 'not-view-once')
           return ctx.reply('❌ Reply to a *view-once* message with .vv')
@@ -1073,6 +1083,29 @@ module.exports = {
         // say so honestly instead (owner's no-fake rule).
         const mk = innerMsg?.mediaKey
         if (!mk || (typeof mk !== 'string' && !(mk.length > 0)) || (typeof mk === 'string' && mk.length === 0)) {
+          // Arrival-capture fallback: if the copy that reached the
+          // bot at arrival was downloaded and stashed under this
+          // exact message id, send that buffer — it is the same
+          // message the user replied to, never a substitute.
+          const byIdMap = ctx.session?._voSavedById
+          let saved = byIdMap?.get(`${ctx.jid}|${q.key.id}`)
+          if (!saved && byIdMap) {
+            for (const [k, v] of byIdMap) {
+              if (k.endsWith('|' + q.key.id)) { saved = v; break }
+            }
+          }
+          if (saved?.buffer?.length) {
+            const cap = saved.caption || undefined
+            if (saved.kind === 'image') {
+              await sock.sendMessage(ctx.jid, { image: saved.buffer, caption: cap }, { quoted: msg })
+            } else if (saved.kind === 'video') {
+              await sock.sendMessage(ctx.jid, { video: saved.buffer, caption: cap }, { quoted: msg })
+            } else {
+              await sock.sendMessage(ctx.jid, { audio: saved.buffer, mimetype: saved.mimetype || 'audio/ogg; codecs=opus', ptt: saved.ptt }, { quoted: msg })
+            }
+            vlog(true, 'saved-copy')
+            return
+          }
           vlog(false, 'no-media-key')
           return ctx.reply('❌ Could not open it — WhatsApp did not deliver this media to the bot.')
         }
