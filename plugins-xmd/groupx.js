@@ -511,7 +511,6 @@ module.exports = {
           let report = `📣 *Broadcast Report*\n\n✅ Sent: ${sent} groups\n❌ Failed: ${failed}\n⏭️ Skipped (empty member list): ${skipped}`
           if (cardKind) report += `\n🪧 Link card (${cardKind}): sent ${cardSent}, failed ${cardFailed}`
           if (stopped) report += '\n🛑 Stopped early on a rate limit signal.'
-          report += '\n\n_Note: "sent" means the server accepted the messages — appearing in every group is up to WhatsApp._'
           await ctx.reply(report)
         } finally {
           ctx.session._tsendRunning = false
