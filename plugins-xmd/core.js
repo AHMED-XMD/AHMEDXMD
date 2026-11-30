@@ -54,7 +54,7 @@ const MENU_CATEGORY_OVERRIDES = {
   alink: 'settings', autojoin: 'settings',
   astatus: 'settings', autoreact: 'settings', autorecording: 'settings',
   autoseen: 'settings', autostatus: 'settings', autotyping: 'settings',
-  call: 'settings', heartreact: 'settings', prefix: 'settings',
+  call: 'settings', heartreact: 'settings',
   readmessage: 'settings', removekeyword: 'settings', statusreact: 'settings',
   statusreply: 'settings', vvkeywords: 'settings',
   // group admin (member actions) vs group (info/settings)

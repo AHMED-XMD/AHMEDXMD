@@ -18,26 +18,6 @@ let antibotAction = "off";
 let warnings = {};
 
 // ============================================
-// 🔧 PREFIX COMMAND
-// ============================================
-xmd({
-    pattern: "prefix",
-    alias: ["setprefix"],
-    desc: "Change bot prefix",
-    category: "settings",
-    react: "🔧",
-    filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*\n\nOnly owner can use this command.");
-
-    const newPrefix = args[0];
-    if (!newPrefix) return reply("❌ Please provide a new prefix. Example: `.prefix !`");
-
-    config.PREFIX = newPrefix;
-    return reply(`✅ Prefix successfully changed to *${newPrefix}*`);
-});
-
-// ============================================
 // 📌 MODE COMMAND
 // ============================================
 xmd({

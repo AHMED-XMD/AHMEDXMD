@@ -163,7 +163,7 @@ module.exports = {
         const antilinkOn = groups.filter((g) => g.antilink).length
         const welcomeOn = groups.filter((g) => g.welcome).length
         await ctx.reply(
-          `┌─── ❖ *𝐒𝐄𝐓𝐓𝐈𝐍𝐆𝐒* ❖ ───┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <char> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
+          `┌─── ❖ *𝐒𝐄𝐓𝐓𝐈𝐍𝐆𝐒* ❖ ───┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix === '' ? 'none (commands run bare)' : s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
         )
       },
     },
