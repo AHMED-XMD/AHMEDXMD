@@ -1542,7 +1542,20 @@ async function xmdPair(number, res = null, mode = 'code') {
                 }
 
                 const body = extractMessageBody(mek);
-                const isCmd = body.startsWith(prefix);
+                // Per-number prefix (bug found by the owner 2026-11-30:
+                // .setprefix saved the new prefix and replied success,
+                // but command detection below used only the static
+                // config prefix, so the new prefix never worked and
+                // "." kept working). Resolve THIS session's prefix
+                // from its own settings; fall back to the static one.
+                let cmdPrefix = prefix;
+                try {
+                    const fac = require("./lib/xmd-adapter").getFacade(botNumber);
+                    await fac.load();
+                    const sp = fac.settings && fac.settings.prefix;
+                    if (typeof sp === "string" && sp.length >= 1 && sp.length <= 3) cmdPrefix = sp;
+                } catch {}
+                const isCmd = body.startsWith(cmdPrefix);
 
                 if (!mek.message?.reactionMessage && config.CUSTOM_REACT === "true") {
                     const reactions = (config.CUSTOM_REACT_EMOJIS || "🥲,😂,👍🏻,🙂,😔").split(",");
@@ -1590,7 +1603,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                 }
 
                 if (isCmd) {
-                    const cmdName = body.slice(prefix.length).trim().split(" ")[0].toLowerCase();
+                    const cmdName = body.slice(cmdPrefix.length).trim().split(" ")[0].toLowerCase();
                     const events = require("./xmd");
 
                     const cmd = events.commands.find(cmd =>
@@ -1611,7 +1624,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                             // command name itself (bug found 2026-11-26:
                             // .antiedit p never turned on).
                             const rawParts = body.trim().split(/ +/);
-                            const args = rawParts[0] === prefix ? rawParts.slice(2) : rawParts.slice(1);
+                            const args = rawParts[0] === cmdPrefix ? rawParts.slice(2) : rawParts.slice(1);
                             const q = args.join(" ");
                             const text = args.join(" ");
 
@@ -1675,8 +1688,8 @@ async function xmdPair(number, res = null, mode = 'code') {
 │
 │  ❌ *COMMAND NOT FOUND*
 │
-│  Command: ${prefix}${cmdName}
-│  Type ${prefix}menu to see all commands
+│  Command: ${cmdPrefix}${cmdName}
+│  Type ${cmdPrefix}menu to see all commands
 │
 ╰━━━━━━━━━━━━━━╯`).catch(() => {});
                             }
