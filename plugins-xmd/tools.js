@@ -97,18 +97,10 @@ function unwrapViewOnce(content) {
   return { innerType, innerMsg, wasViewOnce }
 }
 
-// Styled card shown when a view-once can no longer be opened
-// (owner order 2026-11-30) — expired on WhatsApp, or the media
-// never reached the bot. Bot card style, like every AHMED XMD card.
-const VV_EXPIRED_BOX = [
-  '✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨',
-  '┌─── ❖ *𝐕𝐈𝐄𝐖-𝐎𝐍𝐂𝐄 𝐄𝐗𝐏𝐈𝐑𝐄𝐃* ❖ ───┐',
-  '*Status:* Expired',
-  'Ye view-once expire ho chuki hai —',
-  'ab isay open nahi kia ja sakta.',
-  '└──────────────┘',
-  '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
-].join('\n')
+// Shown when a view-once can no longer be opened (owner order
+// 2026-11-30) — expired on WhatsApp, or the media never reached
+// the bot. English, light branding, like all bot messages.
+const VV_EXPIRED_BOX = '⏰ *View-Once Expired*\nThis view-once has expired and can no longer be opened.'
 
 // Shared view-once opener behind .vv (and its aliases) and .vv2.
 // Works from the STORED original / arrival-captured copy only —
