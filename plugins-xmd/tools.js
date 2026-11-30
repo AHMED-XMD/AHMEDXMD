@@ -25,6 +25,7 @@ const sharp = require('sharp')
 const ffmpegPath = require('ffmpeg-static')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
 const { getViewOnceCache, _shapes } = require('../lib/xmd-shim')
+const dbStore = require('../lib/dbsession')
 const anyContextInfo = _shapes.anyContextInfo
 const { fetchLinkPreview } = require('../lib/linkpreview')
 
@@ -183,6 +184,13 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
             for (const [k, v] of byIdMap) {
               if (k.endsWith('|' + q.key.id)) { saved = v; break }
             }
+          }
+          if (!saved?.buffer?.length) {
+            // Restart-proof copy: the arrival saver also persists
+            // each view-once in the session DB (3-day retention),
+            // so it still opens after the bot restarts.
+            const row = await dbStore.getVoCopy(ctx.session?.number, `${ctx.jid}|${q.key.id}`).catch(() => null)
+            if (row?.buffer?.length) saved = row
           }
           if (saved?.buffer?.length) {
             const cap = saved.caption || undefined
