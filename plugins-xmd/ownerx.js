@@ -53,7 +53,7 @@ async function sendPayRequest(sock, jid, { amount, note }, participants) {
     jid,
     proto.Message.fromObject({
       requestPaymentMessage: {
-        currencyCodeIso4217: 'EUR',
+        currencyCodeIso4217: 'USD',
         amount1000: String(amount * 1000),
         requestFrom,
         noteMessage: {
@@ -66,7 +66,7 @@ async function sendPayRequest(sock, jid, { amount, note }, participants) {
         amount: {
           value: String(amount),
           offset: 1000,
-          currencyCode: 'EUR',
+          currencyCode: 'USD',
         },
       },
     }),
