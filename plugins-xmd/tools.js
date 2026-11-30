@@ -1221,9 +1221,16 @@ module.exports = {
         const USAGE = '❌ *Use:* reply to an image, video, voice note or text with .setvv'
         const q = ctx.quoted()
         if (!q) return ctx.reply(USAGE)
+        // Resolve the STORED original first (same lesson as .vv):
+        // the quoted copy inside a reply often carries no media key
+        // — in the LID era it can be a shell — so downloading from
+        // it fails. The arrival store holds the real proto.
+        const voProto = ctx.session?._voProtos?.get(q.key.id)
+        const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
+        const source = stored ? { key: stored.key, message: stored.message } : q
         // Unwrap ephemeral (or view-once) wrappers if present — the
         // normal case here is a plain message being made view-once.
-        const { innerType, innerMsg } = unwrapViewOnce(q.message)
+        const { innerType, innerMsg } = unwrapViewOnce(source.message)
 
         // Text — Baileys' generateWAMessageContent wraps ANY content
         // (text included) in a viewOnceMessage when viewOnce is set,
@@ -1241,7 +1248,8 @@ module.exports = {
           return ctx.reply(USAGE)
         }
 
-        const buf = await downloadMediaMessage(q, 'buffer', {}).catch(() => null)
+        let buf = await downloadMediaMessage(source, 'buffer', {}).catch(() => null)
+        if (!buf && stored) buf = await downloadMediaMessage(q, 'buffer', {}).catch(() => null)
         if (!buf) return ctx.reply('❌ Could not fetch that media — please try again.')
 
         const caption = innerMsg?.caption || undefined
