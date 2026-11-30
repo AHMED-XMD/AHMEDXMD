@@ -61,7 +61,16 @@ module.exports = {
       type: 'owner',
       handler: async (sock, msg, args, ctx) => {
         await ctx.reply('🔄 Restarting this session...')
-        ctx.manager.restartSession(ctx.session.id).catch(() => {})
+        // Restart AFTER the handler returns: tearing the socket down
+        // mid-command made the dispatcher send a second "something went
+        // wrong" message (owner report 2026-11-30). One clean message only.
+        const id = ctx.session.id
+        const mgr = ctx.manager
+        setTimeout(() => {
+          try {
+            mgr.restartSession(id).catch(() => {})
+          } catch {}
+        }, 1000)
       },
     },
     {
