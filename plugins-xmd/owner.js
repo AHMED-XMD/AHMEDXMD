@@ -164,27 +164,34 @@ module.exports = {
         const code = ctx.findLink('group')
         if (!code) return ctx.reply('❌ *Use:* .join <group link>')
         // Owner spec 2026-11-30: three clear outcomes — already joined,
-        // request sent (approval groups), or joined.
+        // request sent (approval groups), or joined. Fixed 2026-11-30
+        // 22:33 after the owner's live test: the old code called the
+        // nonexistent sock.groupInviteInfo (real name:
+        // groupGetInviteInfo), so info was always null and every case
+        // fell through to "Joined"; and ANY groupAcceptInvite error —
+        // including the one approval groups return — was mislabeled
+        // "link expired". Membership is now checked by GROUP ID in
+        // the participating list (no participant/LID matching), and
+        // link validity is decided by the invite-info fetch alone:
+        // a dead link fails there; an accept that leaves the bot a
+        // non-member means the request is pending approval.
         let info = null
         try {
-          info = await sock.groupInviteInfo(code)
-        } catch {}
-        const gid = info && info.id ? info.id : null
-        const isMember = async () => {
-          if (!gid) return false
-          const md = await sock.groupMetadata(gid).catch(() => null)
-          if (!md || !Array.isArray(md.participants)) return false
-          const me = digits(ctx.session.number)
-          return md.participants.some((p) => digits(p.phoneNumber || p.id) === me)
-        }
-        if (gid && (await isMember())) return ctx.reply('✅ Already joined this group.')
-        try {
-          await sock.groupAcceptInvite(code)
+          info = await sock.groupGetInviteInfo(code)
         } catch {
           return ctx.reply('❌ Could not join. The link may be invalid or expired.')
         }
-        if (!gid || (await isMember())) return ctx.reply('✅ Joined the group.')
-        await ctx.reply('📩 Join request sent — an admin needs to approve it.')
+        const gid = info && info.id ? info.id : null
+        if (!gid) return ctx.reply('❌ Could not join. The link may be invalid or expired.')
+        const isMember = async () => {
+          const all = await sock.groupFetchAllParticipating().catch(() => null)
+          return !!(all && all[gid])
+        }
+        if (await isMember()) return ctx.reply('✅ Already joined this group.')
+        await sock.groupAcceptInvite(code).catch(() => {})
+        await new Promise((r) => setTimeout(r, 1500))
+        if (await isMember()) return ctx.reply('✅ Joined the group.')
+        return ctx.reply('📩 Join request sent — an admin needs to approve it.')
       },
     },
     {
