@@ -154,12 +154,28 @@ module.exports = {
         // quoted message (ctx.findLink searches both, in that order).
         const code = ctx.findLink('group')
         if (!code) return ctx.reply('❌ *Use:* .join <group link>')
+        // Owner spec 2026-11-30: three clear outcomes — already joined,
+        // request sent (approval groups), or joined.
+        let info = null
+        try {
+          info = await sock.groupInviteInfo(code)
+        } catch {}
+        const gid = info && info.id ? info.id : null
+        const isMember = async () => {
+          if (!gid) return false
+          const md = await sock.groupMetadata(gid).catch(() => null)
+          if (!md || !Array.isArray(md.participants)) return false
+          const me = digits(ctx.session.number)
+          return md.participants.some((p) => digits(p.phoneNumber || p.id) === me)
+        }
+        if (gid && (await isMember())) return ctx.reply('✅ Already joined this group.')
         try {
           await sock.groupAcceptInvite(code)
-          await ctx.reply('✅ Joined the group.')
         } catch {
-          await ctx.reply('❌ Could not join. The link may be invalid or expired.')
+          return ctx.reply('❌ Could not join. The link may be invalid or expired.')
         }
+        if (!gid || (await isMember())) return ctx.reply('✅ Joined the group.')
+        await ctx.reply('📩 Join request sent — an admin needs to approve it.')
       },
     },
     {
