@@ -21,6 +21,8 @@ const {
   proto,
 } = require('@whiskeysockets/baileys')
 
+const { fetchLinkPreview, findFirstUrl } = require('../lib/linkpreview')
+
 const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
 const userPart = (jid) => (jid || '').split('@')[0].split(':')[0]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -40,9 +42,6 @@ async function dlBuf(u) {
 async function buildGroupCard(sock, code) {
   const info = await sock.groupGetInviteInfo(code)
   if (!info || !info.id) return null
-  // TEMP [CARDDBG] — owner report 2026-11-30: cards render "Invite
-  // expired" on phones. Log the raw invite info once per build.
-  console.log('[CARDDBG]', JSON.stringify({ code, id: info.id, subject: info.subject, inviteExpiration: info.inviteExpiration, nowSec: Math.floor(Date.now() / 1000) }))
   let thumb
   try {
     const pu = await sock.profilePictureUrl(info.id, 'preview')
@@ -476,37 +475,31 @@ module.exports = {
           // (ChatGPT recheck 2026-11-26).
           const list = Object.values(groups).filter((g) => g && g.id && !g.isCommunityAnnounce)
           if (!list.length) return ctx.reply('ℹ️ The bot is not in any group.')
-          // Native invite card (ChatGPT recheck 2026-11-26): if the
-          // broadcast text carries a group/channel invite link, build
-          // the native card ONCE and relay it to every group before
-          // the tagged text — a plain text link shows no preview.
-          let card = null
-          let cardKind = null
-          const gMatch = text.match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/)
-          const cMatch = text.match(/whatsapp\.com\/channel\/([A-Za-z0-9]+)/)
+          // Link preview (owner order 2026-11-30): NOT the native
+          // invite card — the broadcast message itself must carry the
+          // WhatsApp link preview (thumbnail + title + description),
+          // the way a phone shows it when a link is pasted and held,
+          // like the channel link posts. Built ONCE via the bot's own
+          // lib/linkpreview helper; no preview = plain text fallback.
+          let preview = null
           try {
-            if (gMatch) { card = await buildGroupCard(sock, gMatch[1]); cardKind = 'group' }
-            else if (cMatch) { card = await buildChannelCard(sock, cMatch[1], text); cardKind = 'channel' }
+            const url = findFirstUrl(text)
+            if (url) preview = await fetchLinkPreview(url)
           } catch (e) {
-            console.log('[tsend] card build failed:', shortErr(e))
+            console.log('[tsend] preview build failed:', shortErr(e))
           }
           await ctx.reply(`📣 *Broadcast started* — sending to ${list.length} groups...`)
           let sent = 0
           let failed = 0
           let skipped = 0
-          let cardSent = 0
-          let cardFailed = 0
           let stopped = false
           for (const g of list.slice(0, 300)) {
             // Mentions keep each participant's own identity form (@lid
             // stays @lid, number JID stays) — ChatGPT recheck 2026-11-26.
             const mentions = [...new Set((Array.isArray(g.participants) ? g.participants : []).map((p) => p && p.id).filter((j) => typeof j === 'string' && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid'))))]
             if (!mentions.length) { skipped++; continue }
-            if (card) {
-              try { await relayCard(sock, g.id, card); cardSent++ } catch (e) { cardFailed++ }
-            }
             try {
-              await sock.sendMessage(g.id, { text, mentions })
+              await sock.sendMessage(g.id, { text, mentions, ...(preview ? { linkPreview: preview } : {}) })
               sent++
             } catch (e) {
               failed++
@@ -520,7 +513,7 @@ module.exports = {
           // Honest report (NO FAKE rule): "sent" = the server accepted
           // the send, nothing more.
           let report = `📣 *Broadcast Report*\n\n✅ Sent: ${sent} groups\n❌ Failed: ${failed}\n⏭️ Skipped (empty member list): ${skipped}`
-          if (cardKind) report += `\n🪧 Link card (${cardKind}): sent ${cardSent}, failed ${cardFailed}`
+          if (findFirstUrl(text)) report += preview ? '\n🔗 Link preview: attached' : '\n🔗 Link preview: could not be built — sent as plain text'
           if (stopped) report += '\n🛑 Stopped early on a rate limit signal.'
           await ctx.reply(report)
         } finally {
