@@ -1553,9 +1553,14 @@ async function xmdPair(number, res = null, mode = 'code') {
                     const fac = require("./lib/xmd-adapter").getFacade(botNumber);
                     await fac.load();
                     const sp = fac.settings && fac.settings.prefix;
-                    if (typeof sp === "string" && sp.length >= 1 && sp.length <= 3) cmdPrefix = sp;
+                    // Any string up to 10 chars is a valid prefix —
+                    // INCLUDING '' (".setprefix null": no prefix at
+                    // all, commands run bare — owner spec 2026-11-30).
+                    // Only a missing/non-string value falls back to
+                    // the static default.
+                    if (typeof sp === "string" && sp.length <= 10) cmdPrefix = sp;
                 } catch {}
-                const isCmd = body.startsWith(cmdPrefix);
+                const isCmd = cmdPrefix === "" ? !!body.trim() : body.startsWith(cmdPrefix);
 
                 if (!mek.message?.reactionMessage && config.CUSTOM_REACT === "true") {
                     const reactions = (config.CUSTOM_REACT_EMOJIS || "🥲,😂,👍🏻,🙂,😔").split(",");
@@ -1679,7 +1684,10 @@ async function xmdPair(number, res = null, mode = 'code') {
                         // groups or loops with other bots. 30s per-chat
                         // rate limit. A bare prefix with no command name
                         // stays silent (owner order 2026-11-26).
-                        if (config.SEND_UNKNOWN_COMMAND === "true" && cmdName && (!isGroup || isOwner)) {
+                        // No-prefix mode (cmdPrefix === ""): unknown
+                        // first words are ordinary chat, NEVER a
+                        // not-found box — only real command names run.
+                        if (config.SEND_UNKNOWN_COMMAND === "true" && cmdPrefix && cmdName && (!isGroup || isOwner)) {
                             const nfNow = Date.now();
                             if (!notFoundLast.has(from) || nfNow - notFoundLast.get(from) > 30000) {
                                 notFoundLast.set(from, nfNow);

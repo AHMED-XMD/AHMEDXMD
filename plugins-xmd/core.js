@@ -172,7 +172,7 @@ function menuList(ctx) {
 function buildMenu(ctx, onlyCat) {
   const list = menuList(ctx).filter((r) => r.pattern !== 'menu' && r.pattern !== 'allmenu')
   const s = ctx.session.settings
-  const prefix = s.prefix || '.'
+  const prefix = typeof s.prefix === 'string' ? s.prefix : '.'
   const upSec = Math.max(
     0,
     Math.floor((Date.now() - (ctx.session.startedAt || Date.now())) / 1000)
@@ -199,7 +199,7 @@ function buildMenu(ctx, onlyCat) {
       '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
       `│ 👤 *User:* ${ctx.pushName}`,
       `│ 📱 *Bot No:* ${ctx.session.number}`,
-      `│ 📍 *Prefix:* \` ${prefix} \``,
+      `│ 📍 *Prefix:* \` ${prefix === '' ? 'none' : prefix} \``,
       `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
       `│ ⏳ *Uptime:* ${uptimeStr}`,
       `│ 📅 *Date:* ${dateStr}`,
@@ -237,7 +237,7 @@ function buildMenu(ctx, onlyCat) {
 function buildMenuCaption(ctx) {
   const list = menuList(ctx)
   const s = ctx.session.settings
-  const prefix = s.prefix || '.'
+  const prefix = typeof s.prefix === 'string' ? s.prefix : '.'
   const upSec = Math.max(
     0,
     Math.floor((Date.now() - (ctx.session.startedAt || Date.now())) / 1000)
@@ -292,7 +292,7 @@ function cleanDesc(d) {
 function buildList(ctx) {
   const list = menuList(ctx)
   const s = ctx.session.settings
-  const prefix = s.prefix || '.'
+  const prefix = typeof s.prefix === 'string' ? s.prefix : '.'
   const title = `✨ ${boldSans((s.botName || 'AHMED XMD').toUpperCase())} ✨`
   const titleLen = [...title].length
   const bannerMid =

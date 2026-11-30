@@ -106,17 +106,32 @@ module.exports = {
     {
       pattern: 'setprefix',
       fromMe: true,
-      desc: 'set your command prefix, e.g. .setprefix !',
-      usage: '.setprefix <1-3 symbol chars> — e.g. .setprefix !',
+      desc: 'set your command prefix — anything you like, or null for no prefix (owner)',
+      usage: '.setprefix <prefix> — name, number or symbols; .setprefix null = no prefix',
       type: 'owner',
       handler: async (sock, msg, args, ctx) => {
+        // Owner spec 2026-11-30: ANY prefix the user wants (name,
+        // number, 4-5 symbols — no symbol-only/length-3 limit), and
+        // ".setprefix null" removes the prefix entirely so commands
+        // run bare (ping, alive, menu).
         const p = (args || '').trim()
-        if (!p || p.length > 3 || /[a-zA-Z0-9\s]/.test(p)) {
-          return ctx.reply('❌ *Use:* .setprefix <1-3 symbol chars>\n◦ *Example:* .setprefix !')
+        const cur = typeof ctx.session.settings.prefix === 'string' ? ctx.session.settings.prefix : '.'
+        if (!p) {
+          return ctx.reply(
+            `\u{1F524} Your prefix is currently *${cur === '' ? 'none \u2014 commands run bare' : cur}*\n\u25E6 *Change:* .setprefix <anything> \u2014 e.g. .setprefix ! or .setprefix ahmed\n\u25E6 *Remove:* .setprefix null`
+          )
+        }
+        if (p.toLowerCase() === 'null') {
+          ctx.session.settings.prefix = ''
+          ctx.saveSettings()
+          return ctx.reply('\u2705 *Prefix removed* \u2014 commands now work without any prefix.\n\u25E6 *Example:* menu, ping, alive\n\u25E6 *Bring it back:* type `setprefix .` (bare, no prefix)')
+        }
+        if (p.length > 10 || /\s/.test(p)) {
+          return ctx.reply('\u274C Prefix must be 1-10 characters with no spaces.\n\u25E6 *Example:* .setprefix ! / .setprefix ahmed / .setprefix null')
         }
         ctx.session.settings.prefix = p
         ctx.saveSettings()
-        await ctx.reply(`✅ Your prefix is now *${p}*\n◦ *Example:* ${p}menu`)
+        await ctx.reply(`\u2705 Your prefix is now *${p}*\n\u25E6 *Example:* ${p}menu`)
       },
     },
     {
