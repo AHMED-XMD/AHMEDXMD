@@ -231,7 +231,7 @@ module.exports = {
         // the fromMe gate, but managing the sudo list itself is
         // reserved for the paired number — this second check is the
         // real one for this command.
-        if (!ctx.fromMe) return ctx.reply('⛔ Owner only command.')
+        if (!ctx.fromMe) return ctx.reply('🔒 This command is for the bot owner only.')
         const num = await resolveSudoTarget(sock, ctx, args)
         if (!isPhoneNumber(num)) {
           return ctx.reply('❌ *Use:* .setsudo <number> — or reply to / tag the user')
@@ -253,7 +253,7 @@ module.exports = {
       usage: '.delsudo <number> — or reply to / tag the user',
       type: 'owner',
       handler: async (sock, msg, args, ctx) => {
-        if (!ctx.fromMe) return ctx.reply('⛔ Owner only command.')
+        if (!ctx.fromMe) return ctx.reply('🔒 This command is for the bot owner only.')
         const num = await resolveSudoTarget(sock, ctx, args)
         if (!isPhoneNumber(num)) {
           return ctx.reply('❌ *Use:* .delsudo <number> — or reply to / tag the user')
@@ -275,7 +275,7 @@ module.exports = {
       usage: '.getsudo',
       type: 'owner',
       handler: async (sock, msg, args, ctx) => {
-        if (!ctx.fromMe) return ctx.reply('⛔ Owner only command.')
+        if (!ctx.fromMe) return ctx.reply('🔒 This command is for the bot owner only.')
         const s = ctx.session.settings
         if (!Array.isArray(s.sudo) || !s.sudo.length) {
           return ctx.reply(

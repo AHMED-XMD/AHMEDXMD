@@ -198,7 +198,7 @@ xmd({
 
         // ── Admin only ──
         if (!isAdmins && !isOwner && !isCreator) {
-            return reply(`⛔ Admins only.`);
+            return reply(`🔒 This command is for group admins only.`);
         }
 
         // ── Bot must be admin ──

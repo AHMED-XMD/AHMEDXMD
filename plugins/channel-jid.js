@@ -43,7 +43,7 @@ xmd({
     filename: __filename
 }, async (xmd, mek, m, { from, q, isOwner, isCreator, reply }) => {
     try {
-        if (!isOwner && !isCreator) return reply(`⛔ Owner only command.`);
+        if (!isOwner && !isCreator) return reply(`🔒 This command is for the bot owner only.`);
 
         if (!q) return reply(`Usage: .chr https://whatsapp.com/channel/xxxxx/yyyy hello`);
 

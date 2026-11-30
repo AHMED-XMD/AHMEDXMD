@@ -298,7 +298,7 @@ async (xmd, mek, m, { from, reply, text, isOwner, isCreator }) => {
     try {
         // 👑 Only the owner can use
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
         
         const action = (text || '').toLowerCase().trim();

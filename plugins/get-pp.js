@@ -234,7 +234,7 @@ xmd({
 async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, quoted }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         let target = sender;

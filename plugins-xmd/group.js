@@ -30,7 +30,7 @@ async function needGroup(ctx) {
 
 async function needAdmin(ctx, { bot = false } = {}) {
   if (!(await ctx.senderIsAdmin())) {
-    await ctx.reply('⛔ Admins only.')
+    await ctx.reply('🔒 This command is for group admins only.')
     return false
   }
   if (bot && !(await ctx.botIsAdmin())) {

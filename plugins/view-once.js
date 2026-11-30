@@ -265,7 +265,7 @@ xmd({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`⛔ Owner only command.`);
+      return reply(`🔒 This command is for the bot owner only.`);
     }
 
     if (!isReply) {
@@ -315,7 +315,7 @@ xmd({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`⛔ Owner only command.`);
+      return reply(`🔒 This command is for the bot owner only.`);
     }
 
     if (!isReply) {
@@ -350,7 +350,7 @@ xmd({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`⛔ Owner only command.`);
+      return reply(`🔒 This command is for the bot owner only.`);
     }
 
     const keywordsList = positiveKeywords.join(', ');
@@ -394,7 +394,7 @@ xmd({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`⛔ Owner only command.`);
+      return reply(`🔒 This command is for the bot owner only.`);
     }
 
     if (!text) {
@@ -436,7 +436,7 @@ xmd({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`⛔ Owner only command.`);
+      return reply(`🔒 This command is for the bot owner only.`);
     }
 
     if (!text) {

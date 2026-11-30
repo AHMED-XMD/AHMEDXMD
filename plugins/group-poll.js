@@ -29,7 +29,7 @@ xmd({
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
 
         if (!text) {
             return reply(`Usage: .poll question;option1,option2,option3...\n\nExample: .poll Best Color?;Red,Blue,Green 💕`);

@@ -52,7 +52,7 @@ xmd({
     try {
         // 👑 Only Owner can use
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         // ── Check if replying ──
@@ -189,7 +189,7 @@ xmd({
 }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         if (!isReply || !quoted) {

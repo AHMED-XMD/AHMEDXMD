@@ -138,7 +138,7 @@ xmd({
 }, async (xmd, mek, m, { from, args, reply, isAdmins, isOwner, isCreator }) => {
     try {
         if (!isAdmins && !isOwner && !isCreator) {
-            return reply(`⛔ Admins only.`);
+            return reply(`🔒 This command is for group admins only.`);
         }
 
         const sub = (args[0] || '').toLowerCase();

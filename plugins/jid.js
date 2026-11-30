@@ -19,7 +19,7 @@ xmd({
 }, async (xmd, mek, m, { from, isGroup, isOwner, isCreator, reply, sender }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         if (isGroup) {

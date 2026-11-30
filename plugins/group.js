@@ -69,7 +69,7 @@ xmd({
 }) => {
   try {
     if (!isGroup) return reply("This command only works in groups!");
-    if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -152,7 +152,7 @@ xmd({
 }) => {
   try {
     if (!isGroup) return reply("This command only works in groups!");
-    if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -212,7 +212,7 @@ xmd({
 }) => {
   try {
     if (!isGroup) return reply("This command only works in groups!");
-    if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -268,7 +268,7 @@ xmd({
 }) => {
   try {
     if (!isGroup) return reply("This command only works in groups!");
-    if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
 
     try {
       const groupMetadata = await xmd.groupMetadata(from);
@@ -322,7 +322,7 @@ xmd({
 }) => {
   try {
     if (!isGroup) return reply("This command only works in groups!");
-    if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
     if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -504,7 +504,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
+        if (!isOwner && !isCreator) return reply("🔒 This command is for the bot owner only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         const allParticipants = groupMetadata.participants || [];
@@ -558,7 +558,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
+        if (!isOwner && !isCreator) return reply("🔒 This command is for the bot owner only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         const botOwner = xmd.user.id.split(":")[0];
@@ -617,7 +617,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
+        if (!isOwner && !isCreator) return reply("🔒 This command is for the bot owner only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         const botOwner = xmd.user.id.split(":")[0];
@@ -678,7 +678,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         await xmd.groupRevokeInvite(from);
@@ -713,7 +713,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isOwner && !isCreator) return reply("⛔ Owner only command.");
+        if (!isOwner && !isCreator) return reply("🔒 This command is for the bot owner only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         if (!q) return reply("Please provide a country code.\nExample: .out 92");
@@ -763,7 +763,7 @@ xmd({
 }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         if (!text) {
@@ -819,7 +819,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         await xmd.groupSettingUpdate(from, "announcement");
@@ -858,7 +858,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         await xmd.groupSettingUpdate(from, "not_announcement");
@@ -897,7 +897,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         await xmd.groupSettingUpdate(from, "locked");
@@ -931,7 +931,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         await xmd.groupSettingUpdate(from, "unlocked");
@@ -964,7 +964,7 @@ xmd({
 }) => {
     try {
         if (!isGroup) return reply("This feature is only for groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         const inviteCode = await xmd.groupInviteCode(from);
@@ -1003,7 +1003,7 @@ async (xmd, mek, m, {
         }
 
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         await reply("👋 Leaving group...\nGoodbye everyone!");
@@ -1037,7 +1037,7 @@ xmd({
     try {
         // Only allow the creator/owner to use the command
         if (!isOwner && !isCreator) {
-            return reply(`⛔ Owner only command.`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         // If there's no input, check if the message is a reply with a link
@@ -1092,7 +1092,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply(`This command only works in groups!`);
-        if (!isAdmins && !isOwner && !isCreator) return reply(`⛔ Admins only.`);
+        if (!isAdmins && !isOwner && !isCreator) return reply(`🔒 This command is for group admins only.`);
         if (!isBotAdmins) return reply(`I need admin rights to fetch group details!`);
 
         let ppUrl;
@@ -1156,7 +1156,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
         if (!q) return reply("Please provide a new group name!");
 
@@ -1192,7 +1192,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
         if (!q) return reply("Please provide a new group description!");
 
@@ -1233,7 +1233,7 @@ async (xmd, mek, m, {
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("⛔ Admins only.");
+            return reply("🔒 This command is for group admins only.");
         }
         if (!isBotAdmins) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1289,7 +1289,7 @@ async (xmd, mek, m, {
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("⛔ Admins only.");
+            return reply("🔒 This command is for group admins only.");
         }
         if (!isBotAdmins) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1343,7 +1343,7 @@ async (xmd, mek, m, {
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("⛔ Admins only.");
+            return reply("🔒 This command is for group admins only.");
         }
         if (!isBotAdmins) {
             await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1391,7 +1391,7 @@ async (xmd, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("⛔ Admins only.");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
         if (!isBotAdmins) return reply("Please make me admin first! 👑");
 
         await xmd.groupSettingUpdate(from, "unlocked");
