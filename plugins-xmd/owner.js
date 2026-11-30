@@ -306,23 +306,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'setbio',
-      fromMe: true,
-      desc: 'set the bot about text (owner)',
-      usage: '.setbio <text>',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        const text = (args || '').trim()
-        if (!text) return ctx.reply('❌ *Use:* .setbio <text>')
-        try {
-          await sock.updateProfileStatus(text)
-        } catch {
-          return ctx.reply('❌ Could not update the about text. Please try again.')
-        }
-        await ctx.reply('✅ *About updated*')
-      },
-    },
-    {
       pattern: 'setstatus',
       fromMe: true,
       desc: 'post a WhatsApp status on the bot account (owner)',
