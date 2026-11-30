@@ -102,7 +102,7 @@ const MENU_CATEGORY_OVERRIDES = {
   delnote: 'notes', delschedule: 'notes', getschedule: 'notes',
   note: 'notes', notes: 'notes', remind: 'notes', setschedule: 'notes',
   // general / tools fix-ups
-  runtime: 'general', online: 'general', connect: 'general', jid: 'general',
+  runtime: 'general', online: 'general', connect: 'general', jid: 'general', getjid: 'general',
   getpp: 'tools', allpp: 'tools', savepp: 'tools',
 }
 function canonType(pattern, type) {

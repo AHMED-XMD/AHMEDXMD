@@ -692,10 +692,33 @@ module.exports = {
     {
       pattern: 'jid',
       fromMe: false,
-      desc: 'show chat / your JID',
+      desc: 'show JID — reply to a message for that user, else this chat',
       type: 'tools',
       handler: async (sock, msg, args, ctx) => {
-        await ctx.reply(`┌─── ❖ *𝐉𝐈𝐃* ❖ ───┐\n│ 💬 *Chat JID:* ${ctx.jid}\n│ 👤 *Your JID:* ${ctx.sender}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        const q = ctx.quoted()
+        const qp = q && q.key ? q.key.participant || q.key.remoteJid : null
+        if (qp) {
+          return ctx.reply(`┌──── *ᴊɪᴅ* ────┐\n│ 👤 *User JID:* ${qp}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        }
+        await ctx.reply(`┌──── *ᴊɪᴅ* ────┐\n│ 💬 *Chat JID:* ${ctx.jid}\n│ 👤 *Your JID:* ${ctx.sender}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+      },
+    },
+    {
+      pattern: 'getjid',
+      fromMe: false,
+      desc: 'list every group member JID',
+      type: 'tools',
+      handler: async (sock, msg, args, ctx) => {
+        if (!ctx.isGroup) return ctx.reply('❌ Group command — use it in a group.')
+        const meta =
+          (await sock.groupMetadata(ctx.jid).catch(() => null)) ||
+          (await ctx.getGroupMeta().catch(() => null))
+        const parts = (meta && meta.participants) || []
+        if (!parts.length) return ctx.reply('❌ Could not load group members.')
+        const lines = parts.map((p, i) => `│ ${i + 1}. ${p.phoneNumber || p.id}`)
+        await ctx.reply(
+          `┌──── *ɢʀᴏᴜᴘ ᴊɪᴅs* ────┐\n│ 👥 *Members:* ${parts.length}\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        )
       },
     },
     {
