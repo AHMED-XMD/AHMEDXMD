@@ -175,52 +175,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'ban',
-      fromMe: true,
-      desc: 'ban a user — the bot ignores their commands (owner)',
-      usage: '.ban — reply to or tag the user to ban',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        const targets = ctx.mentionedJids()
-        if (!targets.length) return ctx.reply('❌ *Use:* .ban — reply to or tag the user to ban.')
-        const target = targets[0]
-        if (digits(target) === digits(ctx.session.number)) {
-          return ctx.reply('❌ You cannot ban yourself.')
-        }
-        const s = ctx.session.settings
-        if (!Array.isArray(s.banned)) s.banned = []
-        if (s.banned.some((b) => digits(b) === digits(target))) {
-          return ctx.reply(`⚠️ @${digits(target)} is already banned.`, { mentions: [target] })
-        }
-        s.banned.push(target)
-        ctx.saveSettings()
-        await ctx.reply(`🚫 @${digits(target)} banned — I will ignore their commands.`, {
-          mentions: [target],
-        })
-      },
-    },
-    {
-      pattern: 'unban',
-      fromMe: true,
-      desc: 'unban a user (owner)',
-      usage: '.unban — reply to or tag the user to unban',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        const targets = ctx.mentionedJids()
-        if (!targets.length) return ctx.reply('❌ *Use:* .unban — reply to or tag the user to unban.')
-        const target = targets[0]
-        const s = ctx.session.settings
-        if (!Array.isArray(s.banned)) s.banned = []
-        const before = s.banned.length
-        s.banned = s.banned.filter((b) => digits(b) !== digits(target))
-        if (s.banned.length === before) {
-          return ctx.reply(`⚠️ @${digits(target)} is not banned.`, { mentions: [target] })
-        }
-        ctx.saveSettings()
-        await ctx.reply(`✅ @${digits(target)} unbanned.`, { mentions: [target] })
-      },
-    },
-    {
       pattern: 'setsudo',
       fromMe: true,
       desc: 'give a number owner-level access to this bot (owner)',
