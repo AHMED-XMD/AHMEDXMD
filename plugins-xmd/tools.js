@@ -700,7 +700,7 @@ module.exports = {
         if (qp) {
           return ctx.reply(`┌──── *ᴊɪᴅ* ────┐\n│ 👤 *User JID:* ${qp}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
         }
-        await ctx.reply(`┌──── *ᴊɪᴅ* ────┐\n│ 💬 *Chat JID:* ${ctx.jid}\n│ 👤 *Your JID:* ${ctx.sender}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        await ctx.reply(`┌──── *ᴊɪᴅ* ────┐\n│ 💬 *Chat JID:* ${ctx.jid}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       },
     },
     {
