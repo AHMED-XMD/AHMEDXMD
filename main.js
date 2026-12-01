@@ -923,16 +923,19 @@ async function xmdPair(number, res = null, mode = 'code') {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            // Browser tuple = test build's proven config (2026-12-01):
-            // ['Mac OS', 'Android', '13'] on EVERY socket (fresh pair,
-            // QR pair, reconnect). The old fresh-pairing Safari split
-            // silently stopped receiving QR codes from WhatsApp
-            // (attempts stuck at qr_pending fleet-wide, while the
-            // test build's Android tuple got QRs instantly) — and
-            // the Android class is what makes WhatsApp deliver
-            // view-once media to the bot (.vv). companionMode stays
-            // OFF unless pairMode opts in: the tuple alone is safe.
-            browser: ['Mac OS', 'Android', '13'],
+            // Browser tuple follows REGISTRATION state (owner's
+            // rule, restored 2026-12-01): a FRESH pairing must claim
+            // the WEB class (Safari) or WhatsApp treats the companion
+            // as another phone and the link dies on its "check both
+            // devices" screen (owner hit this live when every socket
+            // used the Android tuple). An ALREADY-REGISTERED session
+            // reconnects claiming the Android class — that is what
+            // makes WhatsApp deliver view-once media (.vv). The
+            // registration itself never changes; only the class
+            // claimed in each connection's payload.
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
+                ? ['Mac OS', 'Android', '13']
+                : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2037,7 +2040,9 @@ async function startQrPair(attemptId, reqNumber) {
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Android', '13'],
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
+                ? ['Mac OS', 'Android', '13']
+                : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2781,7 +2786,9 @@ router.get('/force-code', async (req, res) => {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Android', '13'],
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
+                ? ['Mac OS', 'Android', '13']
+                : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
