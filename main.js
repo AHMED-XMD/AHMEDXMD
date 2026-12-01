@@ -1995,6 +1995,99 @@ global.__xmdPair = xmdPair;
 // 🚀 API ROUTES
 // ============================================
 
+// ---- Pair-site pool proxy (2026-12-01, Ahmed's order) ----
+// xmd.ahmedxmd.com is served by THIS app (ahmedxmd-final), and its
+// page calls this app's own pairing endpoints — so every pair-site
+// pairing used to run on final itself, the app WhatsApp throttles
+// hardest (it absorbs the pair site's whole public traffic). When
+// PAIR_PROXY=1 (set on final ONLY), the pair page's endpoints are
+// proxied to a pool host instead: the claim, the pairing socket and
+// the session all live on that host; final only passes the paper.
+// A number already owned by final is still served locally, and any
+// proxy trouble falls back to local handling. Host URLs mirror the
+// website's fallback list — refresh BOTH after any fleet incident
+// (recreated apps get new URL suffixes).
+const PAIR_PROXY_HOSTS = [
+    { app: 'ahmedxmd-host-1', url: 'https://ahmedxmd-host-1-4cfd3bebf47e.herokuapp.com' },
+    { app: 'ahmedxmd-host-2', url: 'https://ahmedxmd-host-2-d65ba08f8305.herokuapp.com' },
+    { app: 'ahmedxmd-host-3', url: 'https://ahmedxmd-host-3-ebf10b7ec53b.herokuapp.com' },
+    { app: 'ahmedxmd-host-4', url: 'https://ahmedxmd-host-4-e56eef90affc.herokuapp.com' },
+    { app: 'ahmedxmd-host-5', url: 'https://ahmedxmd-host-5-e60db9b3d1de.herokuapp.com' },
+    { app: 'ahmedxmd-host-6', url: 'https://ahmedxmd-host-6-d5dc1ea95007.herokuapp.com' },
+    { app: 'ahmedxmd-host-7', url: 'https://ahmedxmd-host-7-4599d2770f8f.herokuapp.com' },
+    { app: 'ahmedxmd-host-8', url: 'https://ahmedxmd-host-8-e7bd658f9679.herokuapp.com' },
+    { app: 'ahmedxmd-host-9', url: 'https://ahmedxmd-host-9-6d0c21e6cf4c.herokuapp.com' },
+    { app: 'ahmedxmd-host-10', url: 'https://ahmedxmd-host-10-2522dbf03bbb.herokuapp.com' },
+    { app: 'ahmedxmd-host-11', url: 'https://ahmedxmd-host-11-b537b90eb8fa.herokuapp.com' },
+    { app: 'ahmedxmd-host-12', url: 'https://ahmedxmd-host-12-67e749a40025.herokuapp.com' },
+    { app: 'ahmedxmd-host-13', url: 'https://ahmedxmd-host-13-36700a3f3eaf.herokuapp.com' },
+    { app: 'ahmedxmd-host-14', url: 'https://ahmedxmd-host-14-c900d03a7b83.herokuapp.com' },
+    { app: 'ahmedxmd-host-15', url: 'https://ahmedxmd-host-15-0b7dfb259e45.herokuapp.com' },
+    { app: 'ahmedxmd-host-16', url: 'https://ahmedxmd-host-16-d9794da38916.herokuapp.com' },
+    { app: 'ahmedxmd-host-17', url: 'https://ahmedxmd-host-17-7f976f9c9a43.herokuapp.com' },
+    { app: 'ahmedxmd-host-18', url: 'https://ahmedxmd-host-18-6a37e1bda02f.herokuapp.com' },
+    { app: 'ahmedxmd-host-19', url: 'https://ahmedxmd-host-19-6e1d41bb6a8e.herokuapp.com' },
+];
+const pairProxyByNumber = new Map();
+const pairProxyByAttempt = new Map();
+let pairProxyPickCache = null;
+async function pairProxyPickHost() {
+    if (pairProxyPickCache && Date.now() - pairProxyPickCache.at < 15000) return pairProxyPickCache.host;
+    const loads = await Promise.all(PAIR_PROXY_HOSTS.map(async (h) => {
+        try {
+            const r = await axios.get(h.url + '/active', { timeout: 2500 });
+            return { h, count: (r.data && typeof r.data.count === 'number') ? r.data.count : 999 };
+        } catch (e) { return { h, count: 999 }; }
+    }));
+    loads.sort((a, b) => a.count - b.count);
+    const host = loads[0].count >= 999 ? PAIR_PROXY_HOSTS[0] : loads[0].h;
+    pairProxyPickCache = { host, at: Date.now() };
+    return host;
+}
+const PAIR_PROXY_PATHS = new Set(['/qr-start', '/code-for-qr', '/pair-status', '/qr-new', '/qr-status', '/qr-img']);
+router.use(async (req, res, next) => {
+    if (process.env.PAIR_PROXY !== '1') return next();
+    if (req.method !== 'GET' || !PAIR_PROXY_PATHS.has(req.path)) return next();
+    try {
+        let host = null;
+        const number = String(req.query.number || '').replace(/[^0-9]/g, '');
+        if (req.path === '/qr-status' || req.path === '/qr-img') {
+            host = pairProxyByAttempt.get(String(req.query.id || '')) || null;
+            if (!host) return next();
+        } else if (number) {
+            const owner = await getSessionHost(number).catch(() => null);
+            if (owner && owner === HOST_ID) return next();
+            if (owner) host = PAIR_PROXY_HOSTS.find((h) => h.app === owner) || null;
+            if (!host) host = pairProxyByNumber.get(number) || null;
+            if (!host) {
+                host = await pairProxyPickHost();
+                pairProxyByNumber.set(number, host);
+                if (pairProxyByNumber.size > 500) pairProxyByNumber.clear();
+            }
+        } else {
+            host = await pairProxyPickHost();
+        }
+        const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+        const r = await axios.get(host.url + req.path + qs, {
+            timeout: 28000, responseType: 'arraybuffer', validateStatus: () => true,
+        });
+        if (req.path === '/qr-new' && r.status === 200) {
+            try {
+                const d = JSON.parse(Buffer.from(r.data).toString('utf8'));
+                if (d && d.id) {
+                    pairProxyByAttempt.set(String(d.id), host);
+                    if (number) pairProxyByNumber.set(number, host);
+                    if (pairProxyByAttempt.size > 500) pairProxyByAttempt.clear();
+                }
+            } catch (e) {}
+        }
+        const ct = (r.headers && r.headers['content-type']) || 'application/json';
+        res.status(r.status).set('Content-Type', ct).send(Buffer.from(r.data));
+    } catch (e) {
+        return next();
+    }
+});
+
 router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
 
 // The pair page's share thumbnail: the current AHMED XMD banner.
