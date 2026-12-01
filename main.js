@@ -923,17 +923,16 @@ async function xmdPair(number, res = null, mode = 'code') {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            // Device-class split (owner's fix, proven live on the
-            // test build 2026-11-30): a FRESH pairing must present
-            // as a web-class companion or WhatsApp refuses to link
-            // it at all; an ALREADY-REGISTERED session reconnects
-            // claiming the Android class, which is what makes
-            // WhatsApp deliver view-once media to the bot (.vv).
-            // The registration itself never changes — only the
-            // class claimed in each connection's payload.
-            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
-                ? ['Mac OS', 'Android', '13']
-                : ['Mac OS', 'Safari', '10.15.7'],
+            // Browser tuple = test build's proven config (2026-12-01):
+            // ['Mac OS', 'Android', '13'] on EVERY socket (fresh pair,
+            // QR pair, reconnect). The old fresh-pairing Safari split
+            // silently stopped receiving QR codes from WhatsApp
+            // (attempts stuck at qr_pending fleet-wide, while the
+            // test build's Android tuple got QRs instantly) — and
+            // the Android class is what makes WhatsApp deliver
+            // view-once media to the bot (.vv). companionMode stays
+            // OFF unless pairMode opts in: the tuple alone is safe.
+            browser: ['Mac OS', 'Android', '13'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2038,7 +2037,7 @@ async function startQrPair(attemptId, reqNumber) {
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Safari', '10.15.7'],
+            browser: ['Mac OS', 'Android', '13'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2782,7 +2781,7 @@ router.get('/force-code', async (req, res) => {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Safari', '10.15.7'],
+            browser: ['Mac OS', 'Android', '13'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
