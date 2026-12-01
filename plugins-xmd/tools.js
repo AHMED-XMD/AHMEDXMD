@@ -106,6 +106,12 @@ const VV_EXPIRED_BOX = '⏰ *View-Once Expired*\nThis view-once has expired and 
 // Shared view-once opener behind .vv (and its aliases) and .vv2.
 // Works from the STORED original / arrival-captured copy only —
 // never a substitute. Sets ctx._vvSent when a copy goes out.
+// Branding on opened view-once media (owner order 2026-12-02:
+// restored — the opened photo/video carries the AHMED XMD mark
+// in its caption).
+const VV_BRAND = '✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨'
+const vvCaption = (cap) => (cap ? `${cap}\n\n${VV_BRAND}` : VV_BRAND)
+
 const vvOpen = safe(async (sock, msg, args, ctx) => {
         const q = ctx.quoted()
         if (!q) return ctx.reply('❌ Reply to a *view-once* message with .vv')
@@ -193,7 +199,7 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
             if (row?.buffer?.length) saved = row
           }
           if (saved?.buffer?.length) {
-            const cap = saved.caption || undefined
+            const cap = saved.kind === 'audio' ? undefined : vvCaption(saved.caption || '')
             if (saved.kind === 'image') {
               await sock.sendMessage(dest, { image: saved.buffer, caption: cap }, sendOpts)
             } else if (saved.kind === 'video') {
@@ -218,6 +224,7 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
         try {
           const inner = { ...innerMsg }
           delete inner.viewOnce
+          if (innerType === 'imageMessage' || innerType === 'videoMessage') inner.caption = vvCaption(inner.caption || '')
           const waMsg = generateWAMessageFromContent(dest, { [innerType]: inner }, {
             userJid: sock.user?.id,
             quoted: dest === ctx.jid ? msg : undefined,
@@ -248,7 +255,7 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
         }
         ctx._vvSent = true; vlog(true, 'downloaded')
 
-        const caption = innerMsg?.caption || undefined
+        const caption = vvCaption(innerMsg?.caption || '')
         if (innerType === 'imageMessage') {
           await sock.sendMessage(dest, { image: buf, caption }, sendOpts)
         } else if (innerType === 'videoMessage') {
