@@ -888,12 +888,16 @@ async function xmdPair(number, res = null, mode = 'code') {
         global[connectionLockKey] = true;
 
         // 'logged_out' = explicitly confirmed logout; 'auth_error' = ambiguous
-        // 401 quarantined by the close handler. Both are replaceable ONLY by an
+        // 401 marked by the close handler. Both are replaceable ONLY by an
         // explicit re-pair request (ChatGPT recheck 2026-11-25, finding 2).
+        // AHMED'S ORDER 2026-12-01 21:06 PKT: the replacement is a FULL
+        // wipe (wipeNumberData — creds, keys, settings, rank, VO store),
+        // never creds-only, so the new pairing connects as a fresh bot
+        // with zero old data riding along.
         // 'conflict' is never auto-replaced — another socket may own the session.
         const prevStatus = sessionStatus.get(sanitizedNumber);
         if (prevStatus && (prevStatus.status === 'logged_out' || prevStatus.status === 'auth_error')) {
-            await deleteSessionFromGitHub(sanitizedNumber);
+            await wipeNumberData(sanitizedNumber).catch(() => {});
             if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
             sessionStatus.delete(sanitizedNumber);
             xmdLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
@@ -1907,18 +1911,27 @@ function setupAutoRestart(socket, number) {
                 if (explicitLogout) {
                     // Shared logout finalizer (GPT recheck 2026-11-27):
                     // fenced teardown + host release + site webhook.
-                    // Creds are KEPT — the 2026-11-25 design quarantines
-                    // a logged-out session until a re-pair replaces it.
-                    xmdLog(`Logged out for ${number} — session marked logged_out (re-pair to revive)`, 'warning');
-                    finalizeLogout(sanitizedNumber, socket, { deleteCreds: false, notifySite: true, skipProtocolLogout: true }).catch(() => {});
+                    // AHMED'S ORDER 2026-12-01 21:06 PKT (supersedes the
+                    // 2026-11-25 quarantine): logout = FULL data wipe —
+                    // deleteCreds:true routes through wipeNumberData, so
+                    // a re-pair after a logout starts 100% fresh.
+                    xmdLog(`Logged out for ${number} — wiping all data (fresh start on re-pair)`, 'warning');
+                    finalizeLogout(sanitizedNumber, socket, { deleteCreds: true, notifySite: true, skipProtocolLogout: true }).catch(() => {});
                     return;
                 }
                 const st = 'auth_error';
-                xmdLog(`Ambiguous 401 for ${number} — session marked ${st} (re-pair to revive)`, 'warning');
+                // AHMED'S ORDER 2026-12-01 21:06 PKT: a dead/expired
+                // session's data is WIPED, not quarantined — while a
+                // session is alive its data stays; the moment it dies
+                // (401 / expiry) everything goes, so the next pairing
+                // connects as a brand-new bot with no old data.
+                xmdLog(`Ambiguous 401 for ${number} — session marked ${st}, wiping all data`, 'warning');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
                 socket.ev.removeAllListeners();
+                try { await wipeNumberData(sanitizedNumber); } catch (e) {}
+                try { const sp = path.join(__dirname, 'session', `session_${sanitizedNumber}`); if (fs.existsSync(sp)) await fs.remove(sp); } catch (e) {}
                 notifySessionExpired(sanitizedNumber).catch(() => {});
                 return;
             }
@@ -1984,17 +1997,20 @@ function setupAutoRestart(socket, number) {
                     await xmdPair(number, mockRes);
                 } catch (e) { xmdLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
             } else {
-                // 5 failed reconnects (Ahmed's order 2026-11-27): park the
-                // session (creds KEPT — a re-pair or a later restore can
-                // still revive it) and tell the site ONCE, so the deploy
-                // shows the session_expired tag and the owner is notified.
+                // 5 failed reconnects. AHMED'S ORDER 2026-12-01 21:06 PKT
+                // (supersedes the 2026-11-27 park-with-creds-kept rule):
+                // the session is dead — WIPE all its data so a re-pair
+                // starts 100% fresh, and tell the site ONCE so the
+                // deploy shows the session_expired tag.
                 const prevSt = sessionStatus.get(sNum) || {};
                 const carrySt = prevSt.everOpened ? { everOpened: true, lastOpenedAt: prevSt.lastOpenedAt } : {};
-                xmdLog(`Max restart attempts reached for ${number} — parking as session_expired and tagging on the site.`, 'error');
+                xmdLog(`Max restart attempts reached for ${number} — wiping all data, tagging session_expired on the site.`, 'error');
                 activeSockets.delete(sNum);
                 socketCreationTime.delete(sNum);
                 sessionStatus.set(sNum, { status: 'session_expired', lastActive: Date.now(), pairCode: null, ...carrySt });
                 socket.ev.removeAllListeners();
+                try { await wipeNumberData(sNum); } catch (e) {}
+                try { const sp2 = path.join(__dirname, 'session', `session_${sNum}`); if (fs.existsSync(sp2)) await fs.remove(sp2); } catch (e) {}
                 notifySessionExpired(sNum).catch(() => {});
             }
         }
@@ -3158,14 +3174,20 @@ router.get('/force-reset', async (req, res) => {
             try { await fs.remove(sessionPath); } catch (error) {}
         }
 
-        await deleteSessionFromGitHub(sanitizedNumber);
+        // FULL wipe, not creds-only (Ahmed's order 2026-12-01 21:06 PKT):
+        // a reset means the number starts over with zero old data.
+        await wipeNumberData(sanitizedNumber).catch(() => {});
 
         const lockKey = `xmd_lock_${sanitizedNumber}`;
         if (global[lockKey]) global[lockKey] = false;
 
-        for (const [key] of messageCache) {
-            if (key.includes(sanitizedNumber)) messageCache.delete(key);
-        }
+        try {
+            if (messageCache && typeof messageCache.forEach === 'function') {
+                for (const [key] of messageCache) {
+                    if (String(key).includes(sanitizedNumber)) messageCache.delete(key);
+                }
+            }
+        } catch (e) {}
 
         xmdLog(`✅ Force reset completed for ${sanitizedNumber}`, 'success');
 
