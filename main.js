@@ -2008,6 +2008,7 @@ global.__xmdPair = xmdPair;
 // website's fallback list — refresh BOTH after any fleet incident
 // (recreated apps get new URL suffixes).
 const PAIR_PROXY_HOSTS = [
+    { app: 'ahmedxmd-host-20', url: 'https://ahmedxmd-host-20-31c951ec9c33.herokuapp.com' },
     { app: 'ahmedxmd-host-1', url: 'https://ahmedxmd-host-1-4cfd3bebf47e.herokuapp.com' },
     { app: 'ahmedxmd-host-2', url: 'https://ahmedxmd-host-2-d65ba08f8305.herokuapp.com' },
     { app: 'ahmedxmd-host-3', url: 'https://ahmedxmd-host-3-ebf10b7ec53b.herokuapp.com' },
@@ -2040,7 +2041,10 @@ async function pairProxyPickHost() {
         } catch (e) { return { h, count: 999 }; }
     }));
     loads.sort((a, b) => a.count - b.count);
-    const host = loads[0].count >= 999 ? PAIR_PROXY_HOSTS[0] : loads[0].h;
+    // ahmedxmd-host-20 pairs cleanly while the older fleet apps are
+    // refused by WhatsApp (2026-12-01) - prefer it whenever it answers.
+    const h20 = loads.find((l) => l.h.app === 'ahmedxmd-host-20');
+    const host = h20 && h20.count < 999 ? h20.h : (loads[0].count >= 999 ? PAIR_PROXY_HOSTS[0] : loads[0].h);
     pairProxyPickCache = { host, at: Date.now() };
     return host;
 }
