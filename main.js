@@ -1005,7 +1005,7 @@ async function xmdPair(number, res = null, mode = 'code') {
         // identity (me + account) IS registered — never start a fresh pairing
         // over it, or the server 401s the duplicate pairing socket.
         const isRegistered = !!(conn.authState.creds.registered || (conn.authState.creds.me && conn.authState.creds.account));
-        if (!isRegistered && !pairBudgetOk(sanitizedNumber)) {
+        if (!isRegistered && res && !res.__internal && !pairBudgetOk(sanitizedNumber)) {
             xmdLog(`Pairing budget hit for ${sanitizedNumber} - refusing this attempt (flood guard)`, 'warning');
             if (res && !res.headersSent) {
                 res.json({ status: 'error', message: 'Too many pairing attempts right now. Please wait a few minutes and try again.' });
@@ -1942,7 +1942,7 @@ function setupAutoRestart(socket, number) {
             const _pairCreds = (socket.authState && socket.authState.creds) || {};
             const _pairRegistered = !!(_pairCreds.registered || (_pairCreds.me && _pairCreds.account));
             const _pairPrev = sessionStatus.get(number.replace(/[^0-9]/g, '')) || {};
-            if (!_pairRegistered && !_pairPrev.everOpened && (statusCode === 428 || statusCode === 405)) {
+            if (!_pairRegistered && !_pairPrev.everOpened && (statusCode === 428 || statusCode === 405 || statusCode === 401)) {
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 xmdLog(`Pairing refused by WhatsApp for ${number} (${statusCode}) - no retry (flood breaker)`, 'warning');
                 if (activeSockets.get(sanitizedNumber) === socket) {
@@ -1951,6 +1951,11 @@ function setupAutoRestart(socket, number) {
                     sessionStatus.delete(sanitizedNumber);
                 }
                 try { socket.ev.removeAllListeners(); } catch (e) {}
+                // The stored partial creds of a never-registered,
+                // never-opened pairing are debris: keeping them makes
+                // every restart retry a dead pairing and eat the
+                // pairing budget. Delete them in every store.
+                deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
                 return;
             }
 
@@ -1965,7 +1970,7 @@ function setupAutoRestart(socket, number) {
                 socket.ev.removeAllListeners();
                 await delay(10000 * restartAttempts);
                 try {
-                    const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {} };
+                    const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {}, __internal: true };
                     await xmdPair(number, mockRes);
                 } catch (e) { xmdLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
             } else {
@@ -2762,7 +2767,7 @@ router.get('/resume', async (req, res) => {
         // Unassigned or already ours. The claim also flips the row
         // status back to 'running' (undoing a persistent /pause).
         await claimSessionHost(n, HOST_ID);
-        const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
+        const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {}, __internal: true };
         xmdPair(n, mockRes).catch((e) => xmdLog(`Resume failed for ${n}: ${e.message}`, 'error'));
         return res.json({ status: 'success', state: 'connecting' });
     } catch (e) {
@@ -4313,7 +4318,7 @@ async function autoReconnectFromGitHub() {
             }
             if (!activeSockets.has(number)) {
                 xmdLog(`🔄 Auto-reconnecting ${number}...`, 'info');
-                const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
+                const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {}, __internal: true };
                 await xmdPair(number, mockRes);
                 await delay(2000);
             }
