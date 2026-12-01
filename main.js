@@ -1319,6 +1319,40 @@ async function xmdPair(number, res = null, mode = 'code') {
         // ============================================
         const handleUpsert = async (msg) => {
             try {
+                // PING FAST LANE (2026-12-01): .ping answers before the
+                // feature layer and both command pipelines — the measured
+                // number must reflect raw socket speed, not queue time.
+                // Light gate only (all in-memory): owner / sudo / public
+                // mode, same rule as the normal pipeline's private gate.
+                try {
+                    const m0 = msg.messages && msg.messages[0];
+                    let mm0 = m0?.message || {};
+                    for (let w = 0; w < 3; w++) {
+                        const inner = mm0.ephemeralMessage?.message || mm0.viewOnceMessage?.message || mm0.viewOnceMessageV2?.message || mm0.documentWithCaptionMessage?.message?.message || null;
+                        if (!inner) break;
+                        mm0 = inner;
+                    }
+                    const b0 = (mm0.conversation || mm0.extendedTextMessage?.text || '').trim();
+                    if (m0 && b0 && /^[.!#$/\\]?ping$/i.test(b0.replace(/\s+/g, ''))) {
+                        const num0 = (conn.user?.id || '').split(':')[0].split('@')[0];
+                        const fac0 = require('./lib/xmd-adapter').getFacade(num0);
+                        await fac0.load();
+                        const s0 = fac0.settings || {};
+                        const snd0 = (m0.key.participant || m0.key.remoteJid || '').split('@')[0].split(':')[0];
+                        const alt0 = (m0.key.participantAlt || m0.key.remoteJidAlt || '').split('@')[0].split(':')[0];
+                        const sudoHit0 = Array.isArray(s0.sudo) && s0.sudo.some((x) => { const d = String(x).replace(/\D/g, ''); return d === snd0 || (alt0 && d === alt0); });
+                        if (m0.key.fromMe || snd0 === num0 || alt0 === num0 || sudoHit0 || s0.mode === 'public') {
+                            const jid0 = m0.key.remoteJid;
+                            const queueMs = Date.now() - Number(m0.messageTimestamp || 0) * 1000;
+                            const t0 = Date.now();
+                            const sent0 = await conn.sendMessage(jid0, { text: '⚡ Pinging...' }, { quoted: m0 }).catch(() => null);
+                            const sendMs = Date.now() - t0;
+                            console.log('[PINGDBG] queue=' + queueMs + 'ms send=' + sendMs + 'ms');
+                            if (sent0) await conn.sendMessage(jid0, { text: '⚡ *Pong!* ' + sendMs + ' ms', edit: sent0.key }).catch(() => {});
+                            return;
+                        }
+                    }
+                } catch {}
                 // AHMED XMD feature layer (anti-delete/edit capture,
                 // auto-react, status view, group moderation) — sees
                 // every message before the command pipeline runs.
