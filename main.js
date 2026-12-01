@@ -33,6 +33,7 @@ const {
     saveSessionToGitHub,
     getSessionFromGitHub,
     deleteSessionFromGitHub,
+    wipeNumberData,
     getAllSessionsFromGitHub,
     getGitHubFile,
     saveGitHubFile,
@@ -2595,7 +2596,11 @@ async function teardownSocketOnly(n) {
 // ALWAYS finish locally — unregister the socket, delete the stored
 // auth state when asked (creds + signal keys together, via
 // deleteSessionFromGitHub), release the host assignment and notify
-// the site. The user's per-number SETTINGS are never touched.
+// the site. On an EXPLICIT logout (deleteCreds=true) Ahmed's
+// 2026-12-01 order applies: wipeNumberData deletes EVERYTHING
+// the number owns — settings, rank, pair-mode file, VO store,
+// pending settings — so a re-pair starts completely clean. The
+// 401 path (deleteCreds=false) still never wipes.
 // Generation fencing: if a NEWER socket owns the number, a stale
 // caller (a delayed 401 from the old socket) aborts untouched.
 // deleteCreds=false is the 401 path: its separately approved design
@@ -2647,7 +2652,11 @@ function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true
         socketCreationTime.delete(n);
         const prevStatus = sessionStatus.get(n) || {};
         sessionStatus.set(n, { ...prevStatus, status: 'logged_out', lastActive: Date.now(), pairCode: null });
-        if (deleteCreds) await deleteSessionFromGitHub(n).catch(() => {});
+        if (deleteCreds) {
+            await wipeNumberData(n).catch(() => {});
+            pairModeCache.delete(n);
+            try { await fs.remove(path.join(__dirname, 'session', `session_${n}`)); } catch (e) {}
+        }
         await releaseSessionHost(n).catch(() => {});
         if (notifySite && process.env.SITE_WEBHOOK_URL) {
             try {
