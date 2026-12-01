@@ -1368,7 +1368,6 @@ async function xmdPair(number, res = null, mode = 'code') {
                             const t0 = Date.now();
                             const sent0 = await conn.sendMessage(jid0, { text: '⚡ Pinging...' }, { quoted: m0 }).catch(() => null);
                             const sendMs = Date.now() - t0;
-                            console.log('[PINGDBG] queue=' + queueMs + 'ms send=' + sendMs + 'ms');
                             if (sent0) await conn.sendMessage(jid0, { text: '⚡ *Pong!* ' + sendMs + ' ms', edit: sent0.key }).catch(() => {});
                             return;
                         }
