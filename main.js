@@ -935,7 +935,7 @@ async function xmdPair(number, res = null, mode = 'code') {
             // claimed in each connection's payload.
             browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
                 ? ['Mac OS', 'Android', '13']
-                : ['Windows', 'Chrome', '130.0.0'],
+                : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2040,9 +2040,7 @@ async function startQrPair(attemptId, reqNumber) {
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             markOnlineOnConnect: true,
-            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
-                ? ['Mac OS', 'Android', '13']
-                : ['Windows', 'Chrome', '130.0.0'],
+            browser: ['Mac OS', 'Android', '13'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2788,7 +2786,7 @@ router.get('/force-code', async (req, res) => {
             markOnlineOnConnect: true,
             browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account)))
                 ? ['Mac OS', 'Android', '13']
-                : ['Windows', 'Chrome', '130.0.0'],
+                : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
