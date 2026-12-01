@@ -965,7 +965,7 @@ async function xmdPair(number, res = null, mode = 'code') {
             // WhatsApp deliver view-once media (.vv, Ahmed's
             // method). companionMode stays OFF unless pairMode
             // opts in.
-            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : Browsers.macOS('Safari'),
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) || mode === 'qr' ? ['Mac OS', 'Android', '13'] : Browsers.macOS('Safari'),
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
