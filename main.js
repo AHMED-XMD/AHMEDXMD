@@ -786,6 +786,34 @@ async function reactToChannel(conn, channelJid, postId, emoji) {
 // 🔥 MAIN PAIR FUNCTION
 // ============================================
 
+// Pairing flood guard (2026-12-01): the public launch flooded the
+// fleet with pairing attempts and WhatsApp began terminating fresh
+// pairing sockets on sight (428/405 in the logs — codes get issued
+// but the request never reaches the phone). Cap NEW pairings per app
+// (global window + per-number cooldown) so real users still get
+// through while retry storms and junk floods flatten out. Registered
+// sessions (restores, reconnects) are NEVER gated.
+const pairStarts = [];
+const pairLastByNumber = new Map();
+function pairGlobalOk(record) {
+    const now = Date.now();
+    while (pairStarts.length && now - pairStarts[0] > 60000) pairStarts.shift();
+    if (pairStarts.length >= 6) return false;
+    if (record) pairStarts.push(now);
+    return true;
+}
+function pairBudgetOk(number) {
+    const now = Date.now();
+    // A repeat call within the window is a CONTINUATION of the same
+    // attempt (the site's claim step and code step both land here
+    // seconds apart) - allow it without consuming budget again.
+    if (now - (pairLastByNumber.get(number) || 0) < 60000) return true;
+    if (!pairGlobalOk(true)) return false;
+    pairLastByNumber.set(number, now);
+    if (pairLastByNumber.size > 2000) pairLastByNumber.clear();
+    return true;
+}
+
 async function xmdPair(number, res = null, mode = 'code') {
     let connectionLockKey;
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
@@ -977,6 +1005,19 @@ async function xmdPair(number, res = null, mode = 'code') {
         // identity (me + account) IS registered — never start a fresh pairing
         // over it, or the server 401s the duplicate pairing socket.
         const isRegistered = !!(conn.authState.creds.registered || (conn.authState.creds.me && conn.authState.creds.account));
+        if (!isRegistered && !pairBudgetOk(sanitizedNumber)) {
+            xmdLog(`Pairing budget hit for ${sanitizedNumber} - refusing this attempt (flood guard)`, 'warning');
+            if (res && !res.headersSent) {
+                res.json({ status: 'error', message: 'Too many pairing attempts right now. Please wait a few minutes and try again.' });
+            }
+            try { conn.ev.removeAllListeners(); } catch (e) {}
+            try { conn.end(undefined); } catch (e) {}
+            if (activeSockets.get(sanitizedNumber) === conn) {
+                activeSockets.delete(sanitizedNumber);
+                socketCreationTime.delete(sanitizedNumber);
+            }
+            return;
+        }
         if (!isRegistered) {
             xmdLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             if (mode === 'qr') {
@@ -1892,6 +1933,27 @@ function setupAutoRestart(socket, number) {
                 xmdLog(`Live session dropped for ${number} (408) — retrying with backoff`, 'warning');
             }
 
+            // Pairing breaker (2026-12-01): a socket with NO registered
+            // identity that never opened was a fresh pairing, and 428/405
+            // means WhatsApp refused it outright. Retrying re-fires the
+            // pairing against an already-refusing WhatsApp and keeps the
+            // whole fleet throttled - clean up instead and let the user
+            // start again later. Registered sessions are exempt.
+            const _pairCreds = (socket.authState && socket.authState.creds) || {};
+            const _pairRegistered = !!(_pairCreds.registered || (_pairCreds.me && _pairCreds.account));
+            const _pairPrev = sessionStatus.get(number.replace(/[^0-9]/g, '')) || {};
+            if (!_pairRegistered && !_pairPrev.everOpened && (statusCode === 428 || statusCode === 405)) {
+                const sanitizedNumber = number.replace(/[^0-9]/g, '');
+                xmdLog(`Pairing refused by WhatsApp for ${number} (${statusCode}) - no retry (flood breaker)`, 'warning');
+                if (activeSockets.get(sanitizedNumber) === socket) {
+                    activeSockets.delete(sanitizedNumber);
+                    socketCreationTime.delete(sanitizedNumber);
+                    sessionStatus.delete(sanitizedNumber);
+                }
+                try { socket.ev.removeAllListeners(); } catch (e) {}
+                return;
+            }
+
             if (restartAttempts < maxRestartAttempts) {
                 restartAttempts++;
                 reconnectFails.set(sNum, restartAttempts);
@@ -2016,6 +2078,15 @@ async function startQrPair(attemptId, reqNumber) {
     const pairMode = await resolvePairMode(reqNumber);
     const wantNumber = (reqNumber || '').replace(/[^0-9]/g, '');
     let cur = null; // { conn, saveCreds, state } of the current generation
+
+    // Flood guard (2026-12-01): anonymous QR attempts share the same
+    // per-app pairing budget as code pairings.
+    if (!pairGlobalOk(true)) {
+        const a = qrAnon.get(attemptId);
+        if (a) { a.status = 'failed'; a.phase = 'failed'; a.error = 'Too many pairing attempts right now. Please try again in a few minutes.'; }
+        xmdLog(`QR attempt ${attemptId}: refused by pairing budget (flood guard)`, 'warning');
+        return;
+    }
 
     const finishDead = async (status) => {
         const a = qrAnon.get(attemptId);
@@ -2242,6 +2313,9 @@ async function startQrPair(attemptId, reqNumber) {
                     return;
                 }
                 if (is408refs) { await finishDead('expired'); return; }
+                // WhatsApp refusal codes (405/428): retrying a refused
+                // QR socket only adds heat - fail the attempt at once.
+                if (statusCode === 405 || statusCode === 428) { await finishDead('error'); return; }
                 // Any other transient close before a scan: back off and retry.
                 if (reconnects < MAX_RECONNECTS) {
                     reconnects += 1;
