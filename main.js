@@ -824,6 +824,18 @@ function pairBudgetOk(number) {
     return true;
 }
 
+// Branded pairing codes (Ahmed's order 2026-12-01 21:19 PKT): every
+// pairing code comes from the AHMEDXMD family, rotating so each new
+// pairing shows a different one — Jawad-style (JAWADXMD). All are
+// exactly 8 chars, as WhatsApp requires for a custom pairing code.
+const XMD_PAIR_CODES = ['AHM3DXMD', '4HMEDXMD', '4HM3DXMD', 'AHMEDXMD'];
+let xmdPairCodeIdx = 0;
+function nextXmdPairCode() {
+    const c = XMD_PAIR_CODES[xmdPairCodeIdx % XMD_PAIR_CODES.length];
+    xmdPairCodeIdx++;
+    return c;
+}
+
 async function xmdPair(number, res = null, mode = 'code') {
     let connectionLockKey;
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
@@ -1046,7 +1058,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                 }
             } else try {
                 await delay(1500);
-                const code = await conn.requestPairingCode(sanitizedNumber);
+                const code = await conn.requestPairingCode(sanitizedNumber, nextXmdPairCode());
                 xmdLog(`Pairing Code for ${sanitizedNumber}: ${code}`, 'success');
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'paired', 
@@ -2509,7 +2521,7 @@ router.get('/code-for-qr', async (req, res) => {
         const conn = activeSockets.get(num);
         if (!conn) return res.json({ status: 'no_session' });
         if (conn.authState?.creds?.registered) return res.json({ status: 'already_connected' });
-        const raw = await conn.requestPairingCode(num);
+        const raw = await conn.requestPairingCode(num, nextXmdPairCode());
         const code = raw?.match(/.{1,4}/g)?.join('-') || raw;
         return res.json({ status: 'code', code });
     } catch (e) {
@@ -3058,7 +3070,7 @@ router.get('/force-code', async (req, res) => {
             try {
                 attempts++;
                 xmdLog(`🔄 Attempt ${attempts} to get pairing code for ${sanitizedNumber}`, 'info');
-                code = await conn.requestPairingCode(sanitizedNumber);
+                code = await conn.requestPairingCode(sanitizedNumber, nextXmdPairCode());
                 pairCode = code;
                 codeReceived = true;
                 xmdLog(`✅ Pairing code received: ${code}`, 'success');
