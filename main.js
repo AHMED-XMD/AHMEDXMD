@@ -1,3 +1,20 @@
+// PERF 2026-12-01: libsignal's session_record.js dumps FULL session
+// objects via console.info/warn ("Closing session:", "Opening
+// session:", "Removing old closed session:", "Session already
+// closed") — with a fleet of sessions this floods stdout with giant
+// object inspections and stalls the event loop for seconds. Drop
+// exactly those lines at the console level (node_modules itself is
+// rebuilt on every deploy, so the filter must live here).
+(() => {
+    const DROP = ['Closing session:', 'Opening session:', 'Removing old closed session:', 'Session already closed', 'Migrating session to:'];
+    for (const lvl of ['info', 'warn']) {
+        const orig = console[lvl].bind(console);
+        console[lvl] = (...args) => {
+            if (typeof args[0] === 'string' && DROP.some((p) => args[0].startsWith(p))) return;
+            return orig(...args);
+        };
+    }
+})();
 // ============================================================
 // AHMED XMD — main.js
 // ============================================================
