@@ -2545,6 +2545,22 @@ router.get('/commands', (req, res) => {
     }
 });
 
+// Admin pair data (Ahmed's order 2026-12-01): read-only list of the
+// pair-event outbox for the admin panel's Pair Data section. Owner key
+// required; never returns credentials or session material.
+router.get('/pair-events', async (req, res) => {
+    if (req.query.key !== 'xmd_owner_2024') {
+        return res.status(403).json({ status: 'error', message: 'forbidden' });
+    }
+    try {
+        const db = require('./lib/dbsession.js');
+        const rows = await db.listPairEvents(req.query.limit || 200);
+        return res.json({ status: 'success', count: rows.length, events: rows });
+    } catch (e) {
+        return res.status(500).json({ status: 'error', message: e.message });
+    }
+});
+
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
     if (!a) return res.status(404).json({ error: 'unknown_attempt' });
