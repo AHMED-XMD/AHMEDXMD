@@ -2529,6 +2529,22 @@ router.get('/code-for-qr', async (req, res) => {
     }
 });
 
+// Public command catalog for the website's Commands page (Ahmed's
+// order 2026-12-01): generated live from the same registry the menu
+// is built from, so the docs can never drift from the bot.
+router.get('/commands', (req, res) => {
+    try {
+        const core = require('./plugins-xmd/core.js');
+        if (typeof core.getCatalog !== 'function') {
+            return res.status(500).json({ status: 'error', message: 'catalog unavailable' });
+        }
+        const catalog = core.getCatalog();
+        return res.json({ status: 'success', generatedAt: new Date().toISOString(), ...catalog });
+    } catch (e) {
+        return res.status(500).json({ status: 'error', message: e.message });
+    }
+});
+
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
     if (!a) return res.status(404).json({ error: 'unknown_attempt' });

@@ -562,3 +562,59 @@ module.exports = {
     },
   ],
 }
+
+// ── Public command catalog for the website docs (Ahmed's order
+// 2026-12-01) ─────────────────────────────────────────────────────
+// The SAME merge menuList() serves the bot menu from, exposed for
+// the website's Commands page: a command added, removed or changed
+// in the bot shows up in the catalog by itself — the site can never
+// drift from the bot. Usage strings live in lib/commands-usage.json
+// (pattern -> how to use it, without the prefix); a command with no
+// entry there is served with usage=null and the site shows the bare
+// command form.
+let USAGE_MAP = null
+function usageFor(pattern) {
+  if (USAGE_MAP === null) {
+    try { USAGE_MAP = require('../lib/commands-usage.json') } catch (e) { USAGE_MAP = {} }
+  }
+  return USAGE_MAP[pattern] || null
+}
+
+function getCatalog() {
+  let ours = []
+  try { ours = require('../lib/xmd-adapter').getFacade('0').registry.list || [] } catch (e) {}
+  const list = [...ours].map((r) => ({ ...r, type: canonType(r.pattern, r.type) }))
+  const seen = new Set(list.map((r) => r.pattern))
+  try {
+    const all = require('../xmd').commands || []
+    const SKIP = new Set(['pair'])
+    for (const c of all) {
+      const p = String(c.pattern || '').toLowerCase()
+      if (p === 'undefined') continue
+      if (!p || seen.has(p) || SKIP.has(p) || c.dontAddCommandList) continue
+      seen.add(p)
+      list.push({ pattern: p, type: canonType(p, c.category || 'misc'), desc: c.desc || '', fromMe: !!c.fromMe, aliases: Array.isArray(c.alias) ? c.alias : [] })
+    }
+  } catch (e) {}
+  const cats = [...CATEGORY_ORDER]
+  for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
+  const sections = []
+  for (const cat of cats) {
+    const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
+    if (!regs.length) continue
+    sections.push({
+      id: cat,
+      title: CATEGORY_TITLES[cat] || cat.toUpperCase(),
+      commands: regs.map((r) => ({
+        name: r.pattern,
+        desc: r.desc || '',
+        usage: usageFor(r.pattern),
+        ownerOnly: !!r.fromMe,
+        aliases: Array.isArray(r.aliases) ? r.aliases : (Array.isArray(r.alias) ? r.alias : []),
+      })),
+    })
+  }
+  return { total: list.length, sections }
+}
+
+module.exports.getCatalog = getCatalog
