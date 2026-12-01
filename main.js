@@ -948,7 +948,7 @@ async function xmdPair(number, res = null, mode = 'code') {
         }
 
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
-        const logger = pino({ level: process.env.NODE_ENV === 'production' ? 'fatal' : 'debug' });
+        const logger = pino({ level: 'silent' }); // PERF 2026-12-01: NODE_ENV is unset on Heroku, so this ran at 'debug' and libsignal dumped full session objects (baseKey Buffers) on EVERY signal op — the log flood that starved the event loop and made sends wait seconds.
         const store = createStore();
 
         // Signal keys live in Postgres (like the creds), not in dyno-local
@@ -1119,6 +1119,10 @@ async function xmdPair(number, res = null, mode = 'code') {
             }
             if (connection === 'open') {
                 pairQr.delete(sanitizedNumber);
+                // PERF 2026-12-01: preload this number's settings into
+                // RAM at connect time, so the first command after a
+                // restart never waits on a store read.
+                try { require('./lib/xmd-adapter').getFacade(sanitizedNumber).load().catch(() => {}); } catch {}
                 const stMode = sessionStatus.get(sanitizedNumber);
                 if (stMode && stMode.mode === 'qr') {
                     const actualNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
