@@ -62,6 +62,15 @@ const {
 // keeps it. Existing web sessions are never converted.
 const pairModeCache = new Map();
 async function resolvePairMode(number) {
+    // AHMED'S ORDER 2026-12-01 ~19:25 PKT: pairing must NEVER run
+    // on the Android setting — with Android in the flow the user
+    // cannot connect (proven on his own number: a stored
+    // pair-mode=android kept injecting Android into his QR/main
+    // sockets; the moment Android was removed entirely, his first
+    // QR attempt paired). Stored pair-mode files are ignored;
+    // pairing is always WEB. (Registered-session restores keep
+    // their Android-class claim for .vv — that is not pairing.)
+    return 'web';
     if (process.env.ANDROID_ALL_PAIRINGS === '1') return 'android';
     const num = String(number || '').replace(/\D/g, '');
     if (!num) return 'web';
@@ -965,7 +974,7 @@ async function xmdPair(number, res = null, mode = 'code') {
             // WhatsApp deliver view-once media (.vv, Ahmed's
             // method). companionMode stays OFF unless pairMode
             // opts in.
-            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) || mode === 'qr' ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'],
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2215,7 +2224,7 @@ async function startQrPair(attemptId, reqNumber) {
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Android', '13'],
+            browser: ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -2962,7 +2971,11 @@ router.get('/force-code', async (req, res) => {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Android', '13'],
+            // Pairing presents as WEB (Safari) — Ahmed's order
+            // 2026-12-01: Android in a pairing flow means the user
+            // cannot connect. Only an already-REGISTERED session
+            // claims Android class (the .vv shift on restore).
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
