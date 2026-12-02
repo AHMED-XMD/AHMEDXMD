@@ -7,6 +7,12 @@
 // Settings live in the session facade; the adapter's command wrapper
 // applies typing/recording, xmd-features applies react/status-view.
 
+const SC_MAP = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' }
+function tt(t) { return String(t).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? SC_MAP[c.toUpperCase()] : c)).join('') }
+function box(title, lines) {
+  return `✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨\n┌──── *${tt(title)}* ────┐\n${lines.join('\n')}\n└──────────────┘\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+}
+
 function toggle(pattern, key, label, emoji) {
   return {
     pattern,
@@ -20,10 +26,14 @@ function toggle(pattern, key, label, emoji) {
       if (a === 'on') s[key] = true
       else if (a === 'off') s[key] = false
       else {
-        return ctx.reply(`${emoji} ${label} is currently *${s[key] ? 'ON' : 'OFF'}*.\n◦ *Use:* .${pattern} on / .${pattern} off`)
+        return ctx.reply(box(label, [
+          `${emoji} *Status:* ${s[key] ? 'ON' : 'OFF'}`,
+          '',
+          `◦ *Use:* ${ctx.prefix}${pattern} on / ${ctx.prefix}${pattern} off`,
+        ]))
       }
       ctx.saveSettings()
-      await ctx.reply(`${emoji} ${label} is now *${s[key] ? 'ON' : 'OFF'}*`)
+      await ctx.reply(box(label, [`${emoji} *Status:* ${s[key] ? 'ON' : 'OFF'}`]))
     },
   }
 }
@@ -44,7 +54,7 @@ const autoReactCmd = {
     const a = (args || '').trim().toLowerCase()
     const scopeLabel = (v) => (v === 'group' ? 'Groups only' : v === 'chat' ? 'Private chats only' : 'All chats')
     const panel = () =>
-      `${BANNER}\n\n┌─── ❖ *𝐀𝐔𝐓𝐎 𝐑𝐄𝐀𝐂𝐓* ❖ ───┐\n` +
+      `${BANNER}\n\n┌──── *ᴀᴜᴛᴏ ʀᴇᴀᴄᴛ* ────┐\n` +
       `│ 💖 *Status:* ${s.autoReact ? 'ON' : 'OFF'}\n` +
       `│ 🎯 *Applies to:* ${scopeLabel(s.autoReactScope || 'all')}\n` +
       `│ 😀 *Emoji:* ${s.autoReactEmoji && s.autoReactEmoji !== '❤️' ? s.autoReactEmoji : 'Ahmed\'s list — rotating'}\n` +
@@ -57,18 +67,18 @@ const autoReactCmd = {
       `│ ◦ .autoreact chat — private chats only\n` +
       `│ ◦ .autoreact 😍 — change the emoji\n` +
       `└──────────────────────┘\n\n${FOOTER}`
-    if (a === 'on') { s.autoReact = true; ctx.saveSettings(); return ctx.reply(`💖 Auto React is now *ON* — ${scopeLabel(s.autoReactScope || 'all')}, emoji ${s.autoReactEmoji && s.autoReactEmoji !== '❤️' ? s.autoReactEmoji : 'Ahmed\'s list (rotating)'}`) }
-    if (a === 'off') { s.autoReact = false; ctx.saveSettings(); return ctx.reply('💖 Auto React is now *OFF*') }
+    if (a === 'on') { s.autoReact = true; ctx.saveSettings(); return ctx.reply(box('Auto React', [`💖 *Status:* ON`, `🎯 *Applies to:* ${scopeLabel(s.autoReactScope || 'all')}`, `😀 *Emoji:* ${s.autoReactEmoji && s.autoReactEmoji !== '❤️' ? s.autoReactEmoji : 'Ahmed\'s list (rotating)'}`])) }
+    if (a === 'off') { s.autoReact = false; ctx.saveSettings(); return ctx.reply(box('Auto React', ['💖 *Status:* OFF'])) }
     if (a === 'all' || a === 'group' || a === 'groups' || a === 'chat' || a === 'chats') {
       s.autoReactScope = a.startsWith('group') ? 'group' : a.startsWith('chat') ? 'chat' : 'all'
       s.autoReact = true
       ctx.saveSettings()
-      return ctx.reply(`💖 Auto React is now *ON* — ${scopeLabel(s.autoReactScope)}`)
+      return ctx.reply(box('Auto React', [`💖 *Status:* ON`, `🎯 *Applies to:* ${scopeLabel(s.autoReactScope)}`]))
     }
     if (a && !/^[a-z]+$/.test(a) && [...a].length <= 4) {
       s.autoReactEmoji = args.trim()
       ctx.saveSettings()
-      return ctx.reply(`💖 Auto React emoji is now ${s.autoReactEmoji}`)
+      return ctx.reply(box('Auto React', [`💖 *Emoji:* ${s.autoReactEmoji}`]))
     }
     return ctx.reply(panel())
   },
@@ -78,6 +88,7 @@ module.exports = {
   commands: [
     autoReactCmd,
     toggle('autotyping', 'autoTyping', 'Auto Typing', '⌨️'),
+    toggle('autotype', 'autoTyping', 'Auto Typing', '⌨️'),
     toggle('autorecording', 'autoRecording', 'Auto Recording', '🎙️'),
     toggle('autostatus', 'autoStatusView', 'Auto Status View', '👀'),
   ],

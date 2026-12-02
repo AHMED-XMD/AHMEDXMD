@@ -26,11 +26,11 @@ function boldSans(str) {
     return String.fromCodePoint(n + c.charCodeAt(0) - 48)
   })
 }
+const SC_MAP = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' }
 function boldSerif(str) {
-  const A = 0x1d400, a = 0x1d41a, n = 0x1d7ce
+  const n = 0x1d7ce
   return String(str).replace(/[A-Za-z0-9]/g, (c) => {
-    if (c >= 'A' && c <= 'Z') return String.fromCodePoint(A + c.charCodeAt(0) - 65)
-    if (c >= 'a' && c <= 'z') return String.fromCodePoint(a + c.charCodeAt(0) - 97)
+    if (/[A-Za-z]/.test(c)) return SC_MAP[c.toUpperCase()]
     return String.fromCodePoint(n + c.charCodeAt(0) - 48)
   })
 }
@@ -40,7 +40,7 @@ function menuCard(botName, section, rows) {
   let out = '┏━━━━━━━━━━━━━━━━━━━━━━━━┓\n'
   out += `┃${inner}┃\n`
   out += '┗━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n'
-  out += `┌─── ❖ *${boldSerif(section)}* ❖ ───┐\n`
+  out += `┌──── *${boldSerif(section)}* ────┐\n`
   for (const [emoji, label, value] of rows) out += `│ ${emoji} *${label}:* ${value}\n`
   out += '└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n'
   out += '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'

@@ -110,6 +110,7 @@ module.exports = {
   commands: [
     {
       pattern: 'alwaysonline',
+      aliases: ['online'],
       fromMe: true,
       desc: 'always-online on/off — keep showing online on WhatsApp (owner)',
       usage: '.alwaysonline on / .alwaysonline off',

@@ -86,8 +86,8 @@ module.exports = {
     {
       pattern: 'clear',
       fromMe: true,
-      desc: 'clear all messages in this chat (owner)',
-      usage: '.clear — run it inside the chat or group to clear',
+      desc: 'clear all messages in a chat (owner) — this chat, a number, a JID, or a group by invite link',
+      usage: '.clear • .clear 92300xxxxxxx • .clear <group invite link> — add "keepstarred" to keep starred messages',
       type: 'owner',
       handler: async (sock, msg, args, ctx) => {
         // Baileys rc13 ChatModification clear shape (verified in
@@ -95,12 +95,35 @@ module.exports = {
         // lastMessages } — the command message itself is the latest
         // message, so its range covers everything up to now. This is
         // a CLEAR (chat stays, messages go), never a chat delete.
+        // TEST BUILD (2026-11-29): Toxic's .clear targeting added —
+        // bare/.clear here keeps the original behaviour exactly;
+        // a number, JID or group invite link clears that chat, and
+        // "keepstarred" keeps starred messages.
+        const raw = (args || '').trim()
+        const keepStarred = /keepstarred/i.test(raw)
+        const targetArg = raw.replace(/keepstarred/gi, '').trim()
+        let target = ctx.jid
         try {
-          await sock.chatModify({ clear: true, lastMessages: [msg] }, ctx.jid)
+          if (targetArg && targetArg.toLowerCase() !== 'here') {
+            if (targetArg.includes('chat.whatsapp.com/')) {
+              const code = targetArg.split('chat.whatsapp.com/')[1].split(/[\s?#]/)[0]
+              const info = await sock.groupGetInviteInfo(code)
+              target = info.id
+            } else if (targetArg.includes('@')) {
+              target = targetArg
+            } else if (/^\d{7,15}$/.test(targetArg.replace(/\D/g, ''))) {
+              target = `${targetArg.replace(/\D/g, '')}@s.whatsapp.net`
+            } else {
+              return ctx.reply('❌ I could not read that target. Use .clear, a number, a JID, or a group invite link.')
+            }
+          }
+          const mod = { clear: true, lastMessages: [msg] }
+          if (keepStarred) mod.clear = { deleteStarredMessages: false }
+          await sock.chatModify(mod, target)
         } catch {
           return ctx.reply('❌ Could not clear this chat. Please try again.')
         }
-        await ctx.reply('🧹 *Chat cleared*')
+        await ctx.reply(`🧹 *Chat cleared*${target !== ctx.jid ? `: ${target}` : ''}${keepStarred ? ' (starred messages kept)' : ''}`)
       },
     },
     {
@@ -163,7 +186,7 @@ module.exports = {
         const antilinkOn = groups.filter((g) => g.antilink).length
         const welcomeOn = groups.filter((g) => g.welcome).length
         await ctx.reply(
-          `┌─── ❖ *𝐒𝐄𝐓𝐓𝐈𝐍𝐆𝐒* ❖ ───┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix === '' ? 'none (commands run bare)' : s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
+          `┌──── *sᴇᴛᴛɪɴɢs* ────┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix === '' ? 'none (commands run bare)' : s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
         )
       },
     },
@@ -219,52 +242,6 @@ module.exports = {
         if (!ctx.isGroup) return ctx.reply('❌ *Use:* .leave — run it inside the group to leave.')
         await ctx.reply('👋 Leaving this group. Bye!')
         await sock.groupLeave(ctx.jid).catch(() => {})
-      },
-    },
-    {
-      pattern: 'ban',
-      fromMe: true,
-      desc: 'ban a user — the bot ignores their commands (owner)',
-      usage: '.ban — reply to or tag the user to ban',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        const targets = ctx.mentionedJids()
-        if (!targets.length) return ctx.reply('❌ *Use:* .ban — reply to or tag the user to ban.')
-        const target = targets[0]
-        if (digits(target) === digits(ctx.session.number)) {
-          return ctx.reply('❌ You cannot ban yourself.')
-        }
-        const s = ctx.session.settings
-        if (!Array.isArray(s.banned)) s.banned = []
-        if (s.banned.some((b) => digits(b) === digits(target))) {
-          return ctx.reply(`⚠️ @${digits(target)} is already banned.`, { mentions: [target] })
-        }
-        s.banned.push(target)
-        ctx.saveSettings()
-        await ctx.reply(`🚫 @${digits(target)} banned — I will ignore their commands.`, {
-          mentions: [target],
-        })
-      },
-    },
-    {
-      pattern: 'unban',
-      fromMe: true,
-      desc: 'unban a user (owner)',
-      usage: '.unban — reply to or tag the user to unban',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        const targets = ctx.mentionedJids()
-        if (!targets.length) return ctx.reply('❌ *Use:* .unban — reply to or tag the user to unban.')
-        const target = targets[0]
-        const s = ctx.session.settings
-        if (!Array.isArray(s.banned)) s.banned = []
-        const before = s.banned.length
-        s.banned = s.banned.filter((b) => digits(b) !== digits(target))
-        if (s.banned.length === before) {
-          return ctx.reply(`⚠️ @${digits(target)} is not banned.`, { mentions: [target] })
-        }
-        ctx.saveSettings()
-        await ctx.reply(`✅ @${digits(target)} unbanned.`, { mentions: [target] })
       },
     },
     {
@@ -326,12 +303,12 @@ module.exports = {
         const s = ctx.session.settings
         if (!Array.isArray(s.sudo) || !s.sudo.length) {
           return ctx.reply(
-            `┌─── ❖ *𝐒𝐔𝐃𝐎* ❖ ───┐\n│ No sudo numbers set.\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Add:* ${ctx.prefix}setsudo <number>`
+            `┌──── *sᴜᴅᴏ* ────┐\n│ No sudo numbers set.\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Add:* ${ctx.prefix}setsudo <number>`
           )
         }
         const rows = s.sudo.map((n) => `│ ◦ ${n}`).join('\n')
         await ctx.reply(
-          `┌─── ❖ *𝐒𝐔𝐃𝐎 𝐍𝐔𝐌𝐁𝐄𝐑𝐒* ❖ ───┐\n${rows}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ These numbers can use owner commands on this bot.`
+          `┌──── *sᴜᴅᴏ ɴᴜᴍʙᴇʀs* ────┐\n${rows}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ These numbers can use owner commands on this bot.`
         )
       },
     },
@@ -364,54 +341,6 @@ module.exports = {
           return ctx.reply('❌ WhatsApp rejected that picture. Try a different image.')
         }
         await ctx.reply('✅ *Profile picture updated*')
-      },
-    },
-    {
-      pattern: 'setbio',
-      fromMe: true,
-      desc: 'set the bot about text (owner)',
-      usage: '.setbio <text>',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        const text = (args || '').trim()
-        if (!text) return ctx.reply('❌ *Use:* .setbio <text>')
-        try {
-          await sock.updateProfileStatus(text)
-        } catch {
-          return ctx.reply('❌ Could not update the about text. Please try again.')
-        }
-        await ctx.reply('✅ *About updated*')
-      },
-    },
-    {
-      pattern: 'setstatus',
-      fromMe: true,
-      desc: 'post a WhatsApp status on the bot account (owner)',
-      usage: '.setstatus — reply to an image, video, audio or text, or type .setstatus <text>',
-      type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        if (!resolveStatusContent || !postStatus || !allGroupsAudience) {
-          return ctx.reply('❌ Status tools are unavailable right now.')
-        }
-        const resolved = await resolveStatusContent(sock, msg, ctx)
-        if (!resolved) {
-          return ctx.reply('❌ *Use:* .setstatus — reply to an image, video, audio or text, or type .setstatus <text>')
-        }
-        if (resolved.error) return ctx.reply(resolved.error)
-        // A status needs an explicit audience: the deduped union of
-        // all joined groups' participants (same helper as .gst).
-        const audience = await allGroupsAudience(sock)
-        if (!audience) return ctx.reply('❌ Could not fetch the group list.')
-        if (!audience.length) return ctx.reply('❌ This bot is not in any group — a status needs an audience.')
-        try {
-          await postStatus(sock, resolved.content, resolved.isText, audience)
-        } catch (e) {
-          const reason = (e && e.message) || String(e || 'unknown error')
-          console.log('[status]', JSON.stringify({ feature: 'setstatus', fired: false, reason }))
-          return ctx.reply(`❌ Could not post the status. (${reason.length > 120 ? reason.slice(0, 120) + '…' : reason})`)
-        }
-        console.log('[status]', JSON.stringify({ feature: 'setstatus', fired: true, audience: audience.length }))
-        await ctx.reply('✅ Status posted')
       },
     },
     {

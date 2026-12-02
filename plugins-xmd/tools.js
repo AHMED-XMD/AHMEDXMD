@@ -24,8 +24,8 @@ const {
 const sharp = require('sharp')
 const ffmpegPath = require('ffmpeg-static')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
+const store = require('../lib/dbsession')
 const { getViewOnceCache, _shapes } = require('../lib/xmd-shim')
-const dbStore = require('../lib/dbsession')
 const anyContextInfo = _shapes.anyContextInfo
 const { fetchLinkPreview } = require('../lib/linkpreview')
 
@@ -70,6 +70,15 @@ const safe = (fn) => async (sock, msg, args, ctx) => {
   }
 }
 
+const withTimeout = (p, ms) =>
+  Promise.race([
+    p,
+    new Promise((_, rej) => {
+      const t = setTimeout(() => rej(new Error('timeout')), ms)
+      if (t.unref) t.unref()
+    }),
+  ])
+
 const VIEW_ONCE_WRAPPERS = ['viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'viewOnceMessageV2Lid']
 
 /**
@@ -102,176 +111,6 @@ function unwrapViewOnce(content) {
 // 2026-11-30) — expired on WhatsApp, or the media never reached
 // the bot. English, light branding, like all bot messages.
 const VV_EXPIRED_BOX = '⏰ *View-Once Expired*\nThis view-once has expired and can no longer be opened.'
-
-// Shared view-once opener behind .vv (and its aliases) and .vv2.
-// Works from the STORED original / arrival-captured copy only —
-// never a substitute. Sets ctx._vvSent when a copy goes out.
-// Branding on opened view-once media (owner order 2026-12-02:
-// restored — the opened photo/video carries the AHMED XMD mark
-// in its caption).
-const VV_BRAND = '✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨'
-const vvCaption = (cap) => (cap ? `${cap}\n\n${VV_BRAND}` : VV_BRAND)
-
-const vvOpen = safe(async (sock, msg, args, ctx) => {
-        const q = ctx.quoted()
-        if (!q) return ctx.reply('❌ Reply to a *view-once* message with .vv')
-        // Decision logging (audit 2026-11-24): every .vv attempt
-        // leaves exactly one trail of INFO lines — lookup hit/miss,
-        // relay result, fallback result — so a live failure says
-        // WHERE the chain broke instead of just "didn't work".
-        const vlog = (fired, reason) => {
-          try {
-            ctx.logger?.info?.({ feature: 'vv', jid: ctx.jid, id: q.key?.id, fired, reason }, 'vv: open decided')
-          } catch {}
-        }
-
-        // Delivery target: this chat by default; .vv2 sets
-        // ctx._vvDest to the sender's DM before delegating here,
-        // and cross-chat sends drop the quote (it belongs to the
-        // invoking chat).
-        const dest = ctx._vvDest || ctx.jid
-        const sendOpts = dest === ctx.jid ? { quoted: msg } : {}
-
-        // Levanter mechanism: work from the STORED original message
-        // (lib/handler stores every view-once proto on arrival, the
-        // way Levanter's message store feeds its .save/.forward →
-        // forwardOrBroadCast). The stored proto carries the original
-        // key and the full media node; the quoted copy in the reply
-        // is only the fallback source.
-        const voProto = ctx.session?._voProtos?.get(q.key.id)
-        const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
-        if (!stored) vlog(false, 'store-miss')
-        const source = stored ? { key: stored.key, message: stored.message } : q
-        let { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
-        if (!wasViewOnce && stored) {
-          // Plain-delivery case: WhatsApp delivered this view-once
-          // to the bot as an unmarked media message (same id, media
-          // attached). The quoted copy in the user's reply is the
-          // phone-side original and IS marked view-once — that plus
-          // the exact-id store hit proves it is the same message.
-          const qu = unwrapViewOnce(q.message)
-          if (qu.wasViewOnce && qu.innerType === innerType) wasViewOnce = true
-        }
-        if (!wasViewOnce) {
-          vlog(false, 'not-view-once')
-          return ctx.reply('❌ Reply to a *view-once* message with .vv')
-        }
-
-        // View-once text — re-send it as a normal text message.
-        if (innerType === 'conversation' || innerType === 'extendedTextMessage') {
-          const txt = innerType === 'conversation' ? innerMsg : innerMsg?.text
-          if (typeof txt === 'string' && txt.trim()) {
-            await sock.sendMessage(dest, { text: txt }, sendOpts)
-            ctx._vvSent = true; vlog(true, 'text-resent')
-            return
-          }
-          vlog(false, 'media-unavailable')
-          return ctx.reply(VV_EXPIRED_BOX)
-        }
-
-        if (innerType !== 'imageMessage' && innerType !== 'videoMessage' && innerType !== 'audioMessage') {
-          vlog(false, 'not-view-once')
-          return ctx.reply('❌ Reply to a *view-once* message with .vv')
-        }
-
-        // No media key = WhatsApp never delivered the media content
-        // to this companion (web-class placeholder). Trying to relay
-        // or download it can only produce a broken/empty message, so
-        // say so honestly instead (owner's no-fake rule).
-        const mk = innerMsg?.mediaKey
-        if (!mk || (typeof mk !== 'string' && !(mk.length > 0)) || (typeof mk === 'string' && mk.length === 0)) {
-          // Arrival-capture fallback: if the copy that reached the
-          // bot at arrival was downloaded and stashed under this
-          // exact message id, send that buffer — it is the same
-          // message the user replied to, never a substitute.
-          const byIdMap = ctx.session?._voSavedById
-          let saved = byIdMap?.get(`${ctx.jid}|${q.key.id}`)
-          if (!saved && byIdMap) {
-            for (const [k, v] of byIdMap) {
-              if (k.endsWith('|' + q.key.id)) { saved = v; break }
-            }
-          }
-          if (!saved?.buffer?.length) {
-            // Restart-proof copy: the arrival saver also persists
-            // each view-once in the session DB (3-day retention),
-            // so it still opens after the bot restarts.
-            const row = await dbStore.getVoCopy(ctx.session?.number, `${ctx.jid}|${q.key.id}`).catch(() => null)
-            if (row?.buffer?.length) saved = row
-          }
-          if (saved?.buffer?.length) {
-            const cap = saved.kind === 'audio' ? undefined : vvCaption(saved.caption || '')
-            if (saved.kind === 'image') {
-              await sock.sendMessage(dest, { image: saved.buffer, caption: cap }, sendOpts)
-            } else if (saved.kind === 'video') {
-              await sock.sendMessage(dest, { video: saved.buffer, caption: cap }, sendOpts)
-            } else {
-              await sock.sendMessage(dest, { audio: saved.buffer, mimetype: saved.mimetype || 'audio/ogg; codecs=opus', ptt: saved.ptt }, sendOpts)
-            }
-            ctx._vvSent = true; vlog(true, 'saved-copy')
-            return
-          }
-          vlog(false, 'no-media-key')
-          return ctx.reply(VV_EXPIRED_BOX)
-        }
-
-        // PRIMARY — proto-level re-send (the Levanter way): rebuild
-        // a fresh message from the UNWRAPPED inner proto (media node
-        // carried over verbatim — mediaKey/directPath intact) and
-        // relay it. No download happens, so the "media expired"
-        // failure of the download path cannot occur here. The media
-        // node's own viewOnce flag (V2-extension style) is stripped
-        // so the copy arrives as a normal, openable message.
-        try {
-          const inner = { ...innerMsg }
-          delete inner.viewOnce
-          if (innerType === 'imageMessage' || innerType === 'videoMessage') inner.caption = vvCaption(inner.caption || '')
-          const waMsg = generateWAMessageFromContent(dest, { [innerType]: inner }, {
-            userJid: sock.user?.id,
-            quoted: dest === ctx.jid ? msg : undefined,
-            logger: ctx.logger,
-          })
-          await sock.relayMessage(dest, waMsg.message, { messageId: waMsg.key.id })
-          ctx._vvSent = true; vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
-          return
-        } catch {
-          vlog(false, 'relay-failed')
-        }
-
-        // FALLBACK — download, from the stored original first (its
-        // key is the one WhatsApp issued, so a re-upload request
-        // reaches the sender), then from the quoted copy.
-        let buf = null
-        const dlOpts = {
-          logger: ctx.logger,
-          reuploadRequest: (m) => sock.updateMediaMessage(m),
-        }
-        buf = await downloadMediaMessage(source, 'buffer', {}, dlOpts).catch(() => null)
-        if (!buf && stored) {
-          buf = await downloadMediaMessage(q, 'buffer', {}, dlOpts).catch(() => null)
-        }
-        if (!buf) {
-          vlog(false, 'media-unavailable')
-          return ctx.reply(VV_EXPIRED_BOX)
-        }
-        ctx._vvSent = true; vlog(true, 'downloaded')
-
-        const caption = vvCaption(innerMsg?.caption || '')
-        if (innerType === 'imageMessage') {
-          await sock.sendMessage(dest, { image: buf, caption }, sendOpts)
-        } else if (innerType === 'videoMessage') {
-          await sock.sendMessage(dest, { video: buf, caption }, sendOpts)
-        } else {
-          await sock.sendMessage(
-            dest,
-            {
-              audio: buf,
-              mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
-              ptt: !!innerMsg?.ptt,
-            },
-            sendOpts
-          )
-        }
-})
 
 function withStickerExif(webp) {
   try {
@@ -628,6 +467,171 @@ const MORSE_MAP = {
 }
 const MORSE_REVERSE = Object.fromEntries(Object.entries(MORSE_MAP).map(([k, v]) => [v, k]))
 
+// Shared view-once opener behind .vv and .vv2 (same engine
+// as the final bot). Sets ctx._vvSent when a copy goes out.
+// Branding on opened view-once media (owner order 2026-12-02:
+// restored — the opened photo/video carries the AHMED XMD mark
+// in its caption).
+const VV_BRAND = '✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨'
+const vvCaption = (cap) => (cap ? `${cap}\n\n${VV_BRAND}` : VV_BRAND)
+
+const vvOpen = safe(async (sock, msg, args, ctx) => {
+        const q = ctx.quoted()
+        if (!q) return ctx.reply('❌ Reply to a *view-once* message with .vv')
+        // Decision logging (audit 2026-11-24): every .vv attempt
+        // leaves exactly one trail of INFO lines — lookup hit/miss,
+        // relay result, fallback result — so a live failure says
+        // WHERE the chain broke instead of just "didn't work".
+        const vlog = (fired, reason) => {
+          try {
+            ctx.logger?.info?.({ feature: 'vv', jid: ctx.jid, id: q.key?.id, fired, reason }, 'vv: open decided')
+          } catch {}
+        }
+
+        // Delivery target: this chat by default; .vv2 sets
+        // ctx._vvDest to the sender's DM before delegating here,
+        // and cross-chat sends drop the quote (it belongs to the
+        // invoking chat).
+        const dest = ctx._vvDest || ctx.jid
+        const sendOpts = dest === ctx.jid ? { quoted: msg } : {}
+
+        // Levanter mechanism: work from the STORED original message
+        // (lib/handler stores every view-once proto on arrival, the
+        // way Levanter's message store feeds its .save/.forward →
+        // forwardOrBroadCast). The stored proto carries the original
+        // key and the full media node; the quoted copy in the reply
+        // is only the fallback source.
+        const voProto = ctx.session?._voProtos?.get(q.key.id)
+        const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
+        if (!stored) vlog(false, 'store-miss')
+        let source = stored ? { key: stored.key, message: stored.message } : q
+        let { innerType, innerMsg, wasViewOnce } = unwrapViewOnce(source.message)
+        if (!wasViewOnce) {
+          vlog(false, 'not-view-once')
+          return ctx.reply('❌ Reply to a *view-once* message with .vv')
+        }
+
+        // View-once text — re-send it as a normal text message.
+        if (innerType === 'conversation' || innerType === 'extendedTextMessage') {
+          const txt = innerType === 'conversation' ? innerMsg : innerMsg?.text
+          if (typeof txt === 'string' && txt.trim()) {
+            await sock.sendMessage(dest, { text: txt }, sendOpts)
+            ctx._vvSent = true; vlog(true, 'text-resent')
+            return
+          }
+          vlog(false, 'media-unavailable')
+          return ctx.reply(VV_EXPIRED_BOX)
+        }
+
+        if (innerType !== 'imageMessage' && innerType !== 'videoMessage' && innerType !== 'audioMessage') {
+          vlog(false, 'not-view-once')
+          return ctx.reply('❌ Reply to a *view-once* message with .vv')
+        }
+
+        // No media key = WhatsApp never delivered the media content
+        // to this companion (web-class placeholder). Trying to relay
+        // or download it can only produce a broken/empty message, so
+        // say so honestly instead (owner's no-fake rule).
+        const hasKey = (m) => {
+          const k = m?.mediaKey
+          return !!k && (typeof k === 'string' ? k.length > 0 : k.length > 0)
+        }
+        // Arrival-captured copy: if the saver caught THIS message
+        // at arrival (exact message id only — never another message
+        // from the same sender), the buffer is already here — send
+        // it directly, no key needed.
+        if (!hasKey(innerMsg)) {
+          const storeKey = `${ctx.jid}|${q.key.id}`
+          let saved = ctx.session?._voSavedById?.get(storeKey)
+          if (!saved?.buffer?.length) {
+            // Restart-proof copy: the arrival saver also persists
+            // each view-once in the session DB (3-day retention),
+            // so it still opens after the bot restarts.
+            const row = await store.getVoCopy(ctx.session?.number, storeKey).catch(() => null)
+            if (row?.buffer?.length) {
+              saved = row
+              if (!ctx.session._voSavedById) ctx.session._voSavedById = new Map()
+              ctx.session._voSavedById.set(storeKey, row)
+            }
+          }
+          if (saved?.buffer?.length) {
+            const cap = saved.kind === 'audio' ? undefined : vvCaption(saved.caption || '')
+            if (saved.kind === 'image') {
+              await sock.sendMessage(dest, { image: saved.buffer, caption: cap }, sendOpts)
+            } else if (saved.kind === 'video') {
+              await sock.sendMessage(dest, { video: saved.buffer, caption: cap }, sendOpts)
+            } else {
+              await sock.sendMessage(dest, { audio: saved.buffer, mimetype: saved.mimetype || 'audio/ogg; codecs=opus', ptt: saved.ptt }, sendOpts)
+            }
+            ctx._vvSent = true; vlog(true, 'saved-copy')
+            return
+          }
+        }
+        if (!hasKey(innerMsg)) {
+          console.log('[VV] bail no-media-key', JSON.stringify({ jid: ctx.jid, innerType, stored: !!stored, voProtos: ctx.session?._voProtos?.size || 0, savedById: ctx.session?._voSavedById?.size || 0, savedSenders: ctx.session?._voSaved?.size || 0, qid: q.key?.id, qpart: q.key?.participant || null }))
+          vlog(false, 'no-media-key')
+          return ctx.reply(VV_EXPIRED_BOX)
+        }
+
+        // PRIMARY — proto-level re-send (the Levanter way): rebuild
+        // a fresh message from the UNWRAPPED inner proto (media node
+        // carried over verbatim — mediaKey/directPath intact) and
+        // relay it. No download happens, so the "media expired"
+        // failure of the download path cannot occur here. The media
+        // node's own viewOnce flag (V2-extension style) is stripped
+        // so the copy arrives as a normal, openable message.
+        try {
+          const inner = { ...innerMsg }
+          delete inner.viewOnce
+          if (innerType === 'imageMessage' || innerType === 'videoMessage') inner.caption = vvCaption(inner.caption || '')
+          const waMsg = generateWAMessageFromContent(dest, { [innerType]: inner }, {
+            userJid: sock.user?.id,
+            quoted: dest === ctx.jid ? msg : undefined,
+            logger: ctx.logger,
+          })
+          await sock.relayMessage(dest, waMsg.message, { messageId: waMsg.key.id })
+          ctx._vvSent = true; vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
+          return
+        } catch {
+          vlog(false, 'relay-failed')
+        }
+
+        // FALLBACK — download, from the stored original first (its
+        // key is the one WhatsApp issued, so a re-upload request
+        // reaches the sender), then from the quoted copy.
+        let buf = null
+        const dlOpts = {
+          logger: ctx.logger,
+          reuploadRequest: (m) => sock.updateMediaMessage(m),
+        }
+        buf = await downloadMediaMessage(source, 'buffer', {}, dlOpts).catch(() => null)
+        if (!buf && stored) {
+          buf = await downloadMediaMessage(q, 'buffer', {}, dlOpts).catch(() => null)
+        }
+        if (!buf) {
+          vlog(false, 'media-unavailable')
+          return ctx.reply(VV_EXPIRED_BOX)
+        }
+        ctx._vvSent = true; vlog(true, 'downloaded')
+
+        const caption = vvCaption(innerMsg?.caption || '')
+        if (innerType === 'imageMessage') {
+          await sock.sendMessage(dest, { image: buf, caption }, sendOpts)
+        } else if (innerType === 'videoMessage') {
+          await sock.sendMessage(dest, { video: buf, caption }, sendOpts)
+        } else {
+          await sock.sendMessage(
+            dest,
+            {
+              audio: buf,
+              mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
+              ptt: !!innerMsg?.ptt,
+            },
+            sendOpts
+          )
+        }
+      })
+
 module.exports = {
   // Exposed for local tests only — the plugin loader ignores this key.
   _internals: { videoToSticker, videoToMp3, audioFilterToMp3, ffmpegConvert, convertUnit, MORSE_MAP },
@@ -755,7 +759,7 @@ module.exports = {
         const now = new Date()
         if (!args) {
           return ctx.reply(
-            `┌─── ❖ *𝐓𝐈𝐌𝐄* ❖ ───┐\n│ 🕒 *Server time:* ${now.toLocaleString()}\n│ 🌍 *UTC:* ${now.toUTCString()}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Tip:* .time Karachi for a city's time`
+            `┌──── *ᴛɪᴍᴇ* ────┐\n│ 🕒 *Server time:* ${now.toLocaleString()}\n│ 🌍 *UTC:* ${now.toUTCString()}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Tip:* .time Karachi for a city's time`
           )
         }
         try {
@@ -770,7 +774,7 @@ module.exports = {
             minute: '2-digit',
             second: '2-digit',
           })
-          await ctx.reply(`┌─── ❖ *𝐓𝐈𝐌𝐄* ❖ ───┐\n│ 🕒 *${place.name}, ${place.country || ''}*\n│ ${fmt.format(now)}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+          await ctx.reply(`┌──── *ᴛɪᴍᴇ* ────┐\n│ 🕒 *${place.name}, ${place.country || ''}*\n│ ${fmt.format(now)}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
         } catch {
           await ctx.reply('❌ Time service is not responding right now.')
         }
@@ -792,7 +796,7 @@ module.exports = {
           )
           const c = w.current
           await ctx.reply(
-            `┌─── ❖ *𝐖𝐄𝐀𝐓𝐇𝐄𝐑* ❖ ───┐\n│ 🌤️ *${place.name}, ${place.country || ''}*\n│ ${WMO[c.weather_code] || '—'}\n│ 🌡️ *Temperature:* ${c.temperature_2m}°C (feels ${c.apparent_temperature}°C)\n│ 💧 *Humidity:* ${c.relative_humidity_2m}%\n│ 💨 *Wind:* ${c.wind_speed_10m} km/h\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ᴡᴇᴀᴛʜᴇʀ* ────┐\n│ 🌤️ *${place.name}, ${place.country || ''}*\n│ ${WMO[c.weather_code] || '—'}\n│ 🌡️ *Temperature:* ${c.temperature_2m}°C (feels ${c.apparent_temperature}°C)\n│ 💧 *Humidity:* ${c.relative_humidity_2m}%\n│ 💨 *Wind:* ${c.wind_speed_10m} km/h\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
           await ctx.reply('❌ Weather service is not responding right now.')
@@ -923,7 +927,7 @@ module.exports = {
           site = new URL(pageUrl).hostname.replace(/^www\./, '')
         } catch {}
         const desc = (info.description || '').trim()
-        const lines = ['┌─── ❖ *𝐋𝐈𝐍𝐊 𝐈𝐍𝐅𝐎* ❖ ───┐']
+        const lines = ['┌──── *ʟɪɴᴋ ɪɴꜰᴏ* ────┐']
         lines.push(`│ 📄 *Title:* ${info.title || '—'}`)
         if (site) lines.push(`│ 🌐 *Site:* ${site}`)
         if (desc) lines.push(`│ 📝 *Description:* ${desc.length > 200 ? `${desc.slice(0, 197)}…` : desc}`)
@@ -1001,7 +1005,7 @@ module.exports = {
           const def = meaning?.definitions?.[0]?.definition
           if (!entry || !def) throw new Error('not found')
           await ctx.reply(
-            `┌─── ❖ *𝐃𝐄𝐅𝐈𝐍𝐄* ❖ ───┐\n│ 📖 *${entry.word}*\n│ 🏷️ *Type:* ${meaning.partOfSpeech || '—'}\n│ 📝 ${def}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ᴅᴇꜰɪɴᴇ* ────┐\n│ 📖 *${entry.word}*\n│ 🏷️ *Type:* ${meaning.partOfSpeech || '—'}\n│ 📝 ${def}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
           await ctx.reply(`❌ No definition found for "${word}".`)
@@ -1030,7 +1034,7 @@ module.exports = {
           const fmt = (n) =>
             n.toLocaleString('en-US', { maximumFractionDigits: 2 })
           await ctx.reply(
-            `┌─── ❖ *𝐂𝐔𝐑𝐑𝐄𝐍𝐂𝐘* ❖ ───┐\n│ 💱 *${fmt(amount)} ${from}* = *${fmt(converted)} ${to}*\n│ 📈 *Rate:* 1 ${from} = ${rate} ${to}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ᴄᴜʀʀᴇɴᴄʏ* ────┐\n│ 💱 *${fmt(amount)} ${from}* = *${fmt(converted)} ${to}*\n│ 📈 *Rate:* 1 ${from} = ${rate} ${to}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
           await ctx.reply('❌ Currency service is not responding right now, or a code is wrong.')
@@ -1166,7 +1170,7 @@ module.exports = {
           if (first && (first.name || first.notify)) name = first.name || first.notify
         }
 
-        const lines = ['┌─── ❖ *𝐖𝐇𝐎𝐈𝐒* ❖ ───┐']
+        const lines = ['┌──── *ᴡʜᴏɪs* ────┐']
         if (name) lines.push(`│ 👤 *Name:* ${name}`)
         lines.push(`│ 📱 *Number:* +${num}`)
         if (bio) lines.push(`│ 📝 *Bio:* ${bio}`)
@@ -1217,7 +1221,6 @@ module.exports = {
     },
     {
       pattern: 'vv',
-      aliases: ['openviewonce', 'openphoto', 'openvideo'],
       fromMe: false,
       desc: 'open a view-once message (reply to it)',
       usage: '.vv — reply to a view-once image, video, voice note or text',
@@ -1234,10 +1237,11 @@ module.exports = {
         // .vv2 = the same proven opener as .vv (stored original +
         // arrival-captured copy), delivered to the sender's DM
         // instead of this chat. The old quoted-copy download path
-        // is gone — quoted copies carry no media key.
+        // is gone — quoted copies carry no media key, which is why
+        // it leaked a raw download error to the user.
         let dest = ctx.sender || msg.key.participant || msg.key.remoteJid || ''
         if (String(dest).endsWith('@g.us')) dest = msg.key.participant || ''
-        dest = String(dest).replace(/:\d+@/, '@')
+        dest = String(dest).replace(/:\\d+@/, '@')
         if (!dest || dest.endsWith('@g.us') || dest.endsWith('@broadcast') || dest.endsWith('@newsletter')) {
           return ctx.reply('❌ Could not find your DM.')
         }
@@ -1286,25 +1290,28 @@ module.exports = {
           return ctx.reply(USAGE)
         }
 
-        let buf = await downloadMediaMessage(source, 'buffer', {}).catch(() => null)
-        if (!buf && stored) buf = await downloadMediaMessage(q, 'buffer', {}).catch(() => null)
+        let buf = await withTimeout(downloadMediaMessage(source, 'buffer', {}), 30000).catch(() => null)
+        if (!buf && stored) buf = await withTimeout(downloadMediaMessage(q, 'buffer', {}), 30000).catch(() => null)
         if (!buf) return ctx.reply('❌ Could not fetch that media — please try again.')
 
         const caption = innerMsg?.caption || undefined
         if (innerType === 'imageMessage') {
-          await sock.sendMessage(ctx.jid, { image: buf, viewOnce: true, caption }, { quoted: msg })
+          await withTimeout(sock.sendMessage(ctx.jid, { image: buf, viewOnce: true, caption }, { quoted: msg }), 45000)
         } else if (innerType === 'videoMessage') {
-          await sock.sendMessage(ctx.jid, { video: buf, viewOnce: true, caption }, { quoted: msg })
+          await withTimeout(sock.sendMessage(ctx.jid, { video: buf, viewOnce: true, caption }, { quoted: msg }), 45000)
         } else {
-          await sock.sendMessage(
-            ctx.jid,
-            {
-              audio: buf,
-              mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
-              ptt: !!innerMsg?.ptt,
-              viewOnce: true,
-            },
-            { quoted: msg }
+          await withTimeout(
+            sock.sendMessage(
+              ctx.jid,
+              {
+                audio: buf,
+                mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
+                ptt: !!innerMsg?.ptt,
+                viewOnce: true,
+              },
+              { quoted: msg }
+            ),
+            45000
           )
         }
       }),
@@ -1365,7 +1372,7 @@ module.exports = {
         const list = ctx.session.settings.userNotes?.[ctx.sender] || []
         if (!list.length) return ctx.reply('📝 *No notes yet.*\n◦ Add one with .note <text>')
         const lines = list.map((n, i) => `│ ${i + 1}. ${n}`)
-        await ctx.reply(`┌─── ❖ *𝐘𝐎𝐔𝐑 𝐍𝐎𝐓𝐄𝐒* ❖ ───┐\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ Delete with ${ctx.prefix}delnote <number>`)
+        await ctx.reply(`┌──── *ʏᴏᴜʀ ɴᴏᴛᴇs* ────┐\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ Delete with ${ctx.prefix}delnote <number>`)
       }),
     },
     {
@@ -1410,7 +1417,7 @@ module.exports = {
           const short = extract.length > 700 ? extract.slice(0, 700).trimEnd() + '…' : extract
           const page = d.content_urls?.desktop?.page || ''
           await ctx.replyLink(
-            `┌─── ❖ *𝐖𝐈𝐊𝐈𝐏𝐄𝐃𝐈𝐀* ❖ ───┐\n│ 📚 *${d.title || topic}*\n│ ${short}${page ? `\n│ 🔗 ${page}` : ''}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ᴡɪᴋɪᴘᴇᴅɪᴀ* ────┐\n│ 📚 *${d.title || topic}*\n│ ${short}${page ? `\n│ 🔗 ${page}` : ''}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
           await ctx.reply(`❌ No Wikipedia article found for "${topic}".`)
@@ -1437,7 +1444,7 @@ module.exports = {
           return ctx.reply(`❌ Cannot convert ${from} to ${to}.\n◦ *Supported pairs:* ${PAIRS}`)
         }
         const fmt = (n) => String(parseFloat(n.toFixed(6)))
-        await ctx.reply(`┌─── ❖ *𝐔𝐍𝐈𝐓* ❖ ───┐\n│ 🔁 *${fmt(value)} ${from}* = *${fmt(out)} ${to}*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        await ctx.reply(`┌──── *ᴜɴɪᴛ* ────┐\n│ 🔁 *${fmt(value)} ${from}* = *${fmt(out)} ${to}*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       }),
     },
     {
@@ -1461,14 +1468,14 @@ module.exports = {
                 .join('')
             )
             .join(' ')
-          return ctx.reply(`┌─── ❖ *𝐌𝐎𝐑𝐒𝐄* ❖ ───┐\n│ 🔤 ${decoded}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+          return ctx.reply(`┌──── *ᴍᴏʀsᴇ* ────┐\n│ 🔤 ${decoded}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
         }
         const encoded = input
           .toUpperCase()
           .split(/\s+/)
           .map((word) => [...word].map((ch) => MORSE_MAP[ch] || ch).join(' '))
           .join(' / ')
-        await ctx.reply(`┌─── ❖ *𝐌𝐎𝐑𝐒𝐄* ❖ ───┐\n│ ${encoded}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        await ctx.reply(`┌──── *ᴍᴏʀsᴇ* ────┐\n│ ${encoded}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       }),
     },
     {
@@ -1508,7 +1515,7 @@ module.exports = {
         const bdayLine =
           daysTo === 0 ? '🎂 *Today is the birthday!*' : `🎂 *Next birthday:* in ${daysTo} day(s)`
         await ctx.reply(
-          `┌─── ❖ *𝐀𝐆𝐄* ❖ ───┐\n│ 📅 *Born:* ${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}-${year}\n│ 🎈 *Age:* ${y} years, ${mo} months, ${d} days\n│ ${bdayLine}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ᴀɢᴇ* ────┐\n│ 📅 *Born:* ${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}-${year}\n│ 🎈 *Age:* ${y} years, ${mo} months, ${d} days\n│ ${bdayLine}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       }),
     },
@@ -1528,7 +1535,7 @@ module.exports = {
         if (!hit) return ctx.reply('❌ Could not check that number right now. Please try again.')
         if (hit.exists) {
           return ctx.reply(
-            `┌─── ❖ *𝐖𝐇𝐀𝐓𝐒𝐀𝐏𝐏 𝐂𝐇𝐄𝐂𝐊* ❖ ───┐\n│ ✅ *+${num} is on WhatsApp*\n│ 🆔 ${hit.jid || `${num}@s.whatsapp.net`}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ᴡʜᴀᴛsᴀᴘᴘ ᴄʜᴇᴄᴋ* ────┐\n│ ✅ *+${num} is on WhatsApp*\n│ 🆔 ${hit.jid || `${num}@s.whatsapp.net`}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         }
         await ctx.reply(`❌ +${num} is not on WhatsApp.`)
@@ -1585,7 +1592,7 @@ module.exports = {
           } catch {}
         }
         if (!fields) return ctx.reply('❌ Could not look up that IP right now. Please try again.')
-        const lines = ['┌─── ❖ *𝐈𝐏 𝐈𝐍𝐅𝐎* ❖ ───┐']
+        const lines = ['┌──── *ɪᴘ ɪɴꜰᴏ* ────┐']
         for (const [label, value] of fields) {
           if (value) lines.push(`│ 🌐 *${label}:* ${value}`)
         }
@@ -1722,7 +1729,7 @@ module.exports = {
         if (!list.length) {
           return ctx.reply(`🗓️ No scheduled messages in this chat.\n◦ *Set one:* ${ctx.prefix}setschedule 2h <text>`)
         }
-        const lines = ['┌─── ❖ *𝐒𝐂𝐇𝐄𝐃𝐔𝐋𝐄𝐃* ❖ ───┐']
+        const lines = ['┌──── *sᴄʜᴇᴅᴜʟᴇᴅ* ────┐']
         list.forEach((x, i) => {
           lines.push(`│ ${i + 1}. *${pktTimeString(x.fireAt)}* — ${String(x.text).slice(0, 60)}`)
         })
@@ -1767,7 +1774,7 @@ module.exports = {
         if (getContentType(tm) !== 'imageMessage') {
           return ctx.reply('❌ *Use:* .ocr — reply to an *image*')
         }
-        const buf = await downloadMediaMessage(target, 'buffer', {}).catch(() => null)
+        const buf = await withTimeout(downloadMediaMessage(target, 'buffer', {}), 30000).catch(() => null)
         if (!buf) return ctx.reply('❌ Failed to download that image.')
         await ctx.reply('🔎 Reading the text in that image…')
         const text = await ocrImage(buf).catch(() => null)

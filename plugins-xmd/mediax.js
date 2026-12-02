@@ -9,7 +9,7 @@
  * Every sticker sent here carries Ahmed's EXIF (lib/webpExif).
  */
 
-const { downloadMediaMessage, getContentType, generateWAMessageContent, generateWAMessageFromContent } = require('@whiskeysockets/baileys')
+const { downloadMediaMessage, getContentType, generateWAMessageContent, generateWAMessageFromContent, generateMessageIDV2, proto } = require('@whiskeysockets/baileys')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
 const toolsPlugin = require('./tools')
 
@@ -17,6 +17,212 @@ const videoToSticker = toolsPlugin._internals?.videoToSticker
 const audioFilterToMp3 = toolsPlugin._internals?.audioFilterToMp3
 const ffmpegConvert = toolsPlugin._internals?.ffmpegConvert
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const Crypto = require('crypto')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const sharp = require('sharp')
+
+// Upstream Baileys rc14 has no 'sticker-pack' media type in its
+// Defaults tables, so encryptedStream/waUploadToServer cannot use
+// it. Add the two entries (values from WhatsApp's own tables) to
+// the SAME module objects the library reads at call time.
+try {
+  const D = require('@whiskeysockets/baileys/lib/Defaults/index.js')
+  if (!D.MEDIA_HKDF_KEY_MAPPING['sticker-pack']) D.MEDIA_HKDF_KEY_MAPPING['sticker-pack'] = 'Sticker Pack'
+  if (!D.MEDIA_HKDF_KEY_MAPPING['thumbnail-sticker-pack']) D.MEDIA_HKDF_KEY_MAPPING['thumbnail-sticker-pack'] = 'Sticker Pack Thumbnail'
+  if (!D.MEDIA_PATH_MAP['sticker-pack']) D.MEDIA_PATH_MAP['sticker-pack'] = '/mms/sticker-pack'
+  if (!D.MEDIA_PATH_MAP['thumbnail-sticker-pack']) D.MEDIA_PATH_MAP['thumbnail-sticker-pack'] = '/mms/thumbnail-sticker-pack'
+} catch {}
+let _getMediaKeys = null
+try {
+  _getMediaKeys = require('@whiskeysockets/baileys/lib/Utils/messages-media.js').getMediaKeys
+} catch {}
+
+// Encrypt a buffer exactly like Baileys' encryptedStream (AES-256-
+// CBC + HMAC-SHA256 truncated to 10 bytes), with an optional fixed
+// mediaKey (the pack thumbnail is keyed by the pack's own key).
+async function encryptMedia(buf, mediaType, mediaKey) {
+  if (!_getMediaKeys) throw new Error('media keys unavailable')
+  const key = mediaKey || Crypto.randomBytes(32)
+  const { cipherKey, iv, macKey } = await _getMediaKeys(key, mediaType)
+  const aes = Crypto.createCipheriv('aes-256-cbc', cipherKey, iv)
+  const cipher = Buffer.concat([aes.update(buf), aes.final()])
+  const mac = Crypto.createHmac('sha256', macKey).update(iv).update(cipher).digest().subarray(0, 10)
+  const enc = Buffer.concat([cipher, mac])
+  const encFilePath = path.join(os.tmpdir(), `${mediaType}-${Date.now()}-${Math.floor(Math.random() * 1e6)}-enc`)
+  fs.writeFileSync(encFilePath, enc)
+  return {
+    mediaKey: key,
+    fileSha256: Crypto.createHash('sha256').update(buf).digest(),
+    fileEncSha256: Crypto.createHash('sha256').update(enc).digest(),
+    encFilePath,
+    fileLength: buf.length,
+  }
+}
+
+// Minimal stored (no-compression) ZIP writer — stickers are
+// already-compressed WebP, so storing is what the reference
+// implementations do too (fflate level 0).
+const CRC_TABLE = (() => {
+  const t = new Int32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    t[n] = c
+  }
+  return t
+})()
+function crc32(buf) {
+  let c = 0xffffffff
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+function zipStore(entries) {
+  const chunks = []
+  const central = []
+  let offset = 0
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8')
+    const crc = crc32(e.data)
+    const lh = Buffer.alloc(30)
+    lh.writeUInt32LE(0x04034b50, 0)
+    lh.writeUInt16LE(20, 4)
+    lh.writeUInt16LE(0x0800, 6)
+    lh.writeUInt16LE(0, 8)
+    lh.writeUInt16LE(0, 10)
+    lh.writeUInt16LE(0x21, 12)
+    lh.writeUInt32LE(crc, 14)
+    lh.writeUInt32LE(e.data.length, 18)
+    lh.writeUInt32LE(e.data.length, 22)
+    lh.writeUInt16LE(nameBuf.length, 26)
+    lh.writeUInt16LE(0, 28)
+    chunks.push(lh, nameBuf, e.data)
+    const ch = Buffer.alloc(46)
+    ch.writeUInt32LE(0x02014b50, 0)
+    ch.writeUInt16LE(20, 4)
+    ch.writeUInt16LE(20, 6)
+    ch.writeUInt16LE(0x0800, 8)
+    ch.writeUInt16LE(0, 10)
+    ch.writeUInt16LE(0, 12)
+    ch.writeUInt16LE(0x21, 14)
+    ch.writeUInt32LE(crc, 16)
+    ch.writeUInt32LE(e.data.length, 20)
+    ch.writeUInt32LE(e.data.length, 24)
+    ch.writeUInt16LE(nameBuf.length, 28)
+    ch.writeUInt32LE(0, 38)
+    ch.writeUInt32LE(offset, 42)
+    central.push(Buffer.concat([ch, nameBuf]))
+    offset += 30 + nameBuf.length + e.data.length
+  }
+  const centralBuf = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(entries.length, 8)
+  end.writeUInt16LE(entries.length, 10)
+  end.writeUInt32LE(centralBuf.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...chunks, centralBuf, end])
+}
+
+// Send ONE WhatsApp sticker-pack message (up to 60 stickers).
+// stickers: [{ buf (webp), isAnimated, emojis }]
+async function sendStickerPack(sock, jid, { name, publisher, stickers }) {
+  const packId = generateMessageIDV2()
+  const entries = []
+  const seenFiles = new Set()
+  const meta = []
+  for (const s of stickers) {
+    // Filename MUST be the RFC 4648 base64url of the file's sha256 —
+    // WhatsApp verifies pack stickers by this name; any other form
+    // makes the client refuse the pack ("could not download").
+    const fileName = `${Crypto.createHash('sha256').update(s.buf).digest('base64url')}.webp`
+    if (!seenFiles.has(fileName)) {
+      seenFiles.add(fileName)
+      entries.push({ name: fileName, data: s.buf })
+    }
+    meta.push({
+      fileName,
+      mimetype: 'image/webp',
+      isAnimated: s.buf.includes('ANIM'),
+      emojis: Array.isArray(s.emojis) ? s.emojis : [],
+      accessibilityLabel: '',
+    })
+  }
+  const trayIconFileName = `${packId}.webp`
+  entries.push({ name: trayIconFileName, data: stickers[0].buf })
+  const zipBuffer = zipStore(entries)
+  const up = await encryptMedia(zipBuffer, 'sticker-pack')
+  let upRes
+  try {
+    upRes = await sock.waUploadToServer(up.encFilePath, {
+      fileEncSha256B64: up.fileEncSha256.toString('base64'),
+      mediaType: 'sticker-pack',
+    })
+  } finally {
+    fs.unlink(up.encFilePath, () => {})
+  }
+  const obj = {
+    name,
+    publisher,
+    stickerPackId: packId,
+    packDescription: '',
+    stickerPackOrigin: 2, // USER_CREATED
+    stickerPackSize: zipBuffer.length,
+    stickers: meta,
+    fileSha256: up.fileSha256,
+    fileEncSha256: up.fileEncSha256,
+    mediaKey: up.mediaKey,
+    directPath: upRes.directPath,
+    fileLength: zipBuffer.length,
+    mediaKeyTimestamp: Math.floor(Date.now() / 1000),
+    trayIconFileName,
+  }
+  // Tray thumbnail (252x252 JPEG, keyed by the pack's mediaKey) —
+  // optional: the pack still sends if this fails.
+  try {
+    let thumb
+    try {
+      thumb = await sharp(stickers[0].buf).resize(252, 252).jpeg().toBuffer()
+    } catch {
+      thumb = stickers[0].buf
+    }
+    const tUp = await encryptMedia(thumb, 'thumbnail-sticker-pack', up.mediaKey)
+    try {
+      const tRes = await sock.waUploadToServer(tUp.encFilePath, {
+        fileEncSha256B64: tUp.fileEncSha256.toString('base64'),
+        mediaType: 'thumbnail-sticker-pack',
+      })
+      obj.thumbnailDirectPath = tRes.directPath
+      obj.thumbnailSha256 = tUp.fileSha256
+      obj.thumbnailEncSha256 = tUp.fileEncSha256
+      obj.thumbnailHeight = 252
+      obj.thumbnailWidth = 252
+      obj.imageDataHash = Crypto.createHash('sha256').update(thumb).digest('base64')
+    } finally {
+      fs.unlink(tUp.encFilePath, () => {})
+    }
+  } catch {}
+  // TEMP pack debug (test build only — remove before fleet rollout)
+  console.log('[PACKDBG]', JSON.stringify({
+    name,
+    stickers: meta.length,
+    zipBytes: zipBuffer.length,
+    directPath: obj.directPath,
+    mediaUrl: upRes.mediaUrl || null,
+    mediaKey: Buffer.from(up.mediaKey).toString('base64'),
+    fileSha256: Buffer.from(up.fileSha256).toString('base64'),
+    fileEncSha256: Buffer.from(up.fileEncSha256).toString('base64'),
+    thumbPath: obj.thumbnailDirectPath || null,
+  }))
+  const waMsg = generateWAMessageFromContent(
+    jid,
+    { stickerPackMessage: proto.Message.StickerPackMessage.fromObject(obj) },
+    { userJid: sock.user?.id }
+  )
+  await sock.relayMessage(jid, waMsg.message, { messageId: waMsg.key.id })
+}
 
 const safe = (fn) => async (sock, msg, args, ctx) => {
   try {
@@ -275,7 +481,7 @@ module.exports = {
     {
       pattern: 'tgs',
       fromMe: true,
-      desc: 'send a FULL Telegram sticker pack here with the AHMED XMD name (owner)',
+      desc: 'send a FULL Telegram sticker pack here as a WhatsApp sticker pack (owner)',
       usage: '.tgs <pack link> — or reply to a message containing the pack link',
       type: 'tools',
       handler: async (sock, msg, args, ctx) => {
@@ -302,83 +508,143 @@ module.exports = {
         // Hard cap (ChatGPT recheck 2026-11-26): oversized packs are
         // refused openly, never silently truncated.
         if (stickers.length > 120) {
-          return ctx.reply(`❌ Ye pack bohat bara hai (${stickers.length} stickers) — ek dafa mai zyada say zyada 120 bhej sakta hu.`)
+          return ctx.reply(`❌ This pack is too large (${stickers.length} stickers) — the limit is 120 stickers per request.`)
         }
         ctx.session._tgsRunning = true
         const title = setData.title || packName
-        await ctx.reply(`📦 *${title}*\nTotal: ${stickers.length} stickers — sending now, this will take a bit...`)
-        let sent = 0
+        await ctx.reply(`📦 *${title}*\nTotal: ${stickers.length} stickers — building your WhatsApp sticker pack, this will take a bit...`)
         let converted = 0
         let skippedTgs = 0
         let failed = 0
-        let stopped = false
+        // Downloads run 12-at-a-time and video conversions 3-at-a-
+        // time — the old one-by-one loop took minutes on big packs.
+        const prepared = new Array(stickers.length).fill(null)
         try {
-          for (const st of stickers) {
-            if (st.is_animated) {
-              skippedTgs++ // .tgs (Lottie) cannot be converted yet
-              continue
+          let cursor = 0
+          const downloadWorker = async () => {
+            while (cursor < stickers.length) {
+              const idx = cursor++
+              const st = stickers[idx]
+              if (st.is_animated) {
+                skippedTgs++ // Lottie (.tgs) cannot be converted yet
+                continue
+              }
+              try {
+                const infoRes = await fetchWithTimeout(
+                  `${api}/getFile?file_id=${encodeURIComponent(st.file_id)}`
+                )
+                const info = await infoRes.json()
+                const filePath = info?.result?.file_path
+                if (!filePath) {
+                  failed++
+                  continue
+                }
+                const fileRes = await fetchWithTimeout(
+                  `https://api.telegram.org/file/bot${token}/${filePath}`,
+                  {},
+                  60000
+                )
+                if (!fileRes.ok) {
+                  failed++
+                  continue
+                }
+                const buf = Buffer.from(await fileRes.arrayBuffer())
+                prepared[idx] = { st, buf }
+              } catch {
+                failed++
+              }
             }
-            try {
-              const infoRes = await fetchWithTimeout(
-                `${api}/getFile?file_id=${encodeURIComponent(st.file_id)}`
-              )
-              const info = await infoRes.json()
-              const filePath = info?.result?.file_path
-              if (!filePath) {
-                failed++
-                continue
-              }
-              const fileRes = await fetchWithTimeout(
-                `https://api.telegram.org/file/bot${token}/${filePath}`,
-                {},
-                60000
-              )
-              if (!fileRes.ok) {
-                failed++
-                continue
-              }
-              let buf = Buffer.from(await fileRes.arrayBuffer())
-              let wasConverted = false
+          }
+          await Promise.all(Array.from({ length: 12 }, downloadWorker))
+          let convCursor = 0
+          const readyIdx = prepared.map((p, idx) => (p ? idx : -1)).filter((idx) => idx >= 0)
+          const convertWorker = async () => {
+            while (convCursor < readyIdx.length) {
+              const idx = readyIdx[convCursor++]
+              const { st, buf } = prepared[idx]
+              let out = buf
+              let animated = false
               if (st.is_video) {
                 if (!videoToSticker) {
+                  prepared[idx] = null
                   failed++
                   continue
                 }
-                buf = await videoToSticker(buf).catch(() => null)
-                if (!buf) {
+                out = await videoToSticker(buf).catch(() => null)
+                if (!out) {
+                  prepared[idx] = null
                   failed++
                   continue
                 }
-                wasConverted = true
+                animated = true
+                converted++
               }
-              const out = exifOrOriginal(buf, {
-                packId: 'ahmedxmd.sticker.telegram',
-                packName: STICKER_EXIF_META.packName,
-                publisher: 'AHMED XMD',
-                emojis: ['🔥'],
-              })
-              await sock.sendMessage(ctx.jid, { sticker: out })
-              sent++
-              if (wasConverted) converted++
-            } catch (e) {
-              failed++
-              if (/rate|overlimit|restrict|429|auth/i.test(String((e && e.message) || ''))) {
-                stopped = true
-                break
+              if (out.length > 1024 * 1024) {
+                prepared[idx] = null
+                failed++
+                continue
               }
+              prepared[idx] = { buf: out, isAnimated: animated, emojis: st.emoji ? [st.emoji] : [] }
             }
-            await sleep(1200 + Math.floor(Math.random() * 800))
           }
+          await Promise.all(Array.from({ length: 3 }, convertWorker))
         } finally {
           ctx.session._tgsRunning = false
         }
-        const processed = sent + failed + skippedTgs
-        const remaining = stickers.length - processed
-        let report = `╭━━〔 *AHMED XMD* 〕━━╮\n│ 📦 *STICKER PACK REPORT*\n│\n│ Pack: ${title}\n│ Total: ${stickers.length}\n│ ✅ Sent: ${sent}\n│ 🎞️ Converted: ${converted}\n│ ⏭️ Skipped (.tgs format): ${skippedTgs}\n│ ❌ Failed: ${failed}`
-        if (stopped) report += `\n│ 🛑 Stopped on a rate limit — remaining ${remaining} not sent`
-        else if (remaining > 0) report += `\n│ ⏸️ Baqi unprocessed: ${remaining}`
+        const collected = prepared.filter(Boolean)
+        if (!collected.length) {
+          return ctx.reply('❌ No stickers from that pack could be prepared.')
+        }
+        // WhatsApp allows at most 60 stickers in one pack message —
+        // larger sets are sent as multiple packs.
+        const chunks = []
+        for (let i = 0; i < collected.length; i += 60) chunks.push(collected.slice(i, i + 60))
+        let packsSent = 0
+        let packFailed = 0
+        for (let i = 0; i < chunks.length; i++) {
+          try {
+            await sendStickerPack(sock, ctx.jid, { name: chunks.length > 1 ? `${STICKER_EXIF_META.packName} (${i + 1}/${chunks.length})` : STICKER_EXIF_META.packName, publisher: STICKER_EXIF_META.publisher, stickers: chunks[i] })
+            packsSent++
+          } catch {
+            packFailed++
+          }
+          if (i < chunks.length - 1) await sleep(1000)
+        }
+        let report = `╭━━〔 *AHMED XMD* 〕━━╮\n│ 📦 *STICKER PACK REPORT*\n│\n│ Pack: ${title}\n│ Total: ${stickers.length}\n│ 📦 Packs sent: ${packsSent}\n│ 🎞️ Converted: ${converted}\n│ ⏭️ Skipped (.tgs format): ${skippedTgs}\n│ ❌ Failed: ${failed}`
+        if (packFailed) report += `\n│ ❌ Pack sends failed: ${packFailed}`
         report += '\n╰━━━━━━━━━━━━━━╯'
         await ctx.reply(report)
+      },
+    },
+    {
+      pattern: 'packtest',
+      fromMe: true,
+      desc: 'debug: send a tiny 3-sticker pack made by the bot itself (owner)',
+      usage: '.packtest',
+      type: 'tools',
+      handler: async (sock, msg, args, ctx) => {
+        const colors = ['#e74c3c', '#2ecc71', '#3498db']
+        const stickers = []
+        for (const c of colors) {
+          const raw = await sharp({
+            create: { width: 512, height: 512, channels: 4, background: c },
+          })
+            .webp()
+            .toBuffer()
+          const out = exifOrOriginal(raw, {
+            packId: STICKER_EXIF_META.packId,
+            packName: STICKER_EXIF_META.packName,
+            publisher: STICKER_EXIF_META.publisher,
+            emojis: ['🔥'],
+          })
+          stickers.push({ buf: out, emojis: ['🔥'] })
+        }
+        await sendStickerPack(sock, ctx.jid, {
+          name: STICKER_EXIF_META.packName,
+          publisher: STICKER_EXIF_META.publisher,
+          stickers,
+        })
+        await ctx.reply('📦 packtest sent — try downloading it.')
       },
     },
     {

@@ -245,7 +245,7 @@ module.exports = {
         if (!buf) return ctx.reply('❌ Failed to download that sticker.')
         const info = readStickerExif(buf)
         if (!info) return ctx.reply('No sticker info found in this one')
-        const lines = ['┌─── ❖ *𝐒𝐓𝐈𝐂𝐊𝐄𝐑 𝐈𝐍𝐅𝐎* ❖ ───┐']
+        const lines = ['┌──── *sᴛɪᴄᴋᴇʀ ɪɴꜰᴏ* ────┐']
         lines.push(`│ 🏷️ *Pack name:* ${info['sticker-pack-name'] || '—'}`)
         lines.push(`│ 👤 *Publisher:* ${info['sticker-pack-publisher'] || '—'}`)
         lines.push(`│ 🆔 *Pack ID:* ${info['sticker-pack-id'] || '—'}`)

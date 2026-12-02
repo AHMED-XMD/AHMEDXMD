@@ -58,7 +58,7 @@ module.exports = {
         if (payload && payload.status === 'new_pairing' && payload.code) {
           const code = payload.code
           const body =
-            `┌─── ❖ *𝐏𝐀𝐈𝐑𝐈𝐍𝐆 𝐂𝐎𝐃𝐄* ❖ ───┐\n` +
+            `┌──── *ᴘᴀɪʀɪɴɢ ᴄᴏᴅᴇ* ────┐\n` +
             `│ 📱 *Number:* ${number}\n` +
             `│\n` +
             `│ Open WhatsApp → Settings →\n` +

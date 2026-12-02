@@ -53,12 +53,12 @@ function boldSans(str) {
 }
 
 // Serif-bold (the menu's section headers, e.g. 𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎).
+const SC_MAP = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' }
 function boldSerif(str) {
   return [...String(str)]
     .map((ch) => {
       const c = ch.codePointAt(0)
-      if (c >= 65 && c <= 90) return String.fromCodePoint(0x1d400 + c - 65)
-      if (c >= 97 && c <= 122) return String.fromCodePoint(0x1d41a + c - 97)
+      if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) return SC_MAP[String.fromCharCode(c).toUpperCase()]
       if (c >= 48 && c <= 57) return String.fromCodePoint(0x1d7ce + c - 48)
       return ch
     })
@@ -76,7 +76,7 @@ function menuCard(botName, section, rows) {
     bannerMid,
     '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
     '',
-    `┌─── ❖ *${boldSerif(section)}* ❖ ───┐`,
+    `┌──── *${boldSerif(section)}* ────┐`,
     ...rows,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
@@ -209,12 +209,23 @@ module.exports = {
               }
             } catch {}
           } else {
-            const search = await yts(text)
-            if (!search || !search.videos.length) {
+            // Search via the Casper YTM API — yt-search dies on
+            // Heroku dynos ("Parse Error: Header overflow", proven
+            // in the .play2 log 2026-12-03).
+            const sres = await axios.get(`${CASPER_BASE}/api/search`, {
+              params: { q: text },
+              timeout: 30000,
+              headers: UA,
+            }).catch(() => null)
+            const top = sres?.data?.topResult
+            const hit = (top && top.videoId)
+              ? { id: top.videoId, title: top.title, thumbnail: top.thumbnail, author: top.subtitle }
+              : (() => { const r = (sres?.data?.results || []).find((x) => x && x.type === 'video' && x.id); return r ? { id: r.id, title: r.title } : null })()
+            if (!hit) {
               return ctx.reply(xmdBox('❌ *NOT FOUND*', ['No results found for that name.']))
             }
-            video = search.videos[0]
-            videoId = extractVideoId(video.url)
+            video = { url: `https://youtu.be/${hit.id}`, title: hit.title || text, thumbnail: hit.thumbnail || null, author: hit.author || '' }
+            videoId = hit.id
           }
 
           if (!videoId) {

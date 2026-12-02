@@ -11,7 +11,7 @@
 let MENU_BANNER = null
 try { MENU_BANNER = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')) } catch (e) {}
 
-const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'channel', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic']
+const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic', 'privacy', 'nsfw']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
   owner: 'OWNER',
@@ -35,6 +35,8 @@ const CATEGORY_TITLES = {
   notes: 'NOTES',
   tools: 'TOOLS',
   islamic: 'ISLAMIC',
+  privacy: 'PRIVACY',
+  nsfw: 'NSFW',
   misc: 'MISC',
 }
 
@@ -48,8 +50,8 @@ const TYPE_SYNONYMS = { music: 'download', utility: 'tools', main: 'general', in
 const MENU_CATEGORY_OVERRIDES = {
   // owner / system / settings
   tsend: 'owner', settings: 'system', inspect: 'system', msgtype: 'system',
-  pay: 'system', payall: 'system', setbio: 'system', setpp: 'system',
-  setprefix: 'system', setstatus: 'system',
+  pay: 'system', payall: 'system', setpp: 'system',
+  setprefix: 'system',
   addkeyword: 'settings', afk: 'settings', alwaysonline: 'settings',
   autojoin: 'settings',
   astatus: 'settings', autoreact: 'settings', autorecording: 'settings',
@@ -83,9 +85,6 @@ const MENU_CATEGORY_OVERRIDES = {
   bokeh: 'image', cartoon: 'image', color: 'image', dark: 'image',
   enhance: 'image', pencil: 'image', sketch: 'image', wanted: 'image',
   // channel / reactions
-  chr: 'channel', chreact: 'channel', addchannel: 'channel',
-  removechannel: 'channel', updatechannels: 'channel', listchannels: 'channel',
-  cid: 'channel', followch: 'channel',
   angry: 'reactions', confused: 'reactions', happy: 'reactions',
   heart: 'reactions', hot: 'reactions', moon: 'reactions', nikal: 'reactions',
   sad: 'reactions', shy: 'reactions',
@@ -95,7 +94,7 @@ const MENU_CATEGORY_OVERRIDES = {
   mp4: 'video', vcompress: 'video', vnote: 'video', vreverse: 'video',
   vrotate: 'video', vtrim: 'video',
   img: 'media', photo: 'media', setvv: 'media', toimg: 'media',
-  tomp3: 'media', toptt: 'media', vv: 'media', vv2: 'media',
+  tomp3: 'media', toptt: 'media', vv: 'media', vv2: 'media', antivv: 'media',
   define: 'search', fullss: 'search', ip: 'search', ison: 'search',
   linkinfo: 'search', shortlink: 'search', ss: 'search', url: 'search',
   weather: 'search', whois: 'search', wiki: 'search',
@@ -196,7 +195,7 @@ function buildMenu(ctx, onlyCat) {
   if (!onlyCat) {
     lines.push(
       '',
-      '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
+      '┌──── *sʏsᴛᴇᴍ ɪɴꜰᴏ* ────┐',
       `│ 👤 *User:* ${ctx.pushName}`,
       `│ 📱 *Bot No:* ${ctx.session.number}`,
       `│ 📍 *Prefix:* \` ${prefix === '' ? 'none' : prefix} \``,
@@ -264,14 +263,14 @@ function buildMenuCaption(ctx) {
     bannerMid,
     '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
     '',
-    '┌─── ❖ *𝐒𝐘𝐒𝐓𝐄𝐌 𝐈𝐍𝐅𝐎* ❖ ───┐',
+    '┌──── *sʏsᴛᴇᴍ ɪɴꜰᴏ* ────┐',
     `│ 👤 *User:* ${ctx.pushName}`,
     `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
     `│ ⏳ *Uptime:* ${uptimeStr}`,
     `│ 📊 *Commands:* ${list.length}`,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
-    '┌─── ❖ *𝐂𝐀𝐓𝐄𝐆𝐎𝐑𝐈𝐄𝐒* ❖ ───┐',
+    '┌──── *ᴄᴀᴛᴇɢᴏʀɪᴇs* ────┐',
     ...catRows,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
@@ -302,7 +301,7 @@ function buildList(ctx) {
     bannerMid,
     '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
     '',
-    '┌─── ❖ *𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐆𝐔𝐈𝐃𝐄* ❖ ───┐',
+    '┌──── *ᴄᴏᴍᴍᴀɴᴅ ɢᴜɪᴅᴇ* ────┐',
     `│ 📊 *Total Commands:* ${list.length}`,
     '│ Every command shows what it does.',
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
@@ -418,7 +417,7 @@ module.exports = {
         const min = Math.floor((up % 3600) / 60)
         const s = up % 60
         await ctx.reply(
-          `┌─── ❖ *𝐒𝐓𝐀𝐓𝐔𝐒* ❖ ───┐\n│ ✅ *Status:* AHMED XMD is alive\n│ 📱 *Number:* ${ctx.session.number}\n│ ⏱️ *Session uptime:* ${h}h ${min}m ${s}s\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *sᴛᴀᴛᴜs* ────┐\n│ ✅ *Status:* AHMED XMD is alive\n│ 📱 *Number:* ${ctx.session.number}\n│ ⏱️ *Session uptime:* ${h}h ${min}m ${s}s\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },
@@ -457,7 +456,7 @@ module.exports = {
           const cats = []
           for (const r of list) if (!cats.includes(r.type)) cats.push(r.type)
           const lines = [
-            '┌─── ❖ *𝐇𝐄𝐋𝐏* ❖ ───┐',
+            '┌──── *ʜᴇʟᴘ* ────┐',
             '│ ❓ *AHMED XMD — Help*',
             `│ ◦ Details for a command: ${prefix}help <command>`,
             `│ ◦ Full command list: ${prefix}menu`,
@@ -510,7 +509,7 @@ module.exports = {
           )
         }
         const lines = [
-          '┌─── ❖ *𝐇𝐄𝐋𝐏* ❖ ───┐',
+          '┌──── *ʜᴇʟᴘ* ────┐',
           `│ ❓ *${prefix}${reg.pattern}*`,
           `│ 📝 ${reg.desc || '—'}`,
           `│ 📂 *Category:* ${CATEGORY_TITLES[reg.type] || reg.type.toUpperCase()}`,
@@ -534,7 +533,7 @@ module.exports = {
           ? new Date(connectedAt).toLocaleString()
           : '—'
         await ctx.reply(
-          `┌─── ❖ *𝐔𝐏𝐓𝐈𝐌𝐄* ❖ ───┐\n│ 📱 *Number:* ${ctx.session.number}\n│ 🟢 *Session uptime:* ${fmtDur(upSec)}\n│ 🔌 *Connected since:* ${since}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ᴜᴘᴛɪᴍᴇ* ────┐\n│ 📱 *Number:* ${ctx.session.number}\n│ 🟢 *Session uptime:* ${fmtDur(upSec)}\n│ 🔌 *Connected since:* ${since}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },
@@ -556,13 +555,12 @@ module.exports = {
         const communities = allGroups.filter((g) => g.isCommunity || g.isCommunityAnnounce).length
         const n = allGroups.length - communities
         await ctx.reply(
-          `┌─── ❖ *𝐓𝐎𝐓𝐀𝐋 𝐆𝐑𝐎𝐔𝐏𝐒* ❖ ───┐\n│ 👥 *Total Groups:* ${n}${communities ? `\n│ 🏘️ *Communities:* ${communities} (not counted above)` : ''}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ᴛᴏᴛᴀʟ ɢʀᴏᴜᴘs* ────┐\n│ 👥 *Total Groups:* ${n}${communities ? `\n│ 🏘️ *Communities:* ${communities} (not counted above)` : ''}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },
   ],
 }
-
 // ── Public command catalog for the website docs (Ahmed's order
 // 2026-12-01) ─────────────────────────────────────────────────────
 // The SAME merge menuList() serves the bot menu from, exposed for

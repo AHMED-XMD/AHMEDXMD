@@ -56,6 +56,7 @@ const {
     saveGitHubFile,
     createDbSignalKeyStore,
     importSignalKeysFromDir,
+    exportSignalKeysToDir,
     claimSessionHost,
     claimSessionHostIfFree,
     getSessionHost,
@@ -80,14 +81,11 @@ const {
 // keeps it. Existing web sessions are never converted.
 const pairModeCache = new Map();
 async function resolvePairMode(number) {
-    // AHMED'S ORDER 2026-12-01 ~19:25 PKT: pairing must NEVER run
-    // on the Android setting — with Android in the flow the user
-    // cannot connect (proven on his own number: a stored
-    // pair-mode=android kept injecting Android into his QR/main
-    // sockets; the moment Android was removed entirely, his first
-    // QR attempt paired). Stored pair-mode files are ignored;
-    // pairing is always WEB. (Registered-session restores keep
-    // their Android-class claim for .vv — that is not pairing.)
+    // AHMED'S ORDER 2026-12-01 ~19:10 PKT: Android is OUT of pairing
+    // completely — every socket pairs as WEB (Safari) so QR pairing
+    // works. The stored pair-mode files and the ANDROID_ALL_PAIRINGS
+    // env are ignored; this short-circuit neutralizes every
+    // companionMode/Android-tuple site that consults this function.
     return 'web';
     if (process.env.ANDROID_ALL_PAIRINGS === '1') return 'android';
     const num = String(number || '').replace(/\D/g, '');
@@ -341,6 +339,9 @@ const processedMessages = new Set();
 // 🔥 FIX: SESSION STATUS TRACKING (ADDED)
 // ============================================
 const sessionStatus = new Map();
+const lastInboundAt = new Map(); // number -> ts of last inbound upsert (stuck-session detection, owner order 2026-12-02)
+const _keyImportAt = new Map(); // number -> ts of last signal-key file import
+const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored to Postgres
 // AHMED-XMD (Ahmed's order 2026-11-27): reconnect tries persist per number
 // across sockets — a fresh socket must NOT reset the count, or a refused
 // session loops forever at (1/N). After 5 failed tries the session is
@@ -367,6 +368,18 @@ async function notifySessionExpired(n) {
         expiredTagSent.delete(n); // let a later close retry the tag
     }
 }
+// NO-ERROR RULE (owner 2026-11-29): the user only pairs — getting
+// the app-state key is the BOT's job. If a session connects without
+// the key (chatModify commands would fail), keep nudging the
+// app-state sync in the background until the phone shares it.
+function ensureAppStateKey(conn, number) {
+    try {
+        if (conn && conn.authState && conn.authState.creds && conn.authState.creds.myAppStateKeyId) return;
+        const { nudgeAppStateSync } = require('./lib/no-error');
+        setTimeout(() => { try { nudgeAppStateSync(conn, String(number || '')); } catch (e) {} }, 5000);
+    } catch (e) {}
+}
+
 const pairQr = new Map(); // number -> { qr, at } latest QR string for QR-mode pairing
 // AHMED X main channel (owner order 2026-11-26): the welcome message's
 // forward source + third auto-follow channel. Only its invite code is
@@ -814,34 +827,6 @@ async function reactToChannel(conn, channelJid, postId, emoji) {
 // 🔥 MAIN PAIR FUNCTION
 // ============================================
 
-// Pairing flood guard (2026-12-01): the public launch flooded the
-// fleet with pairing attempts and WhatsApp began terminating fresh
-// pairing sockets on sight (428/405 in the logs — codes get issued
-// but the request never reaches the phone). Cap NEW pairings per app
-// (global window + per-number cooldown) so real users still get
-// through while retry storms and junk floods flatten out. Registered
-// sessions (restores, reconnects) are NEVER gated.
-const pairStarts = [];
-const pairLastByNumber = new Map();
-function pairGlobalOk(record) {
-    const now = Date.now();
-    while (pairStarts.length && now - pairStarts[0] > 60000) pairStarts.shift();
-    if (pairStarts.length >= 6) return false;
-    if (record) pairStarts.push(now);
-    return true;
-}
-function pairBudgetOk(number) {
-    const now = Date.now();
-    // A repeat call within the window is a CONTINUATION of the same
-    // attempt (the site's claim step and code step both land here
-    // seconds apart) - allow it without consuming budget again.
-    if (now - (pairLastByNumber.get(number) || 0) < 60000) return true;
-    if (!pairGlobalOk(true)) return false;
-    pairLastByNumber.set(number, now);
-    if (pairLastByNumber.size > 2000) pairLastByNumber.clear();
-    return true;
-}
-
 // Branded pairing codes (Ahmed's order 2026-12-01 21:19 PKT): every
 // pairing code comes from the AHMEDXMD family, rotating so each new
 // pairing shows a different one — Jawad-style (JAWADXMD). All are
@@ -872,8 +857,33 @@ async function xmdPair(number, res = null, mode = 'code') {
             if (existingRegistered) {
                 // A registered socket IS a live (or reconnecting) bot session —
                 // never a pairing in progress, never a stuck pairing to kill.
-                if (res && !res.headersSent) return res.json({ status: 'already_connected', message: 'Number is already connected' });
-                return;
+                // AHMED'S ORDER 2026-12-02: unless it has gone SILENT — a
+                // session that shows connected but has received nothing for
+                // minutes is dead wearing a healthy mask. The user
+                // re-connecting the SAME number must get a FRESH session,
+                // never an 'already connected' refusal. Only the session
+                // (creds + signal keys) is wiped: the user's DATA lives in
+                // Postgres keyed by NUMBER (settings + view-once copies),
+                // so it re-attaches to the new session by itself.
+                const lastIn = lastInboundAt.get(sanitizedNumber) || 0;
+                const silentFor = Date.now() - Math.max(lastIn, socketCreationTime.get(sanitizedNumber) || 0);
+                const stuckSession = ageMs > 120000 && silentFor > 120000;
+                if (!stuckSession) {
+                    if (res && !res.headersSent) return res.json({ status: 'already_connected', message: 'Number is already connected' });
+                    return;
+                }
+                xmdLog(`Stuck session for ${sanitizedNumber} (connected but silent ${Math.round(silentFor / 1000)}s) — fresh session, data kept by number`, 'warning');
+                const oldSock = activeSockets.get(sanitizedNumber);
+                try { oldSock.ev.removeAllListeners(); } catch (e) {}
+                try { oldSock.end(undefined); } catch (e) {}
+                activeSockets.delete(sanitizedNumber);
+                socketCreationTime.delete(sanitizedNumber);
+                lastInboundAt.delete(sanitizedNumber);
+                sessionStatus.delete(sanitizedNumber);
+                await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
+                const sp = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
+                if (fs.existsSync(sp)) { try { await fs.remove(sp); } catch (e) {} }
+                // fall through — a fresh session is generated below
             }
             const stuckPairing = !isLive && (!st || !st.everOpened) && ageMs > 30000;
             if (!stuckPairing) {
@@ -926,7 +936,16 @@ async function xmdPair(number, res = null, mode = 'code') {
         // with zero old data riding along.
         // 'conflict' is never auto-replaced — another socket may own the session.
         const prevStatus = sessionStatus.get(sanitizedNumber);
-        if (prevStatus && (prevStatus.status === 'logged_out' || prevStatus.status === 'auth_error')) {
+        if (prevStatus && prevStatus.status === 'auth_error') {
+            // Sick session (owner order 2026-12-02): replace ONLY the
+            // session — settings + view-once copies are keyed by number
+            // in Postgres and come back to the user on the new session.
+            await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
+            if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
+            sessionStatus.delete(sanitizedNumber);
+            xmdLog(`Replacing sick session for ${sanitizedNumber} — fresh pairing, data kept by number`, 'info');
+        }
+        if (prevStatus && prevStatus.status === 'logged_out') {
             await wipeNumberData(sanitizedNumber).catch(() => {});
             if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
             sessionStatus.delete(sanitizedNumber);
@@ -965,21 +984,20 @@ async function xmdPair(number, res = null, mode = 'code') {
             xmdLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber}`, 'success');
         }
 
+        await exportSignalKeysToDir(sanitizedNumber, sessionPath).catch(() => {});
+        await importSignalKeysFromDir(sanitizedNumber, sessionPath).catch(() => {});
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
         const logger = pino({ level: 'silent' }); // PERF 2026-12-01: NODE_ENV is unset on Heroku, so this ran at 'debug' and libsignal dumped full session objects (baseKey Buffers) on EVERY signal op — the log flood that starved the event loop and made sends wait seconds.
         const store = createStore();
 
-        // Signal keys live in Postgres (like the creds), not in dyno-local
-        // files that every restart/deploy wipes — that split is what caused
-        // the Bad MAC floods (ChatGPT recheck 2026-11-26). Seed the DB once
-        // from any local key files (QR-promoted sessions arrive as files).
-        let signalStore = state.keys;
-        if (isDbEnabled()) {
-            await importSignalKeysFromDir(sanitizedNumber, sessionPath).catch(() => {});
-            signalStore = createDbSignalKeyStore(sanitizedNumber);
-        }
-
-        const pairMode = await resolvePairMode(sanitizedNumber);
+        // ARSLAN PAIRING SYSTEM (Ahmed's order 2026-12-01, test build): the
+        // original Mishu-MD pairing recipe — signal keys stay in the local
+        // auth-state files (no DB signal store in this socket) and a FRESH
+        // pairing presents the plain Safari identity. Registered sessions
+        // keep the Android shift (.vv fix) when they restore.
+        const signalStore = state.keys;
+        const preRegistered = !!(state.creds && (state.creds.registered || (state.creds.me && state.creds.account)));
+        const pairMode = preRegistered ? await resolvePairMode(sanitizedNumber) : 'web';
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
@@ -995,21 +1013,7 @@ async function xmdPair(number, res = null, mode = 'code') {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            // Browser tuple = Android class on EVERY socket
-            // Pairing identity (corrected 2026-12-01 evening): a
-            // FRESH pairing presents as web (Safari) — the identity
-            // every proven real-account pairing used (months of
-            // pair-site history + the test bot). The all-Android
-            // experiment earlier today was validated only on
-            // UNREGISTERED probe numbers, whose sockets idle
-            // without any account check; a real account's pairing
-            // request was still refused (401 in ~5s, no code ever
-            // issued). Once the session is REGISTERED the socket
-            // claims Android class — that shift is what makes
-            // WhatsApp deliver view-once media (.vv, Ahmed's
-            // method). companionMode stays OFF unless pairMode
-            // opts in.
-            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'],
+            browser: preRegistered ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'], // Android shift RESTORED 2026-12-03 — web-class A/B proved status non-delivery is NOT class-related (zero status@broadcast on both classes); .vv needs the shift
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -1049,19 +1053,6 @@ async function xmdPair(number, res = null, mode = 'code') {
         // identity (me + account) IS registered — never start a fresh pairing
         // over it, or the server 401s the duplicate pairing socket.
         const isRegistered = !!(conn.authState.creds.registered || (conn.authState.creds.me && conn.authState.creds.account));
-        if (!isRegistered && res && !res.__internal && !pairBudgetOk(sanitizedNumber)) {
-            xmdLog(`Pairing budget hit for ${sanitizedNumber} - refusing this attempt (flood guard)`, 'warning');
-            if (res && !res.headersSent) {
-                res.json({ status: 'error', message: 'Too many pairing attempts right now. Please wait a few minutes and try again.' });
-            }
-            try { conn.ev.removeAllListeners(); } catch (e) {}
-            try { conn.end(undefined); } catch (e) {}
-            if (activeSockets.get(sanitizedNumber) === conn) {
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-            }
-            return;
-        }
         if (!isRegistered) {
             xmdLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             if (mode === 'qr') {
@@ -1112,6 +1103,18 @@ async function xmdPair(number, res = null, mode = 'code') {
                 const creds = JSON.parse(fileContent);
                 await saveSessionToGitHub(sanitizedNumber, creds);
                 xmdLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
+                // The app-state key share lands in the local key files
+                // during pairing sync — mirror whatever Postgres lacks
+                // so chatModify (.archive/.pinchat/.pinm) survives dyno
+                // restarts. (The import helper existed since the
+                // storage rebuild but was never called.)
+                const lastImp = _keyImportAt.get(sanitizedNumber) || 0;
+                const newKeyShare = !!(creds.myAppStateKeyId && _keyImportedId.get(sanitizedNumber) !== creds.myAppStateKeyId);
+                if (newKeyShare || Date.now() - lastImp > 60000) {
+                    _keyImportAt.set(sanitizedNumber, Date.now());
+                    if (creds.myAppStateKeyId) _keyImportedId.set(sanitizedNumber, creds.myAppStateKeyId);
+                    importSignalKeysFromDir(sanitizedNumber, sessionPath).catch(() => {});
+                }
             } catch (e) {
                 console.error('[GitHub] Save error:', e.message);
             }
@@ -1136,11 +1139,8 @@ async function xmdPair(number, res = null, mode = 'code') {
                 pairQr.set(sanitizedNumber, { qr: update.qr, at: Date.now() });
             }
             if (connection === 'open') {
+                ensureAppStateKey(conn, sanitizedNumber);
                 pairQr.delete(sanitizedNumber);
-                // PERF 2026-12-01: preload this number's settings into
-                // RAM at connect time, so the first command after a
-                // restart never waits on a store read.
-                try { require('./lib/xmd-adapter').getFacade(sanitizedNumber).load().catch(() => {}); } catch {}
                 const stMode = sessionStatus.get(sanitizedNumber);
                 if (stMode && stMode.mode === 'qr') {
                     const actualNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
@@ -1374,6 +1374,25 @@ async function xmdPair(number, res = null, mode = 'code') {
                         }
                     }
                 } catch {}
+                // TEMP [RAW-UP] (2026-11-30, .vv hunt): log the raw
+                // shape of EVERY upsert message — the view-once tests
+                // leave no trace in the feature layer, so either the
+                // photo arrives with no body (placeholder) or it never
+                // arrives at all. This line settles which. Remove
+                // once .vv is proven.
+                // AHMED XMD (2026-12-02, owner order): the old
+                // placeholder-resend + history-on-demand asking
+                // block was REMOVED. After every restart it fired
+                // dozens of resend/history requests at WhatsApp for
+                // body-less shells, and that traffic jammed the
+                // connection half-open — the bot showed active but
+                // stopped answering (7 freezes on 2026-12-02, each
+                // right behind [VO-RESEND]/[VO-HIST] log lines).
+                // .vv no longer needs it: on the Android-class
+                // connection, view-onces arrive WITH their body and
+                // are captured at arrival (RAM + Postgres store).
+                // Nothing may fire requests at WhatsApp for
+                // body-less shells again.
                 // AHMED XMD feature layer (anti-delete/edit capture,
                 // auto-react, status view, group moderation) — sees
                 // every message before the command pipeline runs.
@@ -1493,9 +1512,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                             await conn.readMessages([mek.key]);
                             console.log('[Status] ✅ Viewed status');
                         } catch (e) {
-                            // TEMP [ST-DIAG] 2026-11-27: was a silent catch —
                             // log the failure while Ahmed tests status seen.
-                            console.log('[ST-DIAG] global status seen FAILED:', e.message);
                         }
                     }
                     
@@ -1714,6 +1731,26 @@ async function xmdPair(number, res = null, mode = 'code') {
                     return;
                 }
 
+                // Per-number ban list (the .ban command) — enforced HERE so
+                // it covers EVERY command, ours and the base set alike.
+                // (Bug found 2026-11-30: the list was only checked inside
+                // adapter-wrapped commands, so a banned user still got
+                // replies from all base commands.)
+                try {
+                    const fac = require("./lib/xmd-adapter").getFacade(botNumber);
+                    await fac.load();
+                    const pBanned = (fac.settings && fac.settings.banned) || [];
+                    if (
+                        !isPrivileged &&
+                        pBanned.some((b) => {
+                            const d = cleanNumber(String(b));
+                            return d && (d === senderNumber || (senderPn && d === senderPn));
+                        })
+                    ) {
+                        return;
+                    }
+                } catch {}
+
                 if (from !== "status@broadcast") {
                     const mode = config.MODE || "private";
                     // Per-number mode wins: .mode public opens THIS bot to
@@ -1813,21 +1850,9 @@ async function xmdPair(number, res = null, mode = 'code') {
                         // No-prefix mode (cmdPrefix === ""): unknown
                         // first words are ordinary chat, NEVER a
                         // not-found box — only real command names run.
-                        if (config.SEND_UNKNOWN_COMMAND === "true" && cmdPrefix && cmdName && (!isGroup || isOwner)) {
-                            const nfNow = Date.now();
-                            if (!notFoundLast.has(from) || nfNow - notFoundLast.get(from) > 30000) {
-                                notFoundLast.set(from, nfNow);
-                                await m.reply(
-`╭━━〔 *AHMED XMD* 〕━━╮
-│
-│  ❌ *COMMAND NOT FOUND*
-│
-│  Command: ${cmdPrefix}${cmdName}
-│  Type ${cmdPrefix}menu to see all commands
-│
-╰━━━━━━━━━━━━━━╯`).catch(() => {});
-                            }
-                        }
+                        // Unknown commands stay SILENT — the not-found
+                        // card was removed on the owner's order
+                        // (2026-12-03: "ye pehle bhi kaha tha, hata do").
                     }
                 }
 
@@ -1863,6 +1888,29 @@ async function xmdPair(number, res = null, mode = 'code') {
             }
         };
         conn.ev.on('messages.upsert', handleUpsert);
+        conn.ev.on('messages.upsert', () => { try { const n = (conn.user?.id || '').split(':')[0].split('@')[0]; if (n) lastInboundAt.set(n, Date.now()); } catch {} });
+
+        // History-sync sets (initial sync + on-demand responses) can
+        // carry message bodies the live delivery stripped (view-once
+        // placeholders) — feed them through the same feature-layer
+        // capture as live upserts so .vv can find them. TEMP
+        // [VO-HIST] logging rides along (2026-11-30).
+        try {
+            conn.ev.on('messaging-history.set', (h) => {
+                try {
+                    const ms = (h && h.messages) || [];
+                    if (ms.length) console.log('[VO-HIST] history set', JSON.stringify({ count: ms.length, items: ms.slice(0, 30).map((x) => ({ id: x && x.key && x.key.id, hasBody: !!(x && x.message), types: x && x.message ? Object.keys(x.message).slice(0, 4) : [] })) }));
+                    if (ms.length) { try { require('./lib/xmd-features').onUpsert(conn, { messages: ms, type: 'append' }); } catch {} }
+                } catch {}
+            });
+        } catch {}
+
+        // Group participant events (welcome/goodbye + .adminlock
+        // enforcement). GroupEvents was required but never wired —
+        // found 2026-11-29 when .adminlock did nothing on a live test.
+        conn.ev.on('group-participants.update', async (update) => {
+            try { await GroupEvents(conn, update); } catch (e) {}
+        });
 
         conn.ev.on('messages.update', async (updates) => {
             try {
@@ -2023,32 +2071,6 @@ function setupAutoRestart(socket, number) {
                 xmdLog(`Live session dropped for ${number} (408) — retrying with backoff`, 'warning');
             }
 
-            // Pairing breaker (2026-12-01): a socket with NO registered
-            // identity that never opened was a fresh pairing, and 428/405
-            // means WhatsApp refused it outright. Retrying re-fires the
-            // pairing against an already-refusing WhatsApp and keeps the
-            // whole fleet throttled - clean up instead and let the user
-            // start again later. Registered sessions are exempt.
-            const _pairCreds = (socket.authState && socket.authState.creds) || {};
-            const _pairRegistered = !!(_pairCreds.registered || (_pairCreds.me && _pairCreds.account));
-            const _pairPrev = sessionStatus.get(number.replace(/[^0-9]/g, '')) || {};
-            if (!_pairRegistered && !_pairPrev.everOpened && (statusCode === 428 || statusCode === 405 || statusCode === 401)) {
-                const sanitizedNumber = number.replace(/[^0-9]/g, '');
-                xmdLog(`Pairing refused by WhatsApp for ${number} (${statusCode}) - no retry (flood breaker)`, 'warning');
-                if (activeSockets.get(sanitizedNumber) === socket) {
-                    activeSockets.delete(sanitizedNumber);
-                    socketCreationTime.delete(sanitizedNumber);
-                    sessionStatus.delete(sanitizedNumber);
-                }
-                try { socket.ev.removeAllListeners(); } catch (e) {}
-                // The stored partial creds of a never-registered,
-                // never-opened pairing are debris: keeping them makes
-                // every restart retry a dead pairing and eat the
-                // pairing budget. Delete them in every store.
-                deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
-                return;
-            }
-
             // AHMED'S ORDER 2026-12-02 (~09:10 PKT): a live bot NEVER goes
             // off on its own. Only a WhatsApp logout/ban (401 \u2014 handled
             // above) ends a session. Every other drop (408, 500, 515,
@@ -2083,7 +2105,7 @@ function setupAutoRestart(socket, number) {
             scheduleReconnect();
             return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); expiredTagSent.delete(sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} }
     });
 }
 
@@ -2094,103 +2116,6 @@ global.__xmdPair = xmdPair;
 // ============================================
 // 🚀 API ROUTES
 // ============================================
-
-// ---- Pair-site pool proxy (2026-12-01, Ahmed's order) ----
-// xmd.ahmedxmd.com is served by THIS app (ahmedxmd-final), and its
-// page calls this app's own pairing endpoints — so every pair-site
-// pairing used to run on final itself, the app WhatsApp throttles
-// hardest (it absorbs the pair site's whole public traffic). When
-// PAIR_PROXY=1 (set on final ONLY), the pair page's endpoints are
-// proxied to a pool host instead: the claim, the pairing socket and
-// the session all live on that host; final only passes the paper.
-// A number already owned by final is still served locally, and any
-// proxy trouble falls back to local handling. Host URLs mirror the
-// website's fallback list — refresh BOTH after any fleet incident
-// (recreated apps get new URL suffixes).
-const PAIR_PROXY_HOSTS = [
-    { app: 'ahmedxmd-host-20', url: 'https://ahmedxmd-host-20-31c951ec9c33.herokuapp.com' },
-    { app: 'ahmedxmd-host-1', url: 'https://ahmedxmd-host-1-4cfd3bebf47e.herokuapp.com' },
-    { app: 'ahmedxmd-host-2', url: 'https://ahmedxmd-host-2-d65ba08f8305.herokuapp.com' },
-    { app: 'ahmedxmd-host-3', url: 'https://ahmedxmd-host-3-ebf10b7ec53b.herokuapp.com' },
-    { app: 'ahmedxmd-host-4', url: 'https://ahmedxmd-host-4-e56eef90affc.herokuapp.com' },
-    { app: 'ahmedxmd-host-5', url: 'https://ahmedxmd-host-5-e60db9b3d1de.herokuapp.com' },
-    { app: 'ahmedxmd-host-6', url: 'https://ahmedxmd-host-6-d5dc1ea95007.herokuapp.com' },
-    { app: 'ahmedxmd-host-7', url: 'https://ahmedxmd-host-7-4599d2770f8f.herokuapp.com' },
-    { app: 'ahmedxmd-host-8', url: 'https://ahmedxmd-host-8-e7bd658f9679.herokuapp.com' },
-    { app: 'ahmedxmd-host-9', url: 'https://ahmedxmd-host-9-6d0c21e6cf4c.herokuapp.com' },
-    { app: 'ahmedxmd-host-10', url: 'https://ahmedxmd-host-10-2522dbf03bbb.herokuapp.com' },
-    { app: 'ahmedxmd-host-11', url: 'https://ahmedxmd-host-11-b537b90eb8fa.herokuapp.com' },
-    { app: 'ahmedxmd-host-12', url: 'https://ahmedxmd-host-12-67e749a40025.herokuapp.com' },
-    { app: 'ahmedxmd-host-13', url: 'https://ahmedxmd-host-13-36700a3f3eaf.herokuapp.com' },
-    { app: 'ahmedxmd-host-14', url: 'https://ahmedxmd-host-14-c900d03a7b83.herokuapp.com' },
-    { app: 'ahmedxmd-host-15', url: 'https://ahmedxmd-host-15-0b7dfb259e45.herokuapp.com' },
-    { app: 'ahmedxmd-host-16', url: 'https://ahmedxmd-host-16-d9794da38916.herokuapp.com' },
-    { app: 'ahmedxmd-host-17', url: 'https://ahmedxmd-host-17-7f976f9c9a43.herokuapp.com' },
-    { app: 'ahmedxmd-host-18', url: 'https://ahmedxmd-host-18-6a37e1bda02f.herokuapp.com' },
-    { app: 'ahmedxmd-host-19', url: 'https://ahmedxmd-host-19-6e1d41bb6a8e.herokuapp.com' },
-];
-const pairProxyByNumber = new Map();
-const pairProxyByAttempt = new Map();
-let pairProxyPickCache = null;
-async function pairProxyPickHost() {
-    if (pairProxyPickCache && Date.now() - pairProxyPickCache.at < 15000) return pairProxyPickCache.host;
-    const loads = await Promise.all(PAIR_PROXY_HOSTS.map(async (h) => {
-        try {
-            const r = await axios.get(h.url + '/active', { timeout: 2500 });
-            return { h, count: (r.data && typeof r.data.count === 'number') ? r.data.count : 999 };
-        } catch (e) { return { h, count: 999 }; }
-    }));
-    loads.sort((a, b) => a.count - b.count);
-    // ahmedxmd-host-20 pairs cleanly while the older fleet apps are
-    // refused by WhatsApp (2026-12-01) - prefer it whenever it answers.
-    const h20 = loads.find((l) => l.h.app === 'ahmedxmd-host-20');
-    const host = h20 && h20.count < 999 ? h20.h : (loads[0].count >= 999 ? PAIR_PROXY_HOSTS[0] : loads[0].h);
-    pairProxyPickCache = { host, at: Date.now() };
-    return host;
-}
-const PAIR_PROXY_PATHS = new Set(['/qr-start', '/code-for-qr', '/pair-status', '/qr-new', '/qr-status', '/qr-img']);
-router.use(async (req, res, next) => {
-    if (process.env.PAIR_PROXY !== '1') return next();
-    if (req.method !== 'GET' || !PAIR_PROXY_PATHS.has(req.path)) return next();
-    try {
-        let host = null;
-        const number = String(req.query.number || '').replace(/[^0-9]/g, '');
-        if (req.path === '/qr-status' || req.path === '/qr-img') {
-            host = pairProxyByAttempt.get(String(req.query.id || '')) || null;
-            if (!host) return next();
-        } else if (number) {
-            const owner = await getSessionHost(number).catch(() => null);
-            if (owner && owner === HOST_ID) return next();
-            if (owner) host = PAIR_PROXY_HOSTS.find((h) => h.app === owner) || null;
-            if (!host) host = pairProxyByNumber.get(number) || null;
-            if (!host) {
-                host = await pairProxyPickHost();
-                pairProxyByNumber.set(number, host);
-                if (pairProxyByNumber.size > 500) pairProxyByNumber.clear();
-            }
-        } else {
-            host = await pairProxyPickHost();
-        }
-        const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-        const r = await axios.get(host.url + req.path + qs, {
-            timeout: 28000, responseType: 'arraybuffer', validateStatus: () => true,
-        });
-        if (req.path === '/qr-new' && r.status === 200) {
-            try {
-                const d = JSON.parse(Buffer.from(r.data).toString('utf8'));
-                if (d && d.id) {
-                    pairProxyByAttempt.set(String(d.id), host);
-                    if (number) pairProxyByNumber.set(number, host);
-                    if (pairProxyByAttempt.size > 500) pairProxyByAttempt.clear();
-                }
-            } catch (e) {}
-        }
-        const ct = (r.headers && r.headers['content-type']) || 'application/json';
-        res.status(r.status).set('Content-Type', ct).send(Buffer.from(r.data));
-    } catch (e) {
-        return next();
-    }
-});
 
 router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
 
@@ -2276,15 +2201,6 @@ async function startQrPair(attemptId, reqNumber) {
     const wantNumber = (reqNumber || '').replace(/[^0-9]/g, '');
     let cur = null; // { conn, saveCreds, state } of the current generation
 
-    // Flood guard (2026-12-01): anonymous QR attempts share the same
-    // per-app pairing budget as code pairings.
-    if (!pairGlobalOk(true)) {
-        const a = qrAnon.get(attemptId);
-        if (a) { a.status = 'failed'; a.phase = 'failed'; a.error = 'Too many pairing attempts right now. Please try again in a few minutes.'; }
-        xmdLog(`QR attempt ${attemptId}: refused by pairing budget (flood guard)`, 'warning');
-        return;
-    }
-
     const finishDead = async (status) => {
         const a = qrAnon.get(attemptId);
         if (a) { a.status = status; a.phase = status; }
@@ -2342,6 +2258,7 @@ async function startQrPair(attemptId, reqNumber) {
                     return;
                 }
                 a.number = realNumber;
+                ensureAppStateKey(conn, realNumber);
                 a.qr = null;
                 // GUARD (ChatGPT recheck 2026-11-25): never overwrite a live or valid
                 // stored session. If this number already has a bot, reject the attempt
@@ -2510,9 +2427,6 @@ async function startQrPair(attemptId, reqNumber) {
                     return;
                 }
                 if (is408refs) { await finishDead('expired'); return; }
-                // WhatsApp refusal codes (405/428): retrying a refused
-                // QR socket only adds heat - fail the attempt at once.
-                if (statusCode === 405 || statusCode === 428) { await finishDead('error'); return; }
                 // Any other transient close before a scan: back off and retry.
                 if (reconnects < MAX_RECONNECTS) {
                     reconnects += 1;
@@ -2788,11 +2702,7 @@ async function teardownSocketOnly(n) {
 // ALWAYS finish locally — unregister the socket, delete the stored
 // auth state when asked (creds + signal keys together, via
 // deleteSessionFromGitHub), release the host assignment and notify
-// the site. On an EXPLICIT logout (deleteCreds=true) Ahmed's
-// 2026-12-01 order applies: wipeNumberData deletes EVERYTHING
-// the number owns — settings, rank, pair-mode file, VO store,
-// pending settings — so a re-pair starts completely clean. The
-// 401 path (deleteCreds=false) still never wipes.
+// the site. The user's per-number SETTINGS are never touched.
 // Generation fencing: if a NEWER socket owns the number, a stale
 // caller (a delayed 401 from the old socket) aborts untouched.
 // deleteCreds=false is the 401 path: its separately approved design
@@ -2977,7 +2887,7 @@ router.get('/resume', async (req, res) => {
         // Unassigned or already ours. The claim also flips the row
         // status back to 'running' (undoing a persistent /pause).
         await claimSessionHost(n, HOST_ID);
-        const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {}, __internal: true };
+        const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
         xmdPair(n, mockRes).catch((e) => xmdLog(`Resume failed for ${n}: ${e.message}`, 'error'));
         return res.json({ status: 'success', state: 'connecting' });
     } catch (e) {
@@ -3172,11 +3082,7 @@ router.get('/force-code', async (req, res) => {
             generateHighQualityLinkPreview: true,
             syncFullHistory: true,
             markOnlineOnConnect: true,
-            // Pairing presents as WEB (Safari) — Ahmed's order
-            // 2026-12-01: Android in a pairing flow means the user
-            // cannot connect. Only an already-REGISTERED session
-            // claims Android class (the .vv shift on restore).
-            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'],
+            browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'], // Android shift restored 2026-12-03 (see xmdPair note)
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             getMessage: async () => ({}),
         });
@@ -3207,6 +3113,7 @@ router.get('/force-code', async (req, res) => {
             const { connection } = update;
             if (connection === 'open') {
                 xmdLog(`✅ Connection opened for ${sanitizedNumber}`, 'success');
+                ensureAppStateKey(conn, sanitizedNumber);
                 // Save session on connection
                 try {
                     await saveCreds();
@@ -4538,7 +4445,7 @@ async function autoReconnectFromGitHub() {
             }
             if (!activeSockets.has(number)) {
                 xmdLog(`🔄 Auto-reconnecting ${number}...`, 'info');
-                const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {}, __internal: true };
+                const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
                 await xmdPair(number, mockRes);
                 await delay(2000);
             }

@@ -107,7 +107,7 @@ module.exports = {
         const list = meta.participants.map((p) => `│ ◦ @${digits(p.id)}`).join('\n')
         const text =
           `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛\n\n` +
-          `┌─── ❖ *𝐓𝐀𝐆 𝐀𝐋𝐋* ❖ ───┐\n` +
+          `┌──── *ᴛᴀɢ ᴀʟʟ* ────┐\n` +
           `│ 📣 *Message:* ${header}\n` +
           `│ 👥 *Members:* ${mentions.length}\n` +
           `│\n` +
@@ -126,8 +126,16 @@ module.exports = {
         if (!(await needGroup(ctx))) return
         const meta = await ctx.getGroupMeta()
         if (!meta) return ctx.reply('❌ Could not read group info.')
-        const mentions = meta.participants.map((p) => p.id)
-        await sock.sendMessage(ctx.jid, { text: args || '📣', mentions }, { quoted: msg }).catch(() => {})
+        // Mentions must be PHONE jids: in LID groups p.id is a
+        // @lid, which does not tag/notify anyone (owner report
+        // 2026-12-02). Same resolution as .members. No quote
+        // either — the announcement must not hang off a reply.
+        const mentions = meta.participants.map((p) =>
+          [p.participantAlt, p.phoneNumber].find((j) => typeof j === 'string' && j.endsWith('@s.whatsapp.net')) ||
+          (typeof p.id === 'string' && p.id.endsWith('@s.whatsapp.net') ? p.id : null) ||
+          p.id
+        )
+        await sock.sendMessage(ctx.jid, { text: args || '📣', mentions }).catch(() => {})
       },
     },
     {
@@ -150,6 +158,209 @@ module.exports = {
           return ctx.reply(`🔗 Antilink mode is now *${label}*`)
         }
         return ctx.reply(`🔗 Antilink is currently *${cur.toUpperCase()}*.\n◦ *Use:* .antilink del / warn / kick / off`)
+      },
+    },
+    {
+      pattern: 'antiviewonce',
+      fromMe: false,
+      desc: 'antiviewonce on/off — when ON, view-once copies are also sent to your DM the moment they arrive in THIS chat (saving for .vv is always on)',
+      usage: '.antiviewonce on / .antiviewonce off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (ctx.isGroup && !(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        if (a === 'on') { gs.antiviewonce = true; ctx.saveSettings(); return ctx.reply('👁️ Antiviewonce is now *ON* for this chat — view-once copies will also be sent to your DM the moment they arrive. (.vv can open them either way.)') }
+        if (a === 'off') { gs.antiviewonce = false; ctx.saveSettings(); return ctx.reply('👁️ Antiviewonce is now *OFF* for this chat — copies are still saved silently, .vv can open them.') }
+        return ctx.reply(`👁️ Antiviewonce is currently *${gs.antiviewonce ? 'ON' : 'OFF'}* in this chat.\n◦ *Use:* .antiviewonce on / .antiviewonce off`)
+      },
+    },
+    {
+      pattern: 'antiimage',
+      fromMe: false,
+      desc: 'antiimage del / warn / kick / off — act on image messages instantly',
+      usage: '.antiimage del (delete only) • .antiimage warn (delete + warn) • .antiimage kick (delete + remove) • .antiimage off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        const cur = gs.antiimageMode || 'off'
+        if (a === 'del' || a === 'warn' || a === 'kick' || a === 'off' || a === 'on') {
+          gs.antiimageMode = a === 'on' ? 'warn' : a
+          ctx.saveSettings()
+          const label = { del: 'DELETE only', warn: 'DELETE + WARN', kick: 'DELETE + KICK', off: 'OFF' }[gs.antiimageMode]
+          return ctx.reply(`📷 Antiimage mode is now *${label}*`)
+        }
+        return ctx.reply(`📷 Antiimage is currently *${cur.toUpperCase()}*.\n◦ *Use:* .antiimage del / warn / kick / off`)
+      },
+    },
+    {
+      pattern: 'antivideo',
+      fromMe: false,
+      desc: 'antivideo del / warn / kick / off — act on video messages instantly',
+      usage: '.antivideo del (delete only) • .antivideo warn (delete + warn) • .antivideo kick (delete + remove) • .antivideo off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        const cur = gs.antivideoMode || 'off'
+        if (a === 'del' || a === 'warn' || a === 'kick' || a === 'off' || a === 'on') {
+          gs.antivideoMode = a === 'on' ? 'warn' : a
+          ctx.saveSettings()
+          const label = { del: 'DELETE only', warn: 'DELETE + WARN', kick: 'DELETE + KICK', off: 'OFF' }[gs.antivideoMode]
+          return ctx.reply(`🎬 Antivideo mode is now *${label}*`)
+        }
+        return ctx.reply(`🎬 Antivideo is currently *${cur.toUpperCase()}*.\n◦ *Use:* .antivideo del / warn / kick / off`)
+      },
+    },
+    {
+      pattern: 'antispam',
+      fromMe: false,
+      desc: 'antispam del / warn / kick / off — act when a member floods the group (6+ messages in 10 seconds)',
+      usage: '.antispam del (delete only) • .antispam warn (delete + warn) • .antispam kick (delete + remove) • .antispam off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        const a = (args || '').trim().toLowerCase()
+        const cur = gs.antispamMode || 'off'
+        if (a === 'del' || a === 'warn' || a === 'kick' || a === 'off' || a === 'on') {
+          gs.antispamMode = a === 'on' ? 'warn' : a
+          ctx.saveSettings()
+          const label = { del: 'DELETE only', warn: 'DELETE + WARN', kick: 'DELETE + KICK', off: 'OFF' }[gs.antispamMode]
+          return ctx.reply(`🛡️ Antispam mode is now *${label}*`)
+        }
+        return ctx.reply(`🛡️ Antispam is currently *${cur.toUpperCase()}*.\n◦ *Use:* .antispam del / warn / kick / off`)
+      },
+    },
+    {
+      pattern: 'badword',
+      fromMe: false,
+      desc: 'badword filter — modes del / warn / kick / off, plus your own word list (add / remove / list)',
+      usage: '.badword warn • .badword add <word> • .badword remove <word> • .badword list • .badword off',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        if (!Array.isArray(gs.badwords)) gs.badwords = []
+        const parts = (args || '').trim().split(/\s+/)
+        const a = (parts[0] || '').toLowerCase()
+        if (a === 'add' && parts[1]) {
+          const w = parts.slice(1).join(' ').toLowerCase()
+          if (!gs.badwords.includes(w)) gs.badwords.push(w)
+          ctx.saveSettings()
+          return ctx.reply(`🤬 Added to the bad-words list (${gs.badwords.length} total).`)
+        }
+        if ((a === 'remove' || a === 'del') && parts[1] && !['del'].includes(a)) {
+          const w = parts.slice(1).join(' ').toLowerCase()
+          gs.badwords = gs.badwords.filter((x) => x !== w)
+          ctx.saveSettings()
+          return ctx.reply('🤬 Removed from the bad-words list.')
+        }
+        if (a === 'list') {
+          return ctx.reply(gs.badwords.length ? `🤬 *Bad words (${gs.badwords.length}):*\n${gs.badwords.join(', ')}` : '🤬 The bad-words list is empty. Add with *.badword add <word>*')
+        }
+        if (a === 'del' || a === 'warn' || a === 'kick' || a === 'off' || a === 'on') {
+          gs.badwordMode = a === 'on' ? 'warn' : a
+          ctx.saveSettings()
+          const label = { del: 'DELETE only', warn: 'DELETE + WARN', kick: 'DELETE + KICK', off: 'OFF' }[gs.badwordMode]
+          return ctx.reply(`🤬 Badword mode is now *${label}*`)
+        }
+        return ctx.reply(`🤬 Badword is currently *${(gs.badwordMode || 'off').toUpperCase()}* with ${gs.badwords.length} word(s).\n◦ *Use:* .badword del / warn / kick / off • .badword add <word> • .badword remove <word> • .badword list`)
+      },
+    },
+    {
+      pattern: 'bl',
+      fromMe: false,
+      desc: 'blacklist a member — their messages are deleted and they are removed (admin). .bl alone shows the list',
+      usage: 'Reply or tag: .bl • .bl (alone) = list',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        if (!Array.isArray(gs.blacklist)) gs.blacklist = []
+        const targets = ctx.mentionedJids()
+        if (!targets.length) {
+          if (!gs.blacklist.length) return ctx.reply('🚫 The blacklist is empty.')
+          return ctx.reply(`🚫 *Blacklist (${gs.blacklist.length}):*\n${gs.blacklist.map((b, i) => `${i + 1}. @${digits(b)}`).join('\n')}`, { mentions: gs.blacklist })
+        }
+        const target = targets[0]
+        if (await targetIsAdmin(ctx, target)) return ctx.reply('❌ You cannot blacklist an admin.')
+        if (!gs.blacklist.includes(target)) gs.blacklist.push(target)
+        ctx.saveSettings()
+        return ctx.reply(`🚫 @${digits(target)} added to the blacklist — their next message will be deleted and they will be removed.`, { mentions: [target] })
+      },
+    },
+    {
+      pattern: 'delbl',
+      fromMe: false,
+      desc: 'remove a member from the blacklist (admin)',
+      usage: 'Reply or tag: .delbl',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        if (!Array.isArray(gs.blacklist)) gs.blacklist = []
+        const targets = ctx.mentionedJids()
+        if (!targets.length) return ctx.reply('❌ *Use:* .delbl — reply to or tag the user.')
+        const target = targets[0]
+        if (!gs.blacklist.includes(target)) return ctx.reply(`ℹ️ @${digits(target)} is not in the blacklist.`, { mentions: [target] })
+        gs.blacklist = gs.blacklist.filter((b) => b !== target)
+        ctx.saveSettings()
+        return ctx.reply(`✅ @${digits(target)} removed from the blacklist.`, { mentions: [target] })
+      },
+    },
+    {
+      pattern: 'wl',
+      fromMe: false,
+      desc: 'whitelist a member — group protections never act on them (admin). .wl alone shows the list, .wl remove @user removes',
+      usage: 'Reply or tag: .wl • .wl remove @user • .wl (alone) = list',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        const gs = ctx.groupSettings()
+        if (!Array.isArray(gs.whitelist)) gs.whitelist = []
+        const targets = ctx.mentionedJids()
+        const a = ((args || '').trim().split(/\s+/)[0] || '').toLowerCase()
+        if (!targets.length) {
+          if (!gs.whitelist.length) return ctx.reply('✅ The whitelist is empty.')
+          return ctx.reply(`✅ *Whitelist (${gs.whitelist.length}):*\n${gs.whitelist.map((b, i) => `${i + 1}. @${digits(b)}`).join('\n')}`, { mentions: gs.whitelist })
+        }
+        const target = targets[0]
+        if (a === 'remove' || a === 'del') {
+          gs.whitelist = gs.whitelist.filter((b) => b !== target)
+          ctx.saveSettings()
+          return ctx.reply(`✅ @${digits(target)} removed from the whitelist.`, { mentions: [target] })
+        }
+        if (!gs.whitelist.includes(target)) gs.whitelist.push(target)
+        ctx.saveSettings()
+        return ctx.reply(`✅ @${digits(target)} whitelisted — group protections will not act on them.`, { mentions: [target] })
+      },
+    },
+    {
+      pattern: 'reqs',
+      fromMe: false,
+      desc: 'list pending join requests of this group (admin)',
+      usage: '.reqs — shows who is waiting to join',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx))) return
+        let list = []
+        try { list = (await sock.groupRequestParticipantsList(ctx.jid)) || [] } catch {}
+        if (!list.length) return ctx.reply('✅ No pending join requests for this group.')
+        const lines = list.map((r, i) => `${i + 1}. @${digits(r.jid)}`)
+        const mentions = list.map((r) => r.jid)
+        return ctx.reply(`📥 *Pending join requests (${list.length}):*\n${lines.join('\n')}\n◦ Approve with *.approve all* or *.approve <number>*`, { mentions })
       },
     },
     {
@@ -281,6 +492,7 @@ module.exports = {
     },
     {
       pattern: 'grouplink',
+      aliases: ['link'],
       fromMe: false,
       desc: 'group invite link',
       type: 'group',
@@ -306,14 +518,17 @@ module.exports = {
     },
     {
       pattern: 'mute',
-      aliases: ['close'],
+      aliases: ['close', 'lock'],
       fromMe: false,
       desc: 'mute group — only admins can send (admin)',
       type: 'group',
       handler: async (sock, msg, args, ctx) => {
         if (!(await needGroup(ctx))) return
         if (!(await needAdmin(ctx, { bot: true }))) return
-        await sock.groupSettingUpdate(ctx.jid, 'announcement')
+        let announce = null
+        try { announce = (await sock.groupMetadata(ctx.jid))?.announce } catch {}
+        if (announce === true) return ctx.reply('🔇 Group is already muted — only admins can send messages.')
+        try { await sock.groupSettingUpdate(ctx.jid, 'announcement') } catch { return ctx.reply('❌ Could not mute the group — please try again.') }
         await ctx.reply('🔇 Group muted — only admins can send messages.')
       },
     },
@@ -326,7 +541,10 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         if (!(await needGroup(ctx))) return
         if (!(await needAdmin(ctx, { bot: true }))) return
-        await sock.groupSettingUpdate(ctx.jid, 'not_announcement')
+        let announceNow = null
+        try { announceNow = (await sock.groupMetadata(ctx.jid))?.announce } catch {}
+        if (announceNow === false) return ctx.reply('🔊 Group is already unmuted — everyone can send messages.')
+        try { await sock.groupSettingUpdate(ctx.jid, 'not_announcement') } catch { return ctx.reply('❌ Could not unmute the group — please try again.') }
         await ctx.reply('🔊 Group unmuted — everyone can send messages.')
       },
     },
@@ -353,8 +571,9 @@ module.exports = {
             return ctx.reply('❌ Could not read that group. The link may be invalid or expired.')
           }
           const lines = [
-            '┌─── ❖ *𝐆𝐑𝐎𝐔𝐏 𝐈𝐍𝐅𝐎* ❖ ───┐',
+            '┌──── *ɢʀᴏᴜᴘ ɪɴꜰᴏ* ────┐',
             `│ 👥 *${info.subject || 'Unknown group'}*`,
+            `│ 🆔 ${info.id}`,
           ]
           if (info.size != null) lines.push(`│ 👤 *Members:* ${info.size}`)
           if (info.creation) {
@@ -363,7 +582,22 @@ module.exports = {
           if (info.owner) lines.push(`│ 👑 *Creator:* @${digits(info.owner)}`)
           if (info.desc) lines.push(`│ 📝 ${info.desc.toString().slice(0, 300)}`)
           lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
-          return ctx.replyLink(lines.join('\n'), info.owner ? { mentions: [info.owner] } : {})
+          const card = lines.join('\n')
+          // Owner order 2026-12-02: group DP bhi saath — image with
+          // the info card as its caption (text-only fallback).
+          let dpBuf = null
+          try {
+            const dpUrl = await sock.profilePictureUrl(info.id, 'image')
+            if (dpUrl) {
+              const r = await fetch(dpUrl)
+              if (r && r.ok) dpBuf = Buffer.from(await r.arrayBuffer())
+            }
+          } catch {}
+          if (dpBuf && dpBuf.length) {
+            await sock.sendMessage(ctx.jid, { image: dpBuf, caption: card, ...(info.owner ? { mentions: [info.owner] } : {}) }, { quoted: msg })
+            return
+          }
+          return ctx.replyLink(card, info.owner ? { mentions: [info.owner] } : {})
         }
         // No link: inside a group → that group; in a private chat → ask for the link.
         if (!ctx.isGroup) {
@@ -372,9 +606,21 @@ module.exports = {
         const meta = await ctx.getGroupMeta()
         if (!meta) return ctx.reply('❌ Could not read group info.')
         const created = meta.creation ? new Date(meta.creation * 1000).toLocaleString() : 'unknown'
-        await ctx.reply(
-          `┌─── ❖ *𝐆𝐑𝐎𝐔𝐏 𝐈𝐍𝐅𝐎* ❖ ───┐\n│ 👥 *${meta.subject}*\n│ 🆔 ${meta.id}\n│ 👤 *Members:* ${meta.participants.length}\n│ 📅 *Created:* ${created}\n│ 📝 ${meta.desc ? meta.desc.toString().slice(0, 300) : 'No description'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
-        )
+        const card = `┌──── *ɢʀᴏᴜᴘ ɪɴꜰᴏ* ────┐\n│ 👥 *${meta.subject}*\n│ 🆔 ${meta.id}\n│ 👤 *Members:* ${meta.participants.length}\n│ 📅 *Created:* ${created}\n│ 📝 ${meta.desc ? meta.desc.toString().slice(0, 300) : 'No description'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+        // Owner order 2026-12-02: group DP bhi saath bhejo.
+        let dpBuf = null
+        try {
+          const dpUrl = await sock.profilePictureUrl(meta.id, 'image')
+          if (dpUrl) {
+            const r = await fetch(dpUrl)
+            if (r && r.ok) dpBuf = Buffer.from(await r.arrayBuffer())
+          }
+        } catch {}
+        if (dpBuf && dpBuf.length) {
+          await sock.sendMessage(ctx.jid, { image: dpBuf, caption: card }, { quoted: msg })
+          return
+        }
+        await ctx.reply(card)
       },
     },
     {
@@ -402,10 +648,14 @@ module.exports = {
           } else {
             return ctx.reply('❌ *Use:* .cinfo <channel link>')
           }
-        } catch {
+        } catch (e) {
+          console.log('[cinfo] metadata failed', JSON.stringify({ code: code || null, jid: ctx.jid, err: String((e && e.message) || e).slice(0, 200) }))
           meta = null
         }
-        if (!meta) return ctx.reply('❌ Could not find that channel. Check the link and try again.')
+        if (!meta) {
+          console.log('[cinfo] no meta returned', JSON.stringify({ code: code || null, jid: ctx.jid }))
+          return ctx.reply('❌ Could not find that channel. Check the link and try again.')
+        }
         // Baileys rc13 returns the raw mex object (thread_metadata.*),
         // its declared type is the flat shape — read both defensively.
         const tm = meta.thread_metadata || {}
@@ -425,7 +675,7 @@ module.exports = {
         const invite = meta.invite || tm.invite || code
         const chanLink = invite ? `https://whatsapp.com/channel/${invite}` : '—'
         await ctx.replyLink(
-          `┌─── ❖ *𝐂𝐇𝐀𝐍𝐍𝐄𝐋 𝐈𝐍𝐅𝐎* ❖ ───┐\n│ 📢 *${name}*\n│ 👥 *Followers:* ${followers}\n│ ${verified ? '✅' : '⚪'} *Status:* *${verified ? 'Verified' : 'Unverified'}*\n│ 🔗 ${chanLink}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ᴄʜᴀɴɴᴇʟ ɪɴꜰᴏ* ────┐\n│ 📢 *${name}*\n│ 👥 *Followers:* ${followers}\n│ ${verified ? '✅' : '⚪'} *Status:* *${verified ? 'Verified' : 'Unverified'}*\n│ 🔗 ${chanLink}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },
@@ -444,6 +694,17 @@ module.exports = {
         if (await targetIsAdmin(ctx, target)) {
           return ctx.reply('❌ You cannot warn an admin.')
         }
+        // Owner order 2026-12-02: when the warn is a REPLY to the
+        // member's message, delete that message for everyone too.
+        try {
+          const m0 = msg.message || {}
+          const ci = (m0.extendedTextMessage || m0.imageMessage || m0.videoMessage || m0.documentMessage)?.contextInfo
+          if (ci?.stanzaId && (await ctx.botIsAdmin())) {
+            await sock.sendMessage(ctx.jid, {
+              delete: { remoteJid: ctx.jid, fromMe: false, id: ci.stanzaId, participant: ci.participant || target },
+            }).catch(() => {})
+          }
+        } catch {}
         const gs = ctx.groupSettings()
         if (!gs.warns) gs.warns = {}
         const count = (gs.warns[target] || 0) + 1
@@ -486,7 +747,7 @@ module.exports = {
         }
         const entries = Object.entries(warns).filter(([, n]) => n > 0)
         if (!entries.length) return ctx.reply('✅ No warnings in this group yet.')
-        const lines = ['┌─── ❖ *𝐖𝐀𝐑𝐍𝐈𝐍𝐆𝐒* ❖ ───┐']
+        const lines = ['┌──── *ᴡᴀʀɴɪɴɢs* ────┐']
         for (const [u, n] of entries) lines.push(`│ ◦ @${digits(u)} — ${n}/3`)
         lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
         await ctx.reply(lines.join('\n'), { mentions: entries.map(([u]) => u) })
@@ -563,11 +824,29 @@ module.exports = {
         }
         const [question, ...options] = parts
         if (options.length > 12) return ctx.reply('❌ A poll can have at most 12 options.')
-        await sock.sendMessage(
-          ctx.jid,
-          { poll: { name: question, values: options, selectableCount: 1 } },
-          { quoted: msg }
-        )
+        // Raw pollCreationMessage via relayMessage (fix 2026-12-02 —
+        // the {poll} sugar send ran but no poll appeared on the
+        // owner's phone). messageSecret is required for votes.
+        try {
+          const { randomBytes } = require('crypto')
+          let mid
+          try { mid = require('@whiskeysockets/baileys').generateMessageIDV2(sock.user.id) } catch {}
+          await sock.relayMessage(
+            ctx.jid,
+            {
+              pollCreationMessage: {
+                name: question,
+                options: options.map((o) => ({ optionName: o })),
+                selectableOptionsCount: 1,
+                messageSecret: randomBytes(32),
+              },
+            },
+            mid ? { messageId: mid } : {}
+          )
+        } catch (e) {
+          console.log('[poll] create failed:', (e && e.message) || e)
+          return ctx.reply('❌ Poll could not be created. Try again.')
+        }
       },
     },
     {
@@ -620,7 +899,7 @@ module.exports = {
         await sock
           .sendMessage(
             ctx.jid,
-            { text: `┌─── ❖ *𝐀𝐃𝐌𝐈𝐍𝐒* ❖ ───┐\n${list}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`, mentions },
+            { text: `┌──── *ᴀᴅᴍɪɴs* ────┐\n${list}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`, mentions },
             { quoted: msg }
           )
           .catch(() => {})
@@ -644,7 +923,7 @@ module.exports = {
             return `│ ◦ +${num}${nm ? ` — ${nm}` : ''}`
           })
           .join('\n')
-        await ctx.reply(`┌─── ❖ *𝐀𝐃𝐌𝐈𝐍𝐒* ❖ ───┐\n${list}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        await ctx.reply(`┌──── *ᴀᴅᴍɪɴs* ────┐\n${list}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       },
     },
     {
@@ -679,7 +958,7 @@ module.exports = {
           return `│ ${i + 1}. +${digits(r.jid)}${nm ? ` (${nm})` : ''}`
         })
         await ctx.reply(
-          `┌─── ❖ *𝐉𝐎𝐈𝐍 𝐑𝐄𝐐𝐔𝐄𝐒𝐓𝐒* ❖ ───┐\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Approve:* .approve 1 / .approve all\n◦ *Reject:* .reject 1 / .reject all`
+          `┌──── *ᴊᴏɪɴ ʀᴇǫᴜᴇsᴛs* ────┐\n${lines.join('\n')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Approve:* .approve 1 / .approve all\n◦ *Reject:* .reject 1 / .reject all`
         )
       },
     },
@@ -710,7 +989,7 @@ module.exports = {
         if (!(await needGroup(ctx))) return
         const rules = ctx.groupSettings().rules
         if (!rules) return ctx.reply('📋 No rules set for this group yet')
-        await ctx.reply(`┌─── ❖ *𝐆𝐑𝐎𝐔𝐏 𝐑𝐔𝐋𝐄𝐒* ❖ ───┐\n${rules}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
+        await ctx.reply(`┌──── *ɢʀᴏᴜᴘ ʀᴜʟᴇs* ────┐\n${rules}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       },
     },
     {
@@ -752,7 +1031,7 @@ module.exports = {
         const parts = meta.participants
         const adminCount = parts.filter(isAdminEntry).length
         const lines = [
-          '┌─── ❖ *𝐌𝐄𝐌𝐁𝐄𝐑𝐒* ❖ ───┐',
+          '┌──── *ᴍᴇᴍʙᴇʀs* ────┐',
           `│ 👥 *Total:* ${parts.length}`,
           `│ 👑 *Admins:* ${adminCount}`,
           '├───────────────────────┤',
@@ -813,7 +1092,7 @@ module.exports = {
         const anyOn = effPm !== 'off' || effGc !== 'off'
         return ctx.reply(
           `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛\n\n` +
-          `┌─── ❖ *𝐀𝐍𝐓𝐈-𝐃𝐄𝐋𝐄𝐓𝐄* ❖ ───┐\n` +
+          `┌──── *ᴀɴᴛɪ-ᴅᴇʟᴇᴛᴇ* ────┐\n` +
           `│ 🗑️ *Status:* ${anyOn ? 'ON' : 'OFF'}\n` +
           `│ 👤 *Private chats:* ${destLabel(effPm)}\n` +
           `│ 👥 *Groups:* ${destLabel(effGc)}\n` +
@@ -867,7 +1146,7 @@ module.exports = {
         }
         const total = entries.reduce((s, [, n]) => s + n, 0)
         const top = entries.slice(0, 15)
-        const lines = ['┌─── ❖ *𝐌𝐄𝐒𝐒𝐀𝐆𝐄 𝐂𝐎𝐔𝐍𝐓* ❖ ───┐', `│ 💬 *Total counted:* ${total}`]
+        const lines = ['┌──── *ᴍᴇssᴀɢᴇ ᴄᴏᴜɴᴛ* ────┐', `│ 💬 *Total counted:* ${total}`]
         for (const [u, n] of top) lines.push(`│ ◦ @${digits(u)} — ${n} msgs`)
         lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
         lines.push('◦ Counts start from when this feature went live.')
@@ -914,7 +1193,7 @@ module.exports = {
         if (!never.length) return ctx.reply('✅ Everyone in this group has spoken at least once.')
         const shown = never.slice(0, 20)
         const lines = [
-          '┌─── ❖ *𝐈𝐍𝐀𝐂𝐓𝐈𝐕𝐄* ❖ ───┐',
+          '┌──── *ɪɴᴀᴄᴛɪᴠᴇ* ────┐',
           `│ 💤 *Never spoke:* ${never.length}`,
         ]
         for (const p of shown) {
@@ -951,7 +1230,7 @@ module.exports = {
           if (!entries.length) {
             return ctx.reply(`🔎 No filters in this group yet.\n◦ *Set one:* ${ctx.prefix}filter <word> :: <reply>`)
           }
-          const lines = ['┌─── ❖ *𝐅𝐈𝐋𝐓𝐄𝐑𝐒* ❖ ───┐']
+          const lines = ['┌──── *ꜰɪʟᴛᴇʀs* ────┐']
           for (const [w, r] of entries) lines.push(`│ ◦ *${w}* → ${String(r).slice(0, 60)}`)
           lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
           return ctx.reply(lines.join('\n'))
@@ -1005,7 +1284,7 @@ module.exports = {
           if (!entries.length) {
             return ctx.reply(`🌐 No global filters yet.\n◦ *Set one:* ${ctx.prefix}gfilter <word> :: <reply>`)
           }
-          const lines = ['┌─── ❖ *𝐆𝐋𝐎𝐁𝐀𝐋 𝐅𝐈𝐋𝐓𝐄𝐑𝐒* ❖ ───┐']
+          const lines = ['┌──── *ɢʟᴏʙᴀʟ ꜰɪʟᴛᴇʀs* ────┐']
           for (const [w, r] of entries) lines.push(`│ ◦ *${w}* → ${String(r).slice(0, 60)}`)
           lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
           return ctx.reply(lines.join('\n'))
@@ -1057,7 +1336,7 @@ module.exports = {
         const rest = sp === -1 ? '' : raw.slice(sp + 1).trim()
         if (sub === 'list' || !sub) {
           const lines = [
-            '┌─── ❖ *𝐀𝐍𝐓𝐈𝐖𝐎𝐑𝐃* ❖ ───┐',
+            '┌──── *ᴀɴᴛɪᴡᴏʀᴅ* ────┐',
             `│ 🚫 *Status:* ${gs.antiword ? 'ON' : 'OFF'}`,
             `│ ◦ *Words:* ${gs.badwords.length ? gs.badwords.join(', ') : 'none'}`,
             '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
@@ -1125,7 +1404,7 @@ module.exports = {
           return ctx.reply(`✅ *Allowed country codes:* ${gs.antifakeCodes.join(', ')}`)
         }
         return ctx.reply(
-          `┌─── ❖ *𝐀𝐍𝐓𝐈𝐅𝐀𝐊𝐄* ❖ ───┐\n│ 🛡️ *Status:* ${gs.antifake ? 'ON' : 'OFF'}\n│ ◦ *Allowed codes:* ${codesNow.join(', ')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Use:* ${ctx.prefix}antifake on/off • ${ctx.prefix}antifake set 92,91`
+          `┌──── *ᴀɴᴛɪꜰᴀᴋᴇ* ────┐\n│ 🛡️ *Status:* ${gs.antifake ? 'ON' : 'OFF'}\n│ ◦ *Allowed codes:* ${codesNow.join(', ')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n◦ *Use:* ${ctx.prefix}antifake on/off • ${ctx.prefix}antifake set 92,91`
         )
       },
     },
@@ -1232,7 +1511,7 @@ module.exports = {
         const medals = ['🥇', '🥈', '🥉']
         const lines = top.map(([jid, n], i) => `${medals[i] || `${i + 1}.`} @${digits(jid)} — *${n}* messages`)
         await ctx.reply(
-          `✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨\n┌─── ❖ *𝐑𝐀𝐍𝐊* ❖ ───┐\n${lines.join('\n')}\n└──────────────┘\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
+          `✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨\n┌──── *ʀᴀɴᴋ* ────┐\n${lines.join('\n')}\n└──────────────┘\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
           { mentions: top.map(([jid]) => jid) }
         )
       },

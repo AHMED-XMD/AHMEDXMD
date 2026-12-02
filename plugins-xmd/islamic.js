@@ -108,7 +108,7 @@ module.exports = {
           if (!ar?.text || !en?.text) throw new Error('bad shape')
           const surah = ar.surah || {}
           await ctx.reply(
-            `┌─── ❖ *𝐀𝐘𝐀𝐓* ❖ ───┐\n${ar.text}\n\n│ 📖 ${en.text}\n│ ◦ *Surah ${surah.englishName || ''} — Ayah ${ar.numberInSurah}*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ᴀʏᴀᴛ* ────┐\n${ar.text}\n\n│ 📖 ${en.text}\n│ ◦ *Surah ${surah.englishName || ''} — Ayah ${ar.numberInSurah}*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
           await ctx.reply(FAIL)
@@ -124,7 +124,7 @@ module.exports = {
       handler: safe(async (sock, msg, args, ctx) => {
         const d = pick(DUAS)
         await ctx.reply(
-          `┌─── ❖ *𝐃𝐔𝐀* ❖ ───┐\n${d.ar}\n\n│ 📖 ${d.en}\n│ ◦ *Source:* ${d.src}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ᴅᴜᴀ* ────┐\n${d.ar}\n\n│ 📖 ${d.en}\n│ ◦ *Source:* ${d.src}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       }),
     },
@@ -137,7 +137,7 @@ module.exports = {
       handler: safe(async (sock, msg, args, ctx) => {
         const h = pick(HADITH)
         await ctx.reply(
-          `┌─── ❖ *𝐇𝐀𝐃𝐈𝐓𝐇* ❖ ───┐\n│ 📜 "${h.text}"\n│ ◦ *Source:* ${h.src}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ʜᴀᴅɪᴛʜ* ────┐\n│ 📜 "${h.text}"\n│ ◦ *Source:* ${h.src}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       }),
     },
@@ -158,7 +158,7 @@ module.exports = {
           if (!t?.Fajr) throw new Error('bad shape')
           const clean = (v) => String(v || '').split(' ')[0]
           const lines = [
-            '┌─── ❖ *𝐏𝐑𝐀𝐘𝐄𝐑 𝐓𝐈𝐌𝐄𝐒* ❖ ───┐',
+            '┌──── *ᴘʀᴀʏᴇʀ ᴛɪᴍᴇs* ────┐',
             `│ 🕌 *${city}* — today`,
             `│ ◦ *Fajr:* ${clean(t.Fajr)}`,
             `│ ◦ *Sunrise:* ${clean(t.Sunrise)}`,
@@ -191,7 +191,7 @@ module.exports = {
           const g = d?.data?.gregorian
           if (!h?.day || !h?.year) throw new Error('bad shape')
           await ctx.reply(
-            `┌─── ❖ *𝐇𝐈𝐉𝐑𝐈 𝐃𝐀𝐓𝐄* ❖ ───┐\n│ 🌙 *${h.day} ${h.month?.en || ''} ${h.year} AH*\n│ ◦ ${h.month?.ar || ''}${h.weekday?.en ? ` — ${h.weekday.en}` : ''}\n│ 📅 *Gregorian:* ${g?.date || `${dd}-${mm}-${yyyy}`}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+            `┌──── *ʜɪᴊʀɪ ᴅᴀᴛᴇ* ────┐\n│ 🌙 *${h.day} ${h.month?.en || ''} ${h.year} AH*\n│ ◦ ${h.month?.ar || ''}${h.weekday?.en ? ` — ${h.weekday.en}` : ''}\n│ 📅 *Gregorian:* ${g?.date || `${dd}-${mm}-${yyyy}`}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
           await ctx.reply(FAIL)
@@ -213,7 +213,7 @@ module.exports = {
         const fmt = (n) =>
           n.toLocaleString('en-US', { maximumFractionDigits: 2 })
         await ctx.reply(
-          `┌─── ❖ *𝐙𝐀𝐊𝐀𝐓* ❖ ───┐\n│ 💰 *Amount:* ${fmt(amount)}\n│ ◦ *Rate:* 2.5%\n│ ✅ *Zakat due:* ${fmt(due)}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *ᴢᴀᴋᴀᴛ* ────┐\n│ 💰 *Amount:* ${fmt(amount)}\n│ ◦ *Rate:* 2.5%\n│ ✅ *Zakat due:* ${fmt(due)}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       }),
     },

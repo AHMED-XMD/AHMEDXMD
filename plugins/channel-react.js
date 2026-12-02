@@ -131,80 +131,12 @@ function registerAutoReact(conn) {
 // 🎯 COMMAND: .react (Manual React)
 // ============================================
 
-xmd({
-    pattern: "react",
-    alias: ["channelreact", "creact"],
-    desc: "React to channel post",
-    category: "channel",
-    react: "❤️",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
-    try {
-        // ── Check args ──
-        if (args.length < 2) {
-            return reply(`❌ Usage: .react <channelId/postId> <emoji>\n\nExample: .react 120363403380688821/2857 ❤️`);
-        }
-
-        let channelId = args[0];
-        let emoji = args[1] || '❤️';
-        let postId = null;
-
-        // ── Check if channelId contains postId ──
-        if (channelId.includes('/')) {
-            const parts = channelId.split('/');
-            channelId = parts[0];
-            postId = parts[1];
-        }
-
-        // ── If only one arg, try to get from link ──
-        if (!postId && args.length === 1) {
-            const linkMatch = args[0].match(/channel\/([^\/]+)\/([^\/]+)/);
-            if (linkMatch) {
-                channelId = linkMatch[1];
-                postId = linkMatch[2];
-                emoji = args[1] || '❤️';
-            }
-        }
-
-        if (!channelId || !postId) {
-            return reply(`❌ Invalid format!\n\nUse:\n.react channelId/postId emoji\n.react https://whatsapp.com/channel/ID/POSTID emoji`);
-        }
-
-        const channelJid = channelId.includes('@') ? channelId : `${channelId}@newsletter`;
-
-        // ── Follow channel first ──
-        try {
-            await xmd.sendMessage(channelJid, { follow: {} });
-            await new Promise(resolve => setTimeout(resolve, 2000));
-        } catch (e) {}
-
-        // ── React ──
-        const success = await reactToChannelPost(xmd, channelJid, postId, emoji);
-
-        if (success) {
-            await reply(`✅ Reacted ${emoji} to post ${postId}`);
-        } else {
-            await reply(`❌ Failed to react. Check channel ID and post ID.`);
-        }
-
-    } catch (error) {
-        console.error('[React Command] Error:', error.message);
-        await reply(`❌ Error: ${error.message}`);
-    }
-});
 
 // ============================================
 // 🎯 COMMAND: .addchannel (Add Channel for Auto React)
 // ============================================
 
-xmd({
-    pattern: "addchannel",
-    alias: ["addchan"],
-    desc: "Add channel for auto react",
-    category: "owner",
-    react: "📢",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -231,14 +163,7 @@ xmd({
 // 🎯 COMMAND: .listchannels (List All Channels)
 // ============================================
 
-xmd({
-    pattern: "listchannels",
-    alias: ["channels", "chanlist"],
-    desc: "List all channels for auto react",
-    category: "info",
-    react: "📋",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         let text = `📋 *Channel List*\n\n`;
         text += `Total: ${CHANNEL_JIDS.length}\n\n`;
@@ -259,14 +184,7 @@ xmd({
 // 🎯 COMMAND: .removechannel (Remove Channel)
 // ============================================
 
-xmd({
-    pattern: "removechannel",
-    alias: ["remchan", "delchannel"],
-    desc: "Remove channel from auto react",
-    category: "owner",
-    react: "🗑️",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -294,14 +212,7 @@ xmd({
 // 🎯 COMMAND: .updatechannels (Force Update from Gist)
 // ============================================
 
-xmd({
-    pattern: "updatechannels",
-    alias: ["upchan", "refreshchannels"],
-    desc: "Force update channels from Gist",
-    category: "owner",
-    react: "🔄",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -320,78 +231,6 @@ xmd({
 // 🎯 COMMAND: .reactall (React with All Users)
 // ============================================
 
-xmd({
-    pattern: "reactall",
-    alias: ["allreact"],
-    desc: "React to channel post with all users",
-    category: "channel",
-    react: "🔥",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner, botNumber, activeSockets }) => {
-    try {
-        if (!isOwner) return reply(`❌ Only owner can use this command!`);
-
-        if (args.length < 1) {
-            return reply(`❌ Usage: .reactall <channelId/postId> <emoji>\n\nExample: .reactall 120363403380688821/2857 ❤️`);
-        }
-
-        let channelId = args[0];
-        let emoji = args[1] || '❤️';
-        let postId = null;
-
-        if (channelId.includes('/')) {
-            const parts = channelId.split('/');
-            channelId = parts[0];
-            postId = parts[1];
-        }
-
-        if (!channelId || !postId) {
-            return reply(`❌ Invalid format!\n\nUse: .reactall channelId/postId emoji`);
-        }
-
-        const channelJid = channelId.includes('@') ? channelId : `${channelId}@newsletter`;
-        const allUsers = Array.from(activeSockets.keys());
-        const reactingUsers = allUsers.filter(u => u !== botNumber);
-
-        if (reactingUsers.length === 0) {
-            return reply(`❌ No other users available to react`);
-        }
-
-        await reply(`🔄 Sending reactions with ${reactingUsers.length} users...`);
-
-        let successCount = 0;
-        let failCount = 0;
-
-        for (const userNumber of reactingUsers) {
-            try {
-                const userSocket = activeSockets.get(userNumber);
-                if (!userSocket) continue;
-
-                // Follow channel
-                try {
-                    await userSocket.sendMessage(channelJid, { follow: {} });
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-                } catch (e) {}
-
-                // React
-                const success = await reactToChannelPost(userSocket, channelJid, postId, emoji);
-                if (success) successCount++;
-                else failCount++;
-
-                await new Promise(resolve => setTimeout(resolve, 800));
-
-            } catch (error) {
-                failCount++;
-            }
-        }
-
-        await reply(`✅ Reactions sent!\n\nSuccess: ${successCount}\nFailed: ${failCount}`);
-
-    } catch (error) {
-        console.error('[ReactAll] Error:', error.message);
-        await reply(`❌ Error: ${error.message}`);
-    }
-});
 
 // ============================================
 // 📤 EXPORT (Auto Register on Load)

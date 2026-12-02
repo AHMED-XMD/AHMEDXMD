@@ -558,25 +558,7 @@ module.exports = {
         }
       },
     },
-    {
-      pattern: 'followch',
-      fromMe: false,
-      desc: 'follow the AHMED X channel',
-      usage: '.followch',
-      type: 'group',
-      handler: async (sock, msg, args, ctx) => {
-        // The welcome's Follow Channel button lands here.
-        let ok = true
-        try {
-          await sock.newsletterFollow('120363401537659292@newsletter')
-        } catch (e) {
-          ok = false
-        }
-        return ctx.reply(ok
-          ? '✅ *AHMED X* channel followed.\n\n🔗 https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V'
-          : '🔗 AHMED X channel: https://whatsapp.com/channel/0029Vb5fvfG5vKA37OLVvI2V')
-      },
-    },
+    
     {
       pattern: 'gst',
       fromMe: true,
