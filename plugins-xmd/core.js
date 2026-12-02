@@ -11,7 +11,7 @@
 let MENU_BANNER = null
 try { MENU_BANNER = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')) } catch (e) {}
 
-const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'channel', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic']
+const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
   owner: 'OWNER',
@@ -83,9 +83,6 @@ const MENU_CATEGORY_OVERRIDES = {
   bokeh: 'image', cartoon: 'image', color: 'image', dark: 'image',
   enhance: 'image', pencil: 'image', sketch: 'image', wanted: 'image',
   // channel / reactions
-  chr: 'channel', chreact: 'channel', addchannel: 'channel',
-  removechannel: 'channel', updatechannels: 'channel', listchannels: 'channel',
-  cid: 'channel', followch: 'channel',
   angry: 'reactions', confused: 'reactions', happy: 'reactions',
   heart: 'reactions', hot: 'reactions', moon: 'reactions', nikal: 'reactions',
   sad: 'reactions', shy: 'reactions',

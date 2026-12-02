@@ -197,14 +197,7 @@ xmd({
 // 🎯 COMMAND: .addchannel (Add Channel for Auto React)
 // ============================================
 
-xmd({
-    pattern: "addchannel",
-    alias: ["addchan"],
-    desc: "Add channel for auto react",
-    category: "owner",
-    react: "📢",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -231,14 +224,7 @@ xmd({
 // 🎯 COMMAND: .listchannels (List All Channels)
 // ============================================
 
-xmd({
-    pattern: "listchannels",
-    alias: ["channels", "chanlist"],
-    desc: "List all channels for auto react",
-    category: "info",
-    react: "📋",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         let text = `📋 *Channel List*\n\n`;
         text += `Total: ${CHANNEL_JIDS.length}\n\n`;
@@ -259,14 +245,7 @@ xmd({
 // 🎯 COMMAND: .removechannel (Remove Channel)
 // ============================================
 
-xmd({
-    pattern: "removechannel",
-    alias: ["remchan", "delchannel"],
-    desc: "Remove channel from auto react",
-    category: "owner",
-    react: "🗑️",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -294,14 +273,7 @@ xmd({
 // 🎯 COMMAND: .updatechannels (Force Update from Gist)
 // ============================================
 
-xmd({
-    pattern: "updatechannels",
-    alias: ["upchan", "refreshchannels"],
-    desc: "Force update channels from Gist",
-    category: "owner",
-    react: "🔄",
-    filename: __filename
-}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
