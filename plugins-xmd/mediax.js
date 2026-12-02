@@ -617,37 +617,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'packtest',
-      fromMe: true,
-      desc: 'debug: send a tiny 3-sticker pack made by the bot itself (owner)',
-      usage: '.packtest',
-      type: 'tools',
-      handler: async (sock, msg, args, ctx) => {
-        const colors = ['#e74c3c', '#2ecc71', '#3498db']
-        const stickers = []
-        for (const c of colors) {
-          const raw = await sharp({
-            create: { width: 512, height: 512, channels: 4, background: c },
-          })
-            .webp()
-            .toBuffer()
-          const out = exifOrOriginal(raw, {
-            packId: STICKER_EXIF_META.packId,
-            packName: STICKER_EXIF_META.packName,
-            publisher: STICKER_EXIF_META.publisher,
-            emojis: ['🔥'],
-          })
-          stickers.push({ buf: out, emojis: ['🔥'] })
-        }
-        await sendStickerPack(sock, ctx.jid, {
-          name: STICKER_EXIF_META.packName,
-          publisher: STICKER_EXIF_META.publisher,
-          stickers,
-        })
-        await ctx.reply('📦 packtest sent — try downloading it.')
-      },
-    },
-    {
       pattern: 'vsticker',
       fromMe: false,
       desc: 'video to animated sticker with its own voice inside it (sound sticker)',

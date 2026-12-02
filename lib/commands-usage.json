@@ -213,6 +213,5 @@
   "upload": "Reply to media with .upload",
   "uploadurl": ".uploadurl <file url>",
   "pray": ".pray <city>",
-  "zakat": ".zakat <amount>",
-  "video": ".video <name or YouTube link>"
+  "zakat": ".zakat <amount>"
 }
