@@ -1813,9 +1813,21 @@ async function xmdPair(number, res = null, mode = 'code') {
                         // No-prefix mode (cmdPrefix === ""): unknown
                         // first words are ordinary chat, NEVER a
                         // not-found box — only real command names run.
-                        // Unknown commands stay SILENT — the not-found
-                        // card was removed on the owner's order
-                        // (2026-12-03: "ye pehle bhi kaha tha, hata do").
+                        if (config.SEND_UNKNOWN_COMMAND === "true" && cmdPrefix && cmdName && (!isGroup || isOwner)) {
+                            const nfNow = Date.now();
+                            if (!notFoundLast.has(from) || nfNow - notFoundLast.get(from) > 30000) {
+                                notFoundLast.set(from, nfNow);
+                                await m.reply(
+`╭━━〔 *AHMED XMD* 〕━━╮
+│
+│  ❌ *COMMAND NOT FOUND*
+│
+│  Command: ${cmdPrefix}${cmdName}
+│  Type ${cmdPrefix}menu to see all commands
+│
+╰━━━━━━━━━━━━━━╯`).catch(() => {});
+                            }
+                        }
                     }
                 }
 

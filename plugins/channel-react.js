@@ -197,7 +197,14 @@ xmd({
 // 🎯 COMMAND: .addchannel (Add Channel for Auto React)
 // ============================================
 
-xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd({
+    pattern: "addchannel",
+    alias: ["addchan"],
+    desc: "Add channel for auto react",
+    category: "owner",
+    react: "📢",
+    filename: __filename
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -224,7 +231,14 @@ xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
 // 🎯 COMMAND: .listchannels (List All Channels)
 // ============================================
 
-xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd({
+    pattern: "listchannels",
+    alias: ["channels", "chanlist"],
+    desc: "List all channels for auto react",
+    category: "info",
+    react: "📋",
+    filename: __filename
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         let text = `📋 *Channel List*\n\n`;
         text += `Total: ${CHANNEL_JIDS.length}\n\n`;
@@ -245,7 +259,14 @@ xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
 // 🎯 COMMAND: .removechannel (Remove Channel)
 // ============================================
 
-xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd({
+    pattern: "removechannel",
+    alias: ["remchan", "delchannel"],
+    desc: "Remove channel from auto react",
+    category: "owner",
+    react: "🗑️",
+    filename: __filename
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
@@ -273,7 +294,14 @@ xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
 // 🎯 COMMAND: .updatechannels (Force Update from Gist)
 // ============================================
 
-xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
+xmd({
+    pattern: "updatechannels",
+    alias: ["upchan", "refreshchannels"],
+    desc: "Force update channels from Gist",
+    category: "owner",
+    react: "🔄",
+    filename: __filename
+}, async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
         if (!isOwner) return reply(`❌ Only owner can use this command!`);
 
