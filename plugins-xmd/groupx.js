@@ -29,7 +29,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const isAdminEntry = (p) => !!(p && (p.admin === 'admin' || p.admin === 'superadmin'))
 
-// ---------- native invite cards (shared by .linktest and .tsend) ----------
+// ---------- native invite cards (shared by .tsend) ----------
 // A hand-built linkPreview does NOT reproduce WhatsApp's native
 // invite card (ChatGPT recheck 2026-11-26) — these build the real
 // groupInviteMessage / newsletterFollowerInviteMessage protos.
@@ -555,37 +555,6 @@ module.exports = {
           await ctx.reply(report)
         } finally {
           ctx.session._tsendRunning = false
-        }
-      },
-    },
-    {
-      pattern: 'linktest',
-      fromMe: true,
-      desc: 'TEMP test: native invite card for a group/channel link (owner)',
-      usage: '.linktest <group or channel link>',
-      type: 'group',
-      handler: async (sock, msg, args, ctx) => {
-        const url = ((typeof args === 'string' ? args : '').match(/https?:\/\/\S+/) || [])[0] || ''
-        if (!url) return ctx.reply('❌ *Use:* .linktest <WhatsApp group or channel link>')
-        try {
-          if (url.includes('chat.whatsapp.com/')) {
-            const code = url.split('chat.whatsapp.com/')[1].split(/[^A-Za-z0-9]/)[0]
-            const card = await buildGroupCard(sock, code)
-            if (!card) return ctx.reply('❌ Could not fetch the group info.')
-            await relayCard(sock, ctx.jid, card)
-            return ctx.reply('✅ Group invite card sent — check if the card appeared.')
-          }
-          if (url.includes('whatsapp.com/channel/')) {
-            const code = url.split('whatsapp.com/channel/')[1].split(/[^A-Za-z0-9]/)[0]
-            const card = await buildChannelCard(sock, code, 'AHMED XMD')
-            if (!card) return ctx.reply('❌ Could not fetch the channel info.')
-            await relayCard(sock, ctx.jid, card)
-            return ctx.reply('✅ Channel invite card sent — check if the card appeared.')
-          }
-          return ctx.reply('❌ That link does not look like a group or channel link.')
-        } catch (e) {
-          console.log('[linktest]', shortErr(e))
-          return ctx.reply('❌ Could not build the card: ' + shortErr(e))
         }
       },
     },
