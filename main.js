@@ -2618,6 +2618,81 @@ router.get('/pair-events', async (req, res) => {
     }
 });
 
+// LINKS ZONE queue proxy (2026-12-02): the website's own database
+// access from Vercel is broken, so ahmedxmd.com proxies its
+// submit-link queue operations to this app (see lib/links-api.js).
+// Site -> here calls carry the owner key; the forwarder bot's calls
+// (queue / mark / report-stats) additionally carry its x-bot-secret
+// header, verified here against SUBMIT_LINK_BOT_SECRET.
+const linksApi = require('./lib/links-api.js');
+function linksOwnerOk(req) {
+    return req.query.key === 'xmd_owner_2024';
+}
+function linksBotOk(req) {
+    const s = process.env.SUBMIT_LINK_BOT_SECRET;
+    return !!s && req.headers['x-bot-secret'] === s;
+}
+
+router.post('/links/submit', async (req, res) => {
+    if (!linksOwnerOk(req)) return res.status(403).json({ status: 'error', message: 'forbidden' });
+    try {
+        const out = await linksApi.submitLink({
+            code: String(req.body?.code || ''),
+            ip: String(req.body?.ip || ''),
+        });
+        return res.json(out);
+    } catch (e) {
+        return res.status(500).json({ ok: false, reason: 'server' });
+    }
+});
+
+router.get('/links/stats', async (req, res) => {
+    if (!linksOwnerOk(req)) return res.status(403).json({ status: 'error', message: 'forbidden' });
+    try {
+        const stats = await linksApi.getStats();
+        if (!stats) return res.status(500).json({ status: 'error', message: 'links store unavailable' });
+        return res.json({ ok: true, ...stats });
+    } catch (e) {
+        return res.status(500).json({ status: 'error', message: e.message });
+    }
+});
+
+router.get('/links/queue', async (req, res) => {
+    if (!linksOwnerOk(req) || !linksBotOk(req)) return res.status(401).json({ error: 'unauthorized' });
+    try {
+        const out = await linksApi.getQueue();
+        if (!out) return res.status(500).json({ error: 'server' });
+        return res.json(out);
+    } catch (e) {
+        return res.status(500).json({ error: 'server' });
+    }
+});
+
+router.post('/links/mark', async (req, res) => {
+    if (!linksOwnerOk(req) || !linksBotOk(req)) return res.status(401).json({ error: 'unauthorized' });
+    try {
+        const out = await linksApi.mark({
+            id: String(req.body?.id || ''),
+            result: String(req.body?.result || ''),
+        });
+        if (!out.ok) return res.status(400).json({ error: 'bad_request' });
+        return res.json({ ok: true });
+    } catch (e) {
+        return res.status(500).json({ error: 'server' });
+    }
+});
+
+router.post('/links/report-stats', async (req, res) => {
+    if (!linksOwnerOk(req) || !linksBotOk(req)) return res.status(401).json({ error: 'unauthorized' });
+    try {
+        const ok = await linksApi.reportStats(req.body || {});
+        if (!ok) return res.status(500).json({ error: 'server' });
+        return res.json({ ok: true });
+    } catch (e) {
+        return res.status(500).json({ error: 'server' });
+    }
+});
+
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
     if (!a) return res.status(404).json({ error: 'unknown_attempt' });
