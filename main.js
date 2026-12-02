@@ -346,6 +346,7 @@ const sessionStatus = new Map();
 // session loops forever at (1/N). After 5 failed tries the session is
 // parked and the site is told ONCE to tag the deploy session_expired.
 const reconnectFails = new Map();
+const reconnectTimers = new Map(); // number -> pending auto-reconnect timer (2026-12-02)
 const expiredTagSent = new Set();
 async function notifySessionExpired(n) {
     if (!process.env.SITE_WEBHOOK_URL) return;
@@ -2048,39 +2049,41 @@ function setupAutoRestart(socket, number) {
                 return;
             }
 
-            if (restartAttempts < maxRestartAttempts) {
-                restartAttempts++;
-                reconnectFails.set(sNum, restartAttempts);
-                xmdLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in ${10 * restartAttempts}s...`, 'warning');
-                const sanitizedNumber = number.replace(/[^0-9]/g, '');
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.delete(sanitizedNumber);
-                socket.ev.removeAllListeners();
-                await delay(10000 * restartAttempts);
-                try {
-                    const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {}, __internal: true };
-                    await xmdPair(number, mockRes);
-                } catch (e) { xmdLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
-            } else {
-                // 5 failed reconnects. AHMED'S ORDER 2026-12-01 21:06 PKT
-                // (supersedes the 2026-11-27 park-with-creds-kept rule):
-                // the session is dead — WIPE all its data so a re-pair
-                // starts 100% fresh, and tell the site ONCE so the
-                // deploy shows the session_expired tag.
-                const prevSt = sessionStatus.get(sNum) || {};
-                const carrySt = prevSt.everOpened ? { everOpened: true, lastOpenedAt: prevSt.lastOpenedAt } : {};
-                xmdLog(`Max restart attempts reached for ${number} — wiping all data, tagging session_expired on the site.`, 'error');
-                activeSockets.delete(sNum);
-                socketCreationTime.delete(sNum);
-                sessionStatus.set(sNum, { status: 'session_expired', lastActive: Date.now(), pairCode: null, ...carrySt });
-                socket.ev.removeAllListeners();
-                try { await wipeNumberData(sNum); } catch (e) {}
-                try { const sp2 = path.join(__dirname, 'session', `session_${sNum}`); if (fs.existsSync(sp2)) await fs.remove(sp2); } catch (e) {}
-                notifySessionExpired(sNum).catch(() => {});
-            }
+            // AHMED'S ORDER 2026-12-02 (~09:10 PKT): a live bot NEVER goes
+            // off on its own. Only a WhatsApp logout/ban (401 \u2014 handled
+            // above) ends a session. Every other drop (408, 500, 515,
+            // network/stream errors) retries FOREVER with capped backoff
+            // + jitter: no wipe, no give-up, no manual restart needed.
+            // (Supersedes the 2026-12-01 "5 failed reconnects = wipe" rule
+            // for recoverable drops.)
+            const sanitizedNumber = number.replace(/[^0-9]/g, '');
+            activeSockets.delete(sanitizedNumber);
+            socketCreationTime.delete(sanitizedNumber);
+            sessionStatus.delete(sanitizedNumber);
+            try { socket.ev.removeAllListeners(); } catch (e) {}
+            if (reconnectTimers.has(sanitizedNumber)) return;
+            const scheduleReconnect = () => {
+                const attempt = (reconnectFails.get(sNum) || 0) + 1;
+                reconnectFails.set(sNum, attempt);
+                const backoffSec = Math.min(10 * attempt, 120) + Math.floor(Math.random() * 15);
+                xmdLog(`Reconnecting ${number} (attempt ${attempt}, unlimited) in ${backoffSec}s...`, 'warning');
+                const timer = setTimeout(async () => {
+                    reconnectTimers.delete(sanitizedNumber);
+                    if (activeSockets.has(sanitizedNumber)) return; // already back another way
+                    try {
+                        const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {}, __internal: true };
+                        await xmdPair(number, mockRes);
+                    } catch (e) {
+                        xmdLog(`Reconnection failed for ${number}: ${e.message} \u2014 will retry`, 'error');
+                        if (!activeSockets.has(sanitizedNumber) && !reconnectTimers.has(sanitizedNumber)) scheduleReconnect();
+                    }
+                }, backoffSec * 1000);
+                reconnectTimers.set(sanitizedNumber, timer);
+            };
+            scheduleReconnect();
+            return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); expiredTagSent.delete(sNum); }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); expiredTagSent.delete(sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } }
     });
 }
 
