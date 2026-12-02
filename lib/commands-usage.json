@@ -25,7 +25,6 @@
  "settings": ".settings",
  "addkeyword": ".addkeyword <word>",
  "afk": ".afk <reason> / .afk off",
- "alink": ".alink (in the target group) / .alink off",
  "alwaysonline": ".alwaysonline on / off",
  "astatus": ".astatus on / off",
  "autojoin": ".autojoin on / off",

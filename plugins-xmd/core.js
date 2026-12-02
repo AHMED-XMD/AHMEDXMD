@@ -51,7 +51,7 @@ const MENU_CATEGORY_OVERRIDES = {
   pay: 'system', payall: 'system', setbio: 'system', setpp: 'system',
   setprefix: 'system', setstatus: 'system',
   addkeyword: 'settings', afk: 'settings', alwaysonline: 'settings',
-  alink: 'settings', autojoin: 'settings',
+  autojoin: 'settings',
   astatus: 'settings', autoreact: 'settings', autorecording: 'settings',
   autoseen: 'settings', autostatus: 'settings', autotyping: 'settings',
   call: 'settings', heartreact: 'settings',
