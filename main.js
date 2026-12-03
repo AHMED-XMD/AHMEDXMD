@@ -348,6 +348,7 @@ const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored 
 // parked and the site is told ONCE to tag the deploy session_expired.
 const reconnectFails = new Map();
 const reconnectTimers = new Map(); // number -> pending auto-reconnect timer (2026-12-02)
+const auth401Strikes = new Map(); // number -> ambiguous-401 strikes (2026-12-03, wipe only on confirmed logout)
 const expiredTagSent = new Set();
 async function notifySessionExpired(n) {
     if (!process.env.SITE_WEBHOOK_URL) return;
@@ -2035,19 +2036,37 @@ function setupAutoRestart(socket, number) {
                     return;
                 }
                 const st = 'auth_error';
-                // AHMED'S ORDER 2026-12-01 21:06 PKT: a dead/expired
-                // session's data is WIPED, not quarantined — while a
-                // session is alive its data stays; the moment it dies
-                // (401 / expiry) everything goes, so the next pairing
-                // connects as a brand-new bot with no old data.
-                xmdLog(`Ambiguous 401 for ${number} — session marked ${st}, wiping all data`, 'warning');
+                // AHMED'S RULE (2026-12-03, his own words): data is
+                // wiped ONLY on a confirmed logout — never on a
+                // WhatsApp bug. An ambiguous 401 therefore NEVER
+                // wipes: the session is preserved and the connect is
+                // retried with backoff (30s / 2m / 5m / 10m, then every
+                // 10m, forever — the bot never gives up). A successful
+                // open clears the strikes. If the session is still
+                // unreachable after 24h of trying, the site is told
+                // ONCE (session_expired tag) so the user knows to
+                // re-pair — the data STILL stays; the re-pair itself
+                // replaces the session. (Supersedes the 2026-12-01
+                // wipe-on-any-401 rule.)
+                const prevStrike = auth401Strikes.get(sanitizedNumber) || { count: 0, firstAt: Date.now(), tagged: false };
+                const strike = { count: prevStrike.count + 1, firstAt: prevStrike.firstAt, tagged: prevStrike.tagged };
+                auth401Strikes.set(sanitizedNumber, strike);
+                const GRACE_DELAYS = [30000, 120000, 300000, 600000];
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
                 socket.ev.removeAllListeners();
-                try { await wipeNumberData(sanitizedNumber); } catch (e) {}
-                try { const sp = path.join(__dirname, 'session', `session_${sanitizedNumber}`); if (fs.existsSync(sp)) await fs.remove(sp); } catch (e) {}
-                notifySessionExpired(sanitizedNumber).catch(() => {});
+                if (!strike.tagged && Date.now() - strike.firstAt > 24 * 3600 * 1000) {
+                    strike.tagged = true;
+                    notifySessionExpired(sanitizedNumber).catch(() => {});
+                }
+                const wait = GRACE_DELAYS[Math.min(strike.count - 1, GRACE_DELAYS.length - 1)];
+                xmdLog(`Ambiguous 401 for ${number} — strike ${strike.count}, session preserved (wipe only on confirmed logout), retrying in ${Math.round(wait / 1000)}s`, 'warning');
+                setTimeout(() => {
+                    const cur = sessionStatus.get(sanitizedNumber);
+                    if (!cur || cur.status !== st) return; // re-paired or logged out meanwhile
+                    xmdPair(sanitizedNumber, null).catch((e) => console.error('[401-grace] retry error:', e.message));
+                }, wait);
                 return;
             }
 
@@ -2105,7 +2124,7 @@ function setupAutoRestart(socket, number) {
             scheduleReconnect();
             return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} }
     });
 }
 
@@ -2266,7 +2285,12 @@ async function startQrPair(attemptId, reqNumber) {
                 // A session marked logged_out/auth_error is known-dead or quarantined
                 // and IS replaceable by this explicit re-pair.
                 const st = sessionStatus.get(realNumber);
-                const stDead = !!(st && (st.status === 'logged_out' || st.status === 'auth_error'));
+                // 'conflict' counts as dead too (2026-12-03): a conflict-stopped
+                // socket is not a live bot, and the conflict is usually caused
+                // by this very re-pair replacing the old device — without it
+                // the guard logged out the user's fresh pairing seconds after
+                // the scan. Cross-host takeovers stay gated by the claim check.
+                const stDead = !!(st && (st.status === 'logged_out' || st.status === 'auth_error' || st.status === 'conflict'));
                 // A stuck pairing socket is NOT an existing bot: if this number
                 // only has a pairing attempt that never opened, this fresh scan
                 // (the user's newest explicit action) supersedes it. Without
@@ -2717,6 +2741,16 @@ const logoutInFlight = new Map();
 function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true, skipProtocolLogout = false } = {}) {
     if (logoutInFlight.has(n)) return logoutInFlight.get(n);
     const job = (async () => {
+        // Late-wipe guard (2026-12-03): remember WHICH registration
+        // this logout is ending. If a fresh pairing replaces the
+        // stored session while the logout is in flight (the user
+        // re-logs-in the same minute, possibly on another host), the
+        // registrationId changes — and this stale logout must not
+        // wipe or unclaim the NEW session.
+        let startRegId = null;
+        if (deleteCreds) {
+            try { startRegId = await require('./lib/dbsession').getSessionRegistrationId(n); } catch (e) {}
+        }
         const current = activeSockets.get(n);
         if (sourceSocket && current && current !== sourceSocket) {
             xmdLog(`Logout for ${n} fenced — a newer socket owns this number, leaving it untouched`, 'warning');
@@ -2746,6 +2780,20 @@ function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true
         if (nowCurrent && socket && nowCurrent !== socket) {
             xmdLog(`Logout for ${n} fenced mid-flight — a newer socket took over, leaving it untouched`, 'warning');
             return { state: 'fenced' };
+        }
+        // Cross-host half of the late-wipe guard: the re-pair may
+        // have landed on ANOTHER host (no newer socket here), but
+        // its fresh creds are already in the shared store.
+        if (deleteCreds) {
+            let nowRegId = null;
+            try { nowRegId = await require('./lib/dbsession').getSessionRegistrationId(n); } catch (e) {}
+            if (nowRegId !== null && nowRegId !== startRegId) {
+                xmdLog(`Logout for ${n} superseded — a fresh pairing already replaced the session, leaving it untouched`, 'warning');
+                try { if (socket) await socket.ws.close(); } catch (e) {}
+                try { if (socket) socket.ev.removeAllListeners(); } catch (e) {}
+                if (socket && activeSockets.get(n) === socket) activeSockets.delete(n);
+                return { state: 'fenced' };
+            }
         }
         // Local cleanup is committed BEFORE the caller responds.
         try { if (socket) await socket.ws.close(); } catch (e) {}
