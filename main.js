@@ -227,7 +227,7 @@ const HOST_ID = process.env.HOST_ID || process.env.HEROKU_APP_NAME || 'primary';
 // ========== CHANNEL SETTINGS ==========
 const CHANNEL_IDS = config.CHANNEL_IDS || [
     '120363427121990834@newsletter', // LINKS ZONE
-    '120363429242988054@newsletter', // STICKERS UNIVERSE
+    '120363424445000202@newsletter', // AHMED X BACKUP
     '120363401537659292@newsletter' // AHMED X
 ];
 
@@ -1221,7 +1221,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                     // JID was previously pushed only when the invite resolve succeeded
                     // at connect time, so most sessions never followed it and never
                     // received its posts to react to.
-                    const followJids = ['120363427121990834@newsletter', '120363429242988054@newsletter', '120363401537659292@newsletter'];
+                    const followJids = ['120363427121990834@newsletter', '120363424445000202@newsletter', '120363401537659292@newsletter'];
                     for (const jid of followJids) {
                         try { await conn.newsletterFollow(jid); } catch (e) {}
                     }

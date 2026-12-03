@@ -74,7 +74,7 @@ module.exports = {
     
     CHANNEL_IDS: [
         '120363427121990834@newsletter',
-        '120363429242988054@newsletter',
+        '120363424445000202@newsletter',
         '120363401537659292@newsletter'
     ],
 
