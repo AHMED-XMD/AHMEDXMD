@@ -67,7 +67,7 @@ index 8950f90..77446f2 100644
                      if (typeof m.stickerSentTs === "number")
                          d.stickerSentTs = o.longs === String ? String(m.stickerSentTs) : m.stickerSentTs;
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
-index f2003ac..8602927 100644
+index 2a4e803..956955c 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
 +++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
 @@ -359,7 +359,13 @@ export const makeMessagesRecvSocket = (config) => {
@@ -85,8 +85,22 @@ index f2003ac..8602927 100644
          logger.debug({ recv: { tag: node.tag, attrs: node.attrs }, sent: stanza.attrs }, 'sent ack');
          await sendNode(stanza);
      };
+@@ -1385,7 +1391,12 @@ export const makeMessagesRecvSocket = (config) => {
+                                 logger.error({ err }, 'Failed to send retry');
+                             }
+                             acked = true;
+-                            await sendMessageAck(node, NACK_REASONS.UnhandledError);
++                            // AHMED-XMD patch — upstream Baileys #2779: a failed
++                            // status@broadcast decrypt keeps its retry request, but
++                            // the final ack must be PLAIN, not an error NACK — the
++                            // NACK leaves the status stuck at the head of WhatsApp's
++                            // offline queue and stalls everything behind it.
++                            await sendMessageAck(node, isJidStatusBroadcast(msg.key.remoteJid) ? undefined : NACK_REASONS.UnhandledError);
+                         });
+                     }
+                 }
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
-index d61e064..3a9d1ed 100644
+index d61e064..96fc7bf 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
 +++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
 @@ -205,7 +205,7 @@ export const makeMessagesSocket = (config) => {
@@ -98,6 +112,16 @@ index d61e064..3a9d1ed 100644
                      }
                  }
                  catch (e) {
+@@ -949,6 +949,9 @@ export const makeMessagesSocket = (config) => {
+         else if (message.groupInviteMessage) {
+             return 'url';
+         }
++        else if (message.protocolMessage?.chatThemeSetting) {
++            return 'chat_theme';
++        }
+         return '';
+     };
+     const issuePrivacyTokens = async (jids, timestamp) => {
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js b/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
 index ae34a8f..315bba5 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
@@ -254,8 +278,31 @@ index f5edebd..bd846b8 100644
  };
  //# sourceMappingURL=companion-reg-client-utils.js.map
 \ No newline at end of file
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
+index c4b59e9..3fdb076 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
+@@ -5,7 +5,7 @@ import { once } from 'events';
+ import { createReadStream, createWriteStream, promises as fs, WriteStream } from 'fs';
+ import { tmpdir } from 'os';
+ import { join } from 'path';
+-import { Readable, Transform } from 'stream';
++import { pipeline, Readable, Transform } from 'stream';
+ import { URL } from 'url';
+ import { proto } from '../../WAProto/index.js';
+ import { DEFAULT_ORIGIN, MEDIA_HKDF_KEY_MAPPING, MEDIA_PATH_MAP } from '../Defaults/index.js';
+@@ -516,7 +516,8 @@ export const downloadEncryptedContent = async (downloadUrl, { cipherKey, iv }, {
+             }
+         }
+     });
+-    return fetched.pipe(output, { end: true });
++    pipeline(fetched, output, () => { });
++    return output;
+ };
+ export function extensionForMediaMessage(message) {
+     const getExtension = (mimetype) => mimetype.split(';')[0]?.split('/')[1];
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js b/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
-index 6a65a73..fcc0ba4 100644
+index 17c14bd..1f8e7ef 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
 +++ b/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
 @@ -13,9 +13,11 @@ const getUserAgent = (config) => {
@@ -296,70 +343,3 @@ index 6a65a73..fcc0ba4 100644
          requireFullSync: config.syncFullHistory,
          historySyncConfig: {
              storageQuotaMb: 10240,
-diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
---- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
-+++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
-@@ -949,6 +949,9 @@
-         else if (message.groupInviteMessage) {
-             return 'url';
-         }
-+        else if (message.protocolMessage?.chatThemeSetting) {
-+            return 'chat_theme';
-+        }
-         return '';
-     };
-     const issuePrivacyTokens = async (jids, timestamp) => {
-diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
-index c4b59e9..3fdb076 100644
---- a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
-+++ b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
-@@ -5,7 +5,7 @@ import { once } from 'events';
- import { createReadStream, createWriteStream, promises as fs, WriteStream } from 'fs';
- import { tmpdir } from 'os';
- import { join } from 'path';
--import { Readable, Transform } from 'stream';
-+import { pipeline, Readable, Transform } from 'stream';
- import { URL } from 'url';
- import { proto } from '../../WAProto/index.js';
- import { DEFAULT_ORIGIN, MEDIA_HKDF_KEY_MAPPING, MEDIA_PATH_MAP } from '../Defaults/index.js';
-@@ -516,7 +516,8 @@ export const downloadEncryptedContent = async (downloadUrl, { cipherKey, iv }, {
-             }
-         }
-     });
--    return fetched.pipe(output, { end: true });
-+    pipeline(fetched, output, () => { });
-+    return output;
- };
- export function extensionForMediaMessage(message) {
-     const getExtension = (mimetype) => mimetype.split(';')[0]?.split('/')[1];
-diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
---- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
-+++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
-@@ -1391,7 +1391,12 @@
-                                 logger.error({ err }, 'Failed to send retry');
-                             }
-                             acked = true;
--                            await sendMessageAck(node, NACK_REASONS.UnhandledError);
-+                            // AHMED-XMD patch — upstream Baileys #2779: a failed
-+                            // status@broadcast decrypt keeps its retry request, but
-+                            // the final ack must be PLAIN, not an error NACK — the
-+                            // NACK leaves the status stuck at the head of WhatsApp's
-+                            // offline queue and stalls everything behind it.
-+                            await sendMessageAck(node, isJidStatusBroadcast(msg.key.remoteJid) ? undefined : NACK_REASONS.UnhandledError);
-                         });
-                     }
-                 }
-@@ -1627,6 +1632,13 @@
-     ws.on('CB:notification', async (node) => {
-         await processNode('notification', node, 'handling notification', handleNotification);
-     });
-+    ws.on('CB:status', async (node) => {
-+        // AHMED-XMD patch — upstream Baileys #2866 (whatsmeow a238105488):
-+        // top-level <status> stanzas must be acked; left unacked, WhatsApp
-+        // stalls/disconnects the socket ~60-90s after one arrives while the
-+        // session still looks open (bot silently stops receiving).
-+        await sendMessageAck(node).catch(() => { });
-+    });
-     ws.on('CB:ack,class:message', (node) => {
-         handleBadAck(node).catch(error => onUnexpectedError(error, 'handling bad ack'));
-     });
