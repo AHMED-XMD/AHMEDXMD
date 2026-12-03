@@ -91,8 +91,8 @@ xmd({
 async (xmd, mek, m, { from, args, isGroup, isOwner, isCreator, isAdmins, isBotAdmins, reply }) => {
     try {
         if (!isGroup) return reply(girlMessage('ANTI-LINK', 'Groups only', '❌'));
-        if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('ANTI-LINK', 'Admin/Owner only', '❌'));
-        if (!isBotAdmins) return reply(girlMessage('ANTI-LINK', 'Bot must be admin', '❌'));
+        if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('ANTI-LINK', '🔒 This command is for group admins only.', '❌'));
+        if (!isBotAdmins) return reply(girlMessage('ANTI-LINK', '🔒 This command is for group admins only.', '❌'));
 
         const action = (args[0] || '').toLowerCase();
         if (!['on', 'off', 'status'].includes(action)) {
@@ -218,7 +218,7 @@ xmd({
 async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender, isReply, quoted }) => {
     try {
         if (!isGroup) return reply(girlMessage('RESET WARNINGS', 'Groups only', '❌'));
-        if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('RESET WARNINGS', 'Admin/Owner only', '❌'));
+        if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('RESET WARNINGS', '🔒 This command is for group admins only.', '❌'));
 
         let targetUser = sender;
         
@@ -277,7 +277,7 @@ xmd({
 async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) => {
     try {
         if (!isGroup) return reply(girlMessage('ANTI-LINK STATUS', 'Groups only', '❌'));
-        if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('ANTI-LINK STATUS', 'Admin/Owner only', '❌'));
+        if (!isOwner && !isCreator && !isAdmins) return reply(girlMessage('ANTI-LINK STATUS', '🔒 This command is for group admins only.', '❌'));
 
         const isEnabled = antilinkGroups.get(from) || false;
         const status = isEnabled ? '🟢 ENABLED' : '🔴 DISABLED';

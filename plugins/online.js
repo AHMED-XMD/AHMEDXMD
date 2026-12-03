@@ -19,7 +19,7 @@ async (conn, mek, m, { from, quoted, isGroup, isAdmins, isCreator, fromMe, reply
 
         // Check if user is either creator or admin
         if (!isCreator && !isAdmins && !fromMe) {
-            return reply(girlBoxAlt('ONLINE', 'Admin/Owner only', '❌'));
+            return reply(girlBoxAlt('ONLINE', '🔒 This command is for group admins only.', '❌'));
         }
 
         // Inform user that we're checking

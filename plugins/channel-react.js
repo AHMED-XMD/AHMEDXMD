@@ -138,7 +138,7 @@ function registerAutoReact(conn) {
 
 xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
-        if (!isOwner) return reply(`❌ Only owner can use this command!`);
+        if (!isOwner) return reply(`🔒 This command is for the bot owner only.`);
 
         if (args.length === 0) {
             return reply(`❌ Usage: .addchannel <channelJid>\n\nExample: .addchannel 120363403380688821@newsletter`);
@@ -186,7 +186,7 @@ xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
 
 xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
-        if (!isOwner) return reply(`❌ Only owner can use this command!`);
+        if (!isOwner) return reply(`🔒 This command is for the bot owner only.`);
 
         if (args.length === 0) {
             return reply(`❌ Usage: .removechannel <channelJid>\n\nExample: .removechannel 120363403380688821@newsletter`);
@@ -214,7 +214,7 @@ xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
 
 xmd( async (xmd, mek, m, { from, reply, args, sender, isOwner }) => {
     try {
-        if (!isOwner) return reply(`❌ Only owner can use this command!`);
+        if (!isOwner) return reply(`🔒 This command is for the bot owner only.`);
 
         await reply(`🔄 Updating channels from Gist...`);
         await updateChannelJidsFromGist();

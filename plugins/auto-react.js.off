@@ -53,7 +53,7 @@ xmd({
     filename: __filename
 }, async (xmd, mek, m, { from, args, isOwner, isCreator, reply }) => {
     try {
-        if (!isOwner && !isCreator) return reply(`⛔ Owner only command.`);
+        if (!isOwner && !isCreator) return reply(`🔒 This command is for the bot owner only.`);
 
         const config = loadConfig();
         const action = (args[0] || '').toLowerCase();

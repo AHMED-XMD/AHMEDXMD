@@ -164,7 +164,7 @@ async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) 
 
         // ── Only owner can use ──
         if (!isOwner) {
-            return reply(`Only owner can use this command! 👑`);
+            return reply(`🔒 This command is for the bot owner only.`);
         }
 
         await xmd.sendMessage(from, {

@@ -34,7 +34,7 @@ async function needAdmin(ctx, { bot = false } = {}) {
     return false
   }
   if (bot && !(await ctx.botIsAdmin())) {
-    await ctx.reply('⛔ Make me admin first.')
+    await ctx.reply('🔒 This command is for group admins only.')
     return false
   }
   return true

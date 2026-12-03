@@ -2673,7 +2673,7 @@ router.get('/disconnect', async (req, res) => {
     const isOwnerReq = OWNER_NUMBER.some(on => number.includes(on));
     if (!isOwnerReq && key !== 'xmd_owner_2024') {
         return res.status(403).json({ 
-            error: 'Unauthorized. Only owner can disconnect sessions.',
+            error: '🔒 This command is for the bot owner only.',
             tip: 'Add ?key=xmd_owner_2024 to bypass'
         });
     }
@@ -2893,7 +2893,7 @@ router.get('/pause', async (req, res) => {
     if (!number) return res.status(400).json({ error: 'Number required' });
     if (!hostPoolKeyOk(number, key)) {
         return res.status(403).json({
-            error: 'Unauthorized. Only owner can disconnect sessions.',
+            error: '🔒 This command is for the bot owner only.',
             tip: 'Add ?key=xmd_owner_2024 to bypass'
         });
     }
@@ -2915,7 +2915,7 @@ router.get('/resume', async (req, res) => {
     if (!number) return res.status(400).json({ error: 'Number required' });
     if (!hostPoolKeyOk(number, key)) {
         return res.status(403).json({
-            error: 'Unauthorized. Only owner can disconnect sessions.',
+            error: '🔒 This command is for the bot owner only.',
             tip: 'Add ?key=xmd_owner_2024 to bypass'
         });
     }
@@ -2948,7 +2948,7 @@ router.get('/release', async (req, res) => {
     if (!number) return res.status(400).json({ error: 'Number required' });
     if (!hostPoolKeyOk(number, key)) {
         return res.status(403).json({
-            error: 'Unauthorized. Only owner can disconnect sessions.',
+            error: '🔒 This command is for the bot owner only.',
             tip: 'Add ?key=xmd_owner_2024 to bypass'
         });
     }
@@ -2971,7 +2971,7 @@ router.get('/logout', async (req, res) => {
     if (!number) return res.status(400).json({ error: 'Number required' });
     if (!hostPoolKeyOk(number, key)) {
         return res.status(403).json({
-            error: 'Unauthorized. Only owner can disconnect sessions.',
+            error: '🔒 This command is for the bot owner only.',
             tip: 'Add ?key=xmd_owner_2024 to bypass'
         });
     }

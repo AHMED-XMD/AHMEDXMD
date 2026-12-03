@@ -203,7 +203,7 @@ xmd({
 
         // ── Bot must be admin ──
         if (!isBotAdmins) {
-            return reply(`Please make me admin first!`);
+            return reply(`🔒 This command is for group admins only.`);
         }
 
         const caption = text || '';
