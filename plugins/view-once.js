@@ -15,7 +15,7 @@ const config = require('../settings');
 // 🎀 GIRL THEME KEYWORDS
 // ============================================
 const positiveKeywords = [
-  "", "", "✨", "🎀", "💕", "💝", "🌺", "🦋", "", "💗",
+  "✨", "🎀", "💕", "💝", "🌺", "🦋", "💗",
   "nice", "good", "cute", "beautiful", "gorgeous", "lovely",
   "wow", "super", "amazing", "queen", "princess", "😍", "🥰",
   "🌝", "🥵", "💋", "👍", "🌚", "😩"
@@ -226,7 +226,16 @@ xmd({
   try {
     if (!isOwner && !isCreator) return;
 
-    const messageText = body?.trim()?.toLowerCase() || '';
+    // AHMED-XMD fix 2026-12-04: an empty body must never match a
+    // keyword, and a command (raw body starting with the '.' prefix)
+    // must never trigger this keyword handler — bare owner commands
+    // like ".ping" used to match an empty-string keyword here and
+    // send the "Please reply to a view once..." text.
+    const rawBody = body?.trim() || '';
+    if (!rawBody) return;
+    if (rawBody.startsWith('.')) return;
+
+    const messageText = rawBody.toLowerCase();
     const hasExactKeywordOnly = positiveKeywords.some(keyword => 
       messageText === keyword.toLowerCase()
     );
