@@ -66,20 +66,6 @@ index 8950f90..77446f2 100644
                  if (m.stickerSentTs != null && m.hasOwnProperty("stickerSentTs")) {
                      if (typeof m.stickerSentTs === "number")
                          d.stickerSentTs = o.longs === String ? String(m.stickerSentTs) : m.stickerSentTs;
-diff --git a/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js b/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
-index c99bdf5..d05bffe 100644
---- a/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
-+++ b/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
-@@ -3,7 +3,8 @@ import { isHostedPnUser, isLidUser, isPnUser, jidDecode, jidNormalizedUser, WAJI
- export class LIDMappingStore {
-     constructor(keys, logger, pnToLIDFunc) {
-         this.mappingCache = new LRUCache({
--            ttl: 3 * 24 * 60 * 60 * 1000, // 7 days
-+            max: 500,
-+            ttl: 10 * 60 * 1000, // 10 minutes (AHMED-XMD light-system: bounded LID cache)
-             ttlAutopurge: true,
-             updateAgeOnGet: true
-         });
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
 index 2a4e803..956955c 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
