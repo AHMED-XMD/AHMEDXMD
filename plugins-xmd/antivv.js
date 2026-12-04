@@ -3,8 +3,11 @@
 /*
  * AHMED XMD — .antivv (owner order 2026-11-30, Levanter-style spec the
  * owner shared). Per-number auto-forward of arriving view-once media:
- * the arrival capture in lib/xmd-features.js already saves every
- * view-once copy; when antivv is ON it also forwards the copy at once.
+ * since the proto-only switch (2026-12-04) the arrival handler in
+ * lib/xmd-features.js stores only the view-once proto; when antivv
+ * is ON it downloads the media once at arrival (bounded, deduped,
+ * never stashed) and forwards it — a failed download forwards
+ * nothing.
  *
  *   .antivv              status
  *   .antivv off          stop auto-forwarding
