@@ -55,6 +55,7 @@ const {
     getGitHubFile,
     saveGitHubFile,
     createDbSignalKeyStore,
+    makeBoundedKeyStore,
     importSignalKeysFromDir,
     exportSignalKeysToDir,
     claimSessionHost,
@@ -329,6 +330,93 @@ class SmartCache {
 const messageCache = new SmartCache(300, 180000);
 const groupMetaCache = new SmartCache(100, 300000);
 const userCache = new SmartCache(200, 300000);
+
+// ========== LIGHT-SYSTEM BOUNDED CACHES (2026-12-04, TEST FIRST) ==========
+// Small TTL/LRU maps for Baileys' socket caches. The library defaults
+// (NodeCache with no entry cap) grow for the life of the process;
+// these stay bounded, and the memory guard below can flush them all.
+const _boundedCaches = [];
+function makeBoundedCache(maxEntries = 500, ttlMs = 10 * 60 * 1000) {
+    const map = new Map();
+    const cache = {
+        get(key) {
+            const e = map.get(key);
+            if (!e) return undefined;
+            if (Date.now() - e.at > ttlMs) { map.delete(key); return undefined; }
+            map.delete(key); map.set(key, e);
+            return e.v;
+        },
+        set(key, value) {
+            if (map.has(key)) map.delete(key);
+            map.set(key, { v: value, at: Date.now() });
+            while (map.size > maxEntries) map.delete(map.keys().next().value);
+            return true;
+        },
+        del(key) { map.delete(key); },
+        flushAll() { map.clear(); },
+        close() { map.clear(); },
+        mget(keys) { const out = {}; for (const k of keys) out[k] = cache.get(k); return out; },
+        mset(entries) { for (const { key, value } of entries) cache.set(key, value); },
+        mdel(keys) { for (const k of keys) map.delete(k); },
+    };
+    _boundedCaches.push(cache);
+    return cache;
+}
+function flushBoundedCaches() {
+    for (const c of _boundedCaches) { try { c.flushAll(); } catch (e) {} }
+    try { messageCache.clear(); } catch (e) {}
+    try { groupMetaCache.clear(); } catch (e) {}
+    try { userCache.clear(); } catch (e) {}
+    try { lidPnCache.clear(); } catch (e) {}
+    try { lidPnNegative.clear(); } catch (e) {}
+}
+// Shared light socket options for every makeWASocket call.
+// getMessage returns ONLY the sent-proto/message cache hit, and
+// undefined on a miss — never an empty substitute.
+// shouldSyncHistoryMessage is intentionally NOT set: the library
+// default/selective behaviour stays, so protocol-critical LID sync
+// still arrives. syncFullHistory stays false.
+function lightSocketOptions() {
+    return {
+        enableRecentMessageCache: false,
+        generateHighQualityLinkPreview: false,
+        keepAliveIntervalMs: 30000,
+        connectTimeoutMs: 60000,
+        defaultQueryTimeoutMs: 60000,
+        maxMsgRetryCount: 3,
+        retryRequestDelayMs: 1000,
+        enableAutoSessionRecreation: true,
+        syncFullHistory: false,
+        msgRetryCounterCache: makeBoundedCache(500, 10 * 60 * 1000),
+        userDevicesCache: makeBoundedCache(500, 5 * 60 * 1000),
+        callOfferCache: makeBoundedCache(200, 5 * 60 * 1000),
+        placeholderResendCache: makeBoundedCache(500, 10 * 60 * 1000),
+        getMessage: async (key) => {
+            try {
+                const hit = key && key.id ? messageCache.get(key.id) : null;
+                return (hit && hit.message) || undefined;
+            } catch (e) { return undefined; }
+        },
+    };
+}
+// Memory guard (2026-12-04): at ~850MB flush the bounded caches; at
+// ~900MB exit so Heroku restarts the dyno — sessions restore from
+// Postgres/Mongo, so no pairing is lost.
+const _memGuardTimer = setInterval(() => {
+    try {
+        const rss = process.memoryUsage().rss;
+        const rssMb = Math.round(rss / 1048576);
+        if (rss >= 900 * 1024 * 1024) {
+            console.log(`[MEM-GUARD] RSS ${rssMb}MB over 900MB limit - restarting gracefully, sessions will restore from storage`);
+            process.exit(0);
+        }
+        if (rss >= 850 * 1024 * 1024) {
+            console.log(`[MEM-GUARD] RSS ${rssMb}MB over 850MB - flushing bounded caches`);
+            flushBoundedCaches();
+        }
+    } catch (e) {}
+}, 30000);
+if (_memGuardTimer.unref) _memGuardTimer.unref();
 
 // ========== ACTIVE SESSIONS ==========
 const activeSockets = new Map();
@@ -1006,17 +1094,12 @@ async function xmdPair(number, res = null, mode = 'code') {
             },
             printQRInTerminal: false,
             logger: pino({ level: "silent" }),
-            connectTimeoutMs: 60000,
-            defaultQueryTimeoutMs: 0,
-            keepAliveIntervalMs: 10000,
             emitOwnEvents: false,
             fireInitQueries: true,
-            generateHighQualityLinkPreview: true,
-            syncFullHistory: true,
             markOnlineOnConnect: true,
             browser: preRegistered ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'], // Android shift RESTORED 2026-12-03 — web-class A/B proved status non-delivery is NOT class-related (zero status@broadcast on both classes); .vv needs the shift
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
-            getMessage: async () => ({}),
+            ...lightSocketOptions(),
         });
         if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
 
@@ -2237,17 +2320,12 @@ async function startQrPair(attemptId, reqNumber) {
             },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
-            connectTimeoutMs: 60000,
-            defaultQueryTimeoutMs: 0,
-            keepAliveIntervalMs: 10000,
             emitOwnEvents: false,
             fireInitQueries: true,
-            generateHighQualityLinkPreview: true,
-            syncFullHistory: false,
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
-            getMessage: async () => ({}),
+            ...lightSocketOptions(),
         });
         cur = { conn, saveCreds, state };
         const att = qrAnon.get(attemptId);
@@ -2991,6 +3069,18 @@ router.get('/active', (req, res) => {
     res.json({ count: numbers.length, numbers });
 });
 
+router.get('/ram', (req, res) => {
+    const m = process.memoryUsage();
+    res.json({
+        status: 'success',
+        rssMb: Math.round(m.rss / 1048576),
+        heapUsedMb: Math.round(m.heapUsed / 1048576),
+        heapTotalMb: Math.round(m.heapTotal / 1048576),
+        activeSessions: activeSockets.size,
+        boundedCaches: _boundedCaches.length
+    });
+});
+
 router.get('/ping', (req, res) => res.json({
     status: 'active',
     message: `${BOT_NAME} is running 🔥`,
@@ -3122,17 +3212,12 @@ router.get('/force-code', async (req, res) => {
             },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
-            connectTimeoutMs: 60000,
-            defaultQueryTimeoutMs: 0,
-            keepAliveIntervalMs: 10000,
             emitOwnEvents: false,
             fireInitQueries: true,
-            generateHighQualityLinkPreview: true,
-            syncFullHistory: true,
             markOnlineOnConnect: true,
             browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'], // Android shift restored 2026-12-03 (see xmdPair note)
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
-            getMessage: async () => ({}),
+            ...lightSocketOptions(),
         });
         if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
 
