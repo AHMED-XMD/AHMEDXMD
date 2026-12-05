@@ -5,6 +5,15 @@ const config = require('../config')
 const { xmd, commands } = require('../xmd')
 const { getBuffer, getGroupAdmins, getRandom, h2k, isUrl, Json, runtime, sleep, fetchJson} = require('../lib/functions')
 
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+
 xmd({
     pattern: "tagadmins",
     react: "👑",
@@ -37,19 +46,21 @@ async (conn, mek, m, { from, participants, reply, isGroup, senderNumber, groupAd
         let message = body.slice(body.indexOf(command) + command.length).trim();
         if (!message) message = "Attention Admins"; // Default message
 
-        let teks = `▢ Group : *${groupName}*\n▢ Admins : *${totalAdmins}*\n▢ Message: *${message}*\n\n┌───⊷ *ADMIN MENTIONS*\n`;
-
+        const lines = [
+            `│ ◦ 👥 *Group:* ${groupName}`,
+            `│ ◦ 👑 *Admins:* ${totalAdmins}`,
+            `│ ◦ 💬 *Message:* ${message}`,
+            '│'
+        ];
         for (let admin of admins) {
             if (!admin) continue; // Prevent undefined errors
-            teks += `${randomEmoji} @${admin.split('@')[0]}\n`;
+            lines.push(`│ ◦ ${randomEmoji} @${admin.split('@')[0]}`);
         }
 
-        teks += "└──✪ AHMED XMD ✪──";
-
-        conn.sendMessage(from, { text: teks, mentions: admins }, { quoted: mek });
+        conn.sendMessage(from, { text: xmdBox('ADMIN MENTIONS', lines), mentions: admins }, { quoted: mek });
 
     } catch (e) {
         console.error("TagAdmins Error:", e);
-        reply(`❌ *Error Occurred !!*\n\n${e.message || e}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });

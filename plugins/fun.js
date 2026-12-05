@@ -17,15 +17,24 @@ function boldSerif(str) {
         .join('');
 }
 
-// Ahmed XMD style formatter
-function xmdStyle(title, value, status) {
-    const body = String(value).split('\n').map((line) => `│ ${line}`).join('\n');
-    return `┌─── ❖ *${boldSerif(String(title).toUpperCase())}* ❖ ───┐
-${body}
-│ ⚙️ *Status:* ${status}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// Used by the Batch-3 rebranded commands (.coinflip / .lovetest).
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+// Ahmed XMD style formatter — 2026-12-05 sweep: converted from
+// the old ❖ frame to the menu house style (same signature).
+function xmdStyle(title, value, status) {
+    const body = String(value).split('\n').map((line) => `│ ◦ ${line}`).join('\n');
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${body}\n│ ◦ ⚙️ *Status:* ${status}\n└──────────────┘\n${XMD_FOOTER}`;
 }
 
 // ============================================
@@ -61,14 +70,26 @@ xmd({
         if (user1 === specialNumber || user2 === specialNumber) {
             compatibilityScore = 1000; // Special case for DEV number
             return await conn.sendMessage(from, {
-                text: `┌─── ❖ *𝐂𝐎𝐌𝐏𝐀𝐓𝐈𝐁𝐈𝐋𝐈𝐓𝐘* ❖ ───┐\n│ 👤 @${user1.split('@')[0]}\n│ 👤 @${user2.split('@')[0]}\n│ 💯 Score: *${compatibilityScore}+/1000*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
+                text: xmdBox('COMPATIBILITY', [
+                    `│ ◦ 👤 @${user1.split('@')[0]}`,
+                    `│ ◦ 👤 @${user2.split('@')[0]}`,
+                    `│ ◦ 💯 *Score:* ${compatibilityScore}+/1000`,
+                    '│',
+                    '│ ◦ _This is all for fun, don\'t take it seriously!_'
+                ]),
                 mentions: [user1, user2]
             }, { quoted: mek });
         }
 
         // Send the compatibility message
         await conn.sendMessage(from, {
-            text: `┌─── ❖ *𝐂𝐎𝐌𝐏𝐀𝐓𝐈𝐁𝐈𝐋𝐈𝐓𝐘* ❖ ───┐\n│ 👤 @${user1.split('@')[0]}\n│ 👤 @${user2.split('@')[0]}\n│ 💯 Score: *${compatibilityScore}/1000*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
+            text: xmdBox('COMPATIBILITY', [
+                `│ ◦ 👤 @${user1.split('@')[0]}`,
+                `│ ◦ 👤 @${user2.split('@')[0]}`,
+                `│ ◦ 💯 *Score:* ${compatibilityScore}/1000`,
+                '│',
+                '│ ◦ _This is all for fun, don\'t take it seriously!_'
+            ]),
             mentions: [user1, user2]
         }, { quoted: mek });
 
@@ -78,66 +99,10 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Compatibility', error.message, '❌'));
+        reply(xmdStyle('Compatibility', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
-// ============================================
-// 💀 AURA CALCULATOR
-// ============================================
-xmd({
-    pattern: "aura",
-    alias: ["auracheck", "aurauser"],
-    desc: "Calculate aura score of a user",
-    category: "fun",
-    react: "💀",
-    filename: __filename,
-    use: "@tag",
-}, async (conn, mek, m, { from, args, reply }) => {
-    try {
-        if (args.length < 1) {
-            return reply(xmdStyle('Aura', 'Please mention a user\nUsage: .aura @user', '❌'));
-        }
-
-        let user = m.mentionedJid[0];
-
-        if (!user) {
-            return reply(xmdStyle('Aura', 'Invalid mention', '❌'));
-        }
-
-        const specialNumber = config.DEV ? `${config.DEV}@s.whatsapp.net` : null;
-
-        // Calculate a random aura score (between 1 to 1000)
-        let auraScore = Math.floor(Math.random() * 1000) + 1;
-
-        // Check if the mentioned user is the special number
-        if (user === specialNumber) {
-            auraScore = 999999; // Special case for DEV number
-            return await conn.sendMessage(from, {
-                text: `┌─── ❖ *𝐀𝐔𝐑𝐀* ❖ ───┐\n│ 👤 @${user.split('@')[0]}\n│ 💯 Score: *${auraScore}+*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
-                mentions: [user]
-            }, { quoted: mek });
-        }
-
-        // Send the aura message
-        await conn.sendMessage(from, {
-            text: `┌─── ❖ *𝐀𝐔𝐑𝐀* ❖ ───┐\n│ 👤 @${user.split('@')[0]}\n│ 💯 Score: *${auraScore}/1000*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
-            mentions: [user]
-        }, { quoted: mek });
-
-        await conn.sendMessage(from, {
-            react: { text: "✅", key: mek.key }
-        });
-
-    } catch (error) {
-        console.log(error);
-        reply(xmdStyle('Aura', error.message, '❌'));
-    }
-});
-
-// ============================================
-// 🔥 ROAST GENERATOR
-// ============================================
 xmd({
     pattern: "roast",
     alias: ["roastuser", "gaali"],
@@ -240,7 +205,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Roast', error.message, '❌'));
+        reply(xmdStyle('Roast', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -294,7 +259,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('8-Ball', error.message, '❌'));
+        reply(xmdStyle('8-Ball', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -354,7 +319,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Compliment', error.message, '❌'));
+        reply(xmdStyle('Compliment', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -372,7 +337,10 @@ xmd({
 }, async (conn, mek, m, { from, args, reply }) => {
     try {
         if (args.length < 2) {
-            return reply(xmdStyle('Love Test', 'Tag two users!\nExample: .lovetest @user1 @user2', '❌'));
+            return reply(xmdBox('LOVE TEST', [
+                `│ ◦ ❌ Tag two users!`,
+                `│ ◦ *Example:* .lovetest @user1 @user2`
+            ]));
         }
 
         let user1 = args[0].replace("@", "") + "@s.whatsapp.net";
@@ -391,7 +359,14 @@ xmd({
 
         let loveMessage = messages.find(msg => lovePercent >= msg.range[0] && lovePercent <= msg.range[1]).text;
 
-        let message = `┌─── ❖ *𝐋𝐎𝐕𝐄 𝐓𝐄𝐒𝐓* ❖ ───┐\n│ 👤 @${user1.split('@')[0]}\n│ 👤 @${user2.split('@')[0]}\n│ 💯 Score: *${lovePercent}%*\n│ 📝 ${loveMessage}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> This is all for fun, don't take it seriously!\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        let message = xmdBox('LOVE TEST', [
+            `│ ◦ 👤 @${user1.split('@')[0]}`,
+            `│ ◦ 👤 @${user2.split('@')[0]}`,
+            `│ ◦ 💯 *Score:* ${lovePercent}%`,
+            `│ ◦ 📝 ${loveMessage}`,
+            `│`,
+            `│ ◦ _Just for fun — don't take it seriously!_`
+        ]);
 
         await conn.sendMessage(from, {
             text: message,
@@ -404,7 +379,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Love Test', error.message, '❌'));
+        reply(`❌ Something went wrong. Please try again.`);
     }
 });
 
@@ -472,7 +447,11 @@ xmd({
         // Convert the input text into emoji form
         let emojiText = text.toLowerCase().split("").map(char => emojiMapping[char] || char).join(" ");
 
-        let message = `┌─── ❖ *𝐄𝐌𝐎𝐉𝐈 𝐓𝐄𝐗𝐓* ❖ ───┐\n│ 📝 *Original:* ${text}\n│ 🎨 *Converted:*\n│ ${emojiText}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        let message = xmdBox('EMOJI TEXT', [
+            `│ ◦ 📝 *Original:* ${text}`,
+            '│ ◦ 🎨 *Converted:*',
+            `│ ◦ ${emojiText}`
+        ]);
 
         await conn.sendMessage(from, {
             text: message
@@ -484,7 +463,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Emoji', error.message, '❌'));
+        reply(xmdStyle('Emoji', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -533,7 +512,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Fact', error.message, '❌'));
+        reply(xmdStyle('Fact', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -582,7 +561,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Joke', error.message, '❌'));
+        reply(xmdStyle('Joke', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -620,7 +599,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Random', error.message, '❌'));
+        reply(xmdStyle('Random', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -639,7 +618,9 @@ xmd({
         let result = Math.random() < 0.5 ? "Heads" : "Tails";
         let emoji = result === "Heads" ? "🪙 Heads" : "🪙 Tails";
 
-        await reply(xmdStyle('Coin Flip', `Result: *${emoji}*`, '🎲'));
+        await reply(xmdBox('COIN FLIP', [
+            `│ ◦ 🎲 *Result:* ${emoji}`
+        ]));
 
         await conn.sendMessage(from, {
             react: { text: "✅", key: mek.key }
@@ -647,7 +628,7 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Coin Flip', error.message, '❌'));
+        reply(`❌ Something went wrong. Please try again.`);
     }
 });
 
@@ -674,6 +655,6 @@ xmd({
 
     } catch (error) {
         console.log(error);
-        reply(xmdStyle('Dice Roll', error.message, '❌'));
+        reply(xmdStyle('Dice Roll', 'Something went wrong. Please try again.', '❌'));
     }
 });

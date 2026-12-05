@@ -415,24 +415,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'antistatus',
-      fromMe: false,
-      desc: 'antistatus on/off — a status posted in this group is deleted, the user warned and removed',
-      usage: '.antistatus on / .antistatus off',
-      type: 'group',
-      handler: async (sock, msg, args, ctx) => {
-        if (!(await needGroup(ctx))) return
-        if (!(await needAdmin(ctx))) return
-        const gs = ctx.groupSettings()
-        const a = (args || '').trim().toLowerCase()
-        if (a === 'on') gs.antistatus = true
-        else if (a === 'off') gs.antistatus = false
-        else return ctx.reply(`🚫 AntiStatus is currently *${gs.antistatus ? 'ON' : 'OFF'}*.\n◦ *Use:* .antistatus on / .antistatus off`)
-        ctx.saveSettings()
-        await ctx.reply(`🚫 AntiStatus is now *${gs.antistatus ? 'ON' : 'OFF'}*`)
-      },
-    },
-    {
       pattern: 'welcome',
       fromMe: false,
       desc: 'welcome on/off — greet new members',
@@ -840,6 +822,11 @@ module.exports = {
                 selectableOptionsCount: 1,
                 messageSecret: randomBytes(32),
               },
+              // Relay visibility fix 2026-12-05: the TOP-LEVEL
+              // messageContextInfo secret is what makes relayMessage
+              // attach the reporting token (lib/relay-secret.js) — the
+              // poll's own messageSecret above serves vote encryption.
+              messageContextInfo: { messageSecret: randomBytes(32) },
             },
             mid ? { messageId: mid } : {}
           )

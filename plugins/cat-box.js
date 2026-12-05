@@ -1,364 +1,276 @@
 // ============================================================
 // AHMED XMD — plugins/cat-box.js
 // ============================================================
-// ============================================
-// CATBOX UPLOADER - AHMED XMD
-// 👑 Developer: AHMED X
-// 🔥 Upload media to Catbox.moe
+// 📤 .upload / .uploadurl — unified upload (Ahmed's order
+// 2026-12-05: ".tourl, .url, .upload — dono ka kam 1 he ho ga").
+//
+// All four upload commands (.tourl in plugins/imgdb-url.js,
+// .url in plugins-xmd/mediax.js, .upload + .uploadurl here)
+// are thin faces over ONE shared helper — lib/upload-host.js.
+// Route evidence (one-off dynos ON ahmedxmd-test, 2026-12-05):
+// direct Catbox from Heroku = HTTP 412 "Invalid uploader"
+// (datacenter IP blocked); the davidcyriltech proxy = HTTP
+// 200 with a real files.catbox.moe URL in ~0.5s — so the
+// helper uploads via the proxy first, direct only as a
+// last-resort fallback, and logs every attempt ([upload]).
+//
+// OUTPUT (Ahmed's spec, 2026-12-05): the old "CATBOX UPLOADER"
+// card is GONE — no "Host: catbox.moe", no "By:" line, no
+// uploader scene, and no waiting/edit message (the old edit
+// truncated the URL to 30 chars + '...'). Now: a simple usage
+// line when no media is given, and on success ONE branded
+// AHMED XMD card with the complete, tappable URL.
 // ============================================
 
 const { xmd } = require('../xmd');
 const { sendInteractiveMessage } = require('gifted-btns');
 const axios = require('axios');
-const fs = require('fs');
 const path = require('path');
-const FormData = require('form-data');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const config = require('../settings');
+const { uploadBuffer, formatBytes, fileNameFor, mediaOf, streamToBuffer } = require('../lib/upload-host');
 
 // ============================================
-// 📌 API BASE URL
-// ============================================
-const API_BASE = 'https://apis.davidcyriltech.my.id/uploader/catbox';
-
-// ============================================
-// 🎀 GIRL STYLE HELPERS
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
 // ============================================
 
-function girlBox(title, rows) {
-    const body = rows.map(([emoji, label, value]) => 
-        `│ ${emoji} *${label}:* ${value || ''}`
-    ).join('\n');
-    return `┌─── ❖ *${title}* ❖ ───┐
-${body}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function _tt(title) {
+    return String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
 }
 
-// ============================================
-// 📤 UPLOAD TO CATBOX COMMAND
-// ============================================
+function girlBox(title, rows) {
+    const body = rows.map(([emoji, label, value]) =>
+        `│ ◦ ${emoji} *${label}:* ${value || ''}`
+    ).join('\n');
+    return `${XMD_BANNER}
+┌──── *${_tt(title)}* ────┐
+${body}
+└──────────────┘
+${XMD_FOOTER}`;
+}
 
-xmd({
-    pattern: "upload",
-    alias: ["catbox", "url", "uploadfile", "uploadmedia", "tohost"],
-    desc: "Upload media to Catbox.moe",
-    category: "utility",
-    react: "📤",
-    filename: __filename
-}, async (xmd, mek, m, { 
-    from, 
-    reply, 
-    isReply, 
-    quoted, 
-    repliedType, 
-    sender,
-    text 
-}) => {
+const FAIL_LINE = `❌ Upload failed — the host did not return a link. Please try again.`;
+
+// ── Success: ONE branded card (File / Size / full URL — no
+// host talk) with Copy/Open buttons; plain reply fallback. ──
+async function sendSuccess(client, from, reply, { fileName, size, url }) {
+    const card = girlBox('📤 UPLOAD SUCCESSFUL', [
+        ['📁', 'File', fileName],
+        ['📦', 'Size', formatBytes(size)],
+        ['🔗', 'URL', url]
+    ]);
     try {
-        // ── Check if replying ──
-        if (!isReply || !quoted) {
-            return reply(girlBox('📤 CATBOX UPLOADER', [
-                ['📌', 'Usage', '.upload (reply to media)'],
-                ['📌', 'With Name', '.upload filename.jpg'],
-                ['', 'Supports', 'Images, Videos, Audio, Documents'],
-                ['📤', 'Host', 'catbox.moe'],
-                ['👑', 'By', 'AHMED XMD']
-            ]));
-        }
-
-        // ── Get quoted message ──
-        const quotedMsg = quoted.msg || quoted;
-        
-        // ── Check media type ──
-        const isImage = repliedType === 'image' || 
-                        quotedMsg?.mimetype?.includes('image') ||
-                        quotedMsg?.imageMessage;
-
-        const isVideo = repliedType === 'video' || 
-                        quotedMsg?.mimetype?.includes('video') ||
-                        quotedMsg?.videoMessage;
-
-        const isAudio = repliedType === 'audio' || 
-                        quotedMsg?.mimetype?.includes('audio') ||
-                        quotedMsg?.audioMessage;
-
-        const isDocument = repliedType === 'document' || 
-                           quotedMsg?.mimetype?.includes('application') ||
-                           quotedMsg?.documentMessage;
-
-        const isSticker = repliedType === 'sticker' || 
-                          quotedMsg?.mimetype?.includes('webp') ||
-                          quotedMsg?.stickerMessage;
-
-        if (!isImage && !isVideo && !isAudio && !isDocument && !isSticker) {
-            return reply(`Please reply to an image, video, audio, document, or sticker!`);
-        }
-
-        // ── Get filename ──
-        let fileName = text || 'upload';
-        if (!path.extname(fileName)) {
-            // Add extension based on type
-            if (isImage) fileName += '.jpg';
-            else if (isVideo) fileName += '.mp4';
-            else if (isAudio) fileName += '.mp3';
-            else if (isDocument) fileName += '.pdf';
-            else if (isSticker) fileName += '.webp';
-        }
-
-        // ── Loading Reaction ──
-        await xmd.sendMessage(from, { react: { text: '⏳', key: mek.key } });
-
-        // ── Download media ──
-        let buffer = null;
-        let mimeType = '';
-
-        try {
-            if (typeof quoted.download === 'function') {
-                buffer = await quoted.download();
-            } else if (mek.quoted && typeof mek.quoted.download === 'function') {
-                buffer = await mek.quoted.download();
-            }
-
-            // Get mime type
-            if (quotedMsg?.mimetype) {
-                mimeType = quotedMsg.mimetype;
-            } else if (isImage) {
-                mimeType = 'image/jpeg';
-            } else if (isVideo) {
-                mimeType = 'video/mp4';
-            } else if (isAudio) {
-                mimeType = 'audio/mpeg';
-            } else if (isDocument) {
-                mimeType = 'application/octet-stream';
-            } else if (isSticker) {
-                mimeType = 'image/webp';
-            }
-
-        } catch (e) {
-            console.error('[Upload] Download error:', e.message);
-            return reply(`Failed to download media: ${e.message}`);
-        }
-
-        if (!buffer || buffer.length === 0) {
-            return reply(`Failed to download media!`);
-        }
-
-        // ── Send waiting message ──
-        const waitMsg = await reply(girlBox('📤 UPLOADING', [
-            ['📁', 'File', fileName],
-            ['📦', 'Size', `${(buffer.length / 1024).toFixed(2)} KB`],
-            ['📤', 'Host', 'catbox.moe'],
-            ['⏳', 'Status', 'Uploading...']
-        ]));
-
-        // ── Upload to Catbox ──
-        try {
-            const formData = new FormData();
-            formData.append('file', buffer, {
-                filename: fileName,
-                contentType: mimeType
-            });
-
-            const response = await axios.post(API_BASE, formData, {
-                headers: {
-                    ...formData.getHeaders(),
-                    'Accept': 'application/json'
-                },
-                timeout: 60000
-            });
-
-            const data = response.data;
-
-            if (!data.success || !data.url) {
-                return reply(`Upload failed: ${data.message || 'Unknown error'}`);
-            }
-
-            const uploadUrl = data.url;
-
-            // ── Send success with buttons ──
-            const caption = girlBox('📤 UPLOAD SUCCESSFUL', [
-                ['✅', 'Status', 'Uploaded successfully'],
-                ['📁', 'File', fileName],
-                ['📦', 'Size', `${(buffer.length / 1024).toFixed(2)} KB`],
-                ['📤', 'Host', data.provider || 'catbox.moe'],
-                ['🔗', 'URL', uploadUrl]
-            ]);
-
-            await sendInteractiveMessage(xmd, from, {
-                text: caption,
-                footer: ` ${config.BOT_NAME || 'AHMED XMD'}`,
-                interactiveButtons: [
-                    {
-                        name: 'cta_copy',
-                        buttonParamsJson: JSON.stringify({
-                            display_text: '📋 Copy URL',
-                            copy_code: uploadUrl
-                        })
-                    },
-                    {
-                        name: 'cta_url',
-                        buttonParamsJson: JSON.stringify({
-                            display_text: '🌐 Open Link',
-                            url: uploadUrl
-                        })
-                    },
-                    {
-                        name: 'quick_reply',
-                        buttonParamsJson: JSON.stringify({
-                            display_text: '🔄 Upload Again',
-                            id: `.upload ${fileName}`
-                        })
-                    }
-                ]
-            });
-
-            // ── Update wait message ──
-            try {
-                await xmd.sendMessage(from, {
-                    text: girlBox('📤 UPLOAD COMPLETE', [
-                        ['✅', 'Status', 'Done!'],
-                        ['🔗', 'URL', uploadUrl.length > 30 ? uploadUrl.substring(0, 30) + '...' : uploadUrl],
-                        ['📤', 'Host', data.provider || 'catbox.moe']
-                    ]),
-                    edit: waitMsg.key
-                });
-            } catch (e) {}
-
-            await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
-
-        } catch (uploadError) {
-            console.error('[Upload] Upload error:', uploadError.message);
-            
-            if (uploadError.response?.status === 413) {
-                return reply(`File too large! Max size limit exceeded.`);
-            } else if (uploadError.code === 'ECONNABORTED') {
-                return reply(`Upload timeout! Please try again.`);
-            } else {
-                return reply(`Upload failed: ${uploadError.message}`);
-            }
-        }
-
-    } catch (error) {
-        console.error('Upload Error:', error);
-        reply(`Error: ${error.message}`);
-        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
-    }
-});
-
-// ============================================
-// 📤 UPLOAD BY URL COMMAND
-// ============================================
-
-xmd({
-    pattern: "uploadurl",
-    alias: ["uploadfromurl", "urlupload", "uploadlink"],
-    desc: "Upload file from URL to Catbox",
-    category: "utility",
-    react: "🔗",
-    filename: __filename
-}, async (xmd, mek, m, { from, text, reply, sender }) => {
-    try {
-        if (!text) {
-            return reply(girlBox('🔗 UPLOAD FROM URL', [
-                ['📌', 'Usage', '.uploadurl <file_url>'],
-                ['', 'Example', '.uploadurl https://example.com/image.jpg'],
-                ['', 'Example 2', '.uploadurl https://example.com/video.mp4'],
-                ['📤', 'Host', 'catbox.moe']
-            ]));
-        }
-
-        // ── Validate URL ──
-        const url = text.trim();
-        if (!url.match(/^https?:\/\/.+/i)) {
-            return reply(`Invalid URL! Please provide a valid file URL.`);
-        }
-
-        // ── Loading ──
-        await xmd.sendMessage(from, { react: { text: '⏳', key: mek.key } });
-
-        // ── Download file from URL ──
-        const fileResponse = await axios({
-            method: 'get',
-            url: url,
-            responseType: 'arraybuffer',
-            timeout: 60000
-        });
-
-        const buffer = Buffer.from(fileResponse.data);
-        const fileName = path.basename(url) || 'upload_file';
-        const mimeType = fileResponse.headers['content-type'] || 'application/octet-stream';
-
-        // ── Send waiting ──
-        await reply(girlBox('📤 UPLOADING FROM URL', [
-            ['🔗', 'Source', url.length > 40 ? url.substring(0, 40) + '...' : url],
-            ['📦', 'Size', `${(buffer.length / 1024).toFixed(2)} KB`],
-            ['⏳', 'Status', 'Uploading...']
-        ]));
-
-        // ── Upload to Catbox ──
-        const formData = new FormData();
-        formData.append('file', buffer, {
-            filename: fileName,
-            contentType: mimeType
-        });
-
-        const response = await axios.post(API_BASE, formData, {
-            headers: {
-                ...formData.getHeaders(),
-                'Accept': 'application/json'
-            },
-            timeout: 60000
-        });
-
-        const data = response.data;
-
-        if (!data.success || !data.url) {
-            return reply(`Upload failed: ${data.message || 'Unknown error'}`);
-        }
-
-        const uploadUrl = data.url;
-
-        // ── Send success ──
-        await sendInteractiveMessage(xmd, from, {
-            text: girlBox('📤 UPLOAD SUCCESSFUL', [
-                ['✅', 'Status', 'Uploaded successfully'],
-                ['🔗', 'URL', uploadUrl],
-                ['📤', 'Host', data.provider || 'catbox.moe']
-            ]),
+        await sendInteractiveMessage(client, from, {
+            text: card,
             footer: ` ${config.BOT_NAME || 'AHMED XMD'}`,
             interactiveButtons: [
                 {
                     name: 'cta_copy',
                     buttonParamsJson: JSON.stringify({
                         display_text: '📋 Copy URL',
-                        copy_code: uploadUrl
+                        copy_code: url
                     })
                 },
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🌐 Open Link',
-                        url: uploadUrl
+                        url: url
                     })
                 }
             ]
         });
+    } catch (e) {
+        console.error('[upload] Interactive send failed, replying plain:', e.message);
+        return reply(card);
+    }
+}
 
-        await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
+// Download the media behind a resolved mediaOf() hit — the
+// dispatcher's quoted.download() first, Baileys direct second.
+async function downloadResolved(quotedCtx, media) {
+    if (quotedCtx && typeof quotedCtx.download === 'function') {
+        try {
+            const b = await quotedCtx.download();
+            if (b && b.length) return b;
+        } catch (e) {
+            console.error('[upload] quoted download failed:', e.message);
+        }
+    }
+    const stream = await downloadContentFromMessage(media.node, media.kind);
+    return streamToBuffer(stream);
+}
+
+// ============================================
+// 📤 .upload — reply / attach media (or a file link) → URL
+// ============================================
+
+xmd({
+    pattern: "upload",
+    alias: ["catbox", "url", "uploadfile", "uploadmedia", "tohost"],
+    desc: "Upload media (image/video/audio/document/sticker) and get its direct URL",
+    category: "utility",
+    react: "📤",
+    filename: __filename
+}, async (xmd, mek, m, {
+    from,
+    reply,
+    isReply,
+    quoted,
+    text
+}) => {
+    const clearReact = async () => { try { await xmd.sendMessage(from, { react: { text: '', key: mek.key } }); } catch {} };
+    try {
+        const argText = String(text || '').trim();
+        let buffer = null;
+        let media = null;
+
+        // ── 1) Replied-to media (any type) ──
+        if (isReply && quoted) {
+            media = mediaOf(quoted.msg) || mediaOf(quoted.data);
+            if (media) {
+                try {
+                    buffer = await downloadResolved(quoted, media);
+                } catch (e) {
+                    console.error('[upload] Download error:', e.message);
+                    return reply(`❌ Couldn't download that media. Please try again.`);
+                }
+            }
+        }
+
+        // ── 2) Media attached to the command message itself ──
+        if (!buffer) {
+            const own = mediaOf(mek && mek.message);
+            if (own) {
+                media = own;
+                try {
+                    const stream = await downloadContentFromMessage(own.node, own.kind);
+                    buffer = await streamToBuffer(stream);
+                } catch (e) {
+                    console.error('[upload] Own media download error:', e.message);
+                    return reply(`❌ Couldn't download that media. Please try again.`);
+                }
+            }
+        }
+
+        // ── 3) A file URL in the text ──
+        let urlModeName = '';
+        if (!buffer) {
+            const urlMatch = argText.match(/https?:\/\/[^\s]+/i);
+            if (urlMatch) {
+                try {
+                    const res = await axios.get(urlMatch[0], { responseType: 'arraybuffer', timeout: 60000 });
+                    buffer = Buffer.from(res.data);
+                    const mime = res.headers && res.headers['content-type'];
+                    media = { node: {}, kind: 'document', mimeType: mime || '' };
+                    try { urlModeName = decodeURIComponent(path.basename(new URL(urlMatch[0]).pathname)) || ''; } catch {}
+                } catch (e) {
+                    console.error('[upload] URL fetch error:', e.message);
+                    return reply(`❌ Couldn't download that link. Please try again.`);
+                }
+            }
+        }
+
+        // ── Nothing usable → the simple usage line ──
+        if (!buffer || !buffer.length) {
+            return reply(`📤 Reply to a photo, video, audio, sticker or document with .upload — or send .upload <file link> — and I will send you its direct link.`);
+        }
+
+        const mimeType = (media && media.mimeType) || '';
+        // An explicit filename argument (".upload name.jpg") wins;
+        // a URL argument does not (it names the source, not a file).
+        let fileName = '';
+        if (!/https?:\/\//i.test(argText) && argText && !/\s/.test(argText) && /\.[a-z0-9]{2,5}$/i.test(argText)) {
+            fileName = argText.slice(0, 120);
+        }
+        if (!fileName) fileName = urlModeName || fileNameFor(media && media.node, mimeType);
+
+        await xmd.sendMessage(from, { react: { text: '⏳', key: mek.key } }).catch(() => {});
+
+        let uploadUrl = null;
+        try {
+            uploadUrl = await uploadBuffer(buffer, fileName, mimeType);
+        } catch (e) {
+            console.error('[upload] Upload error:', e.message);
+            await clearReact();
+            if (e.tooLarge) return reply(`❌ That file is too large for the host.`);
+            return reply(FAIL_LINE);
+        }
+
+        await sendSuccess(xmd, from, reply, { fileName, size: buffer.length, url: uploadUrl });
+        await clearReact();
 
     } catch (error) {
-        console.error('UploadURL Error:', error);
-        
-        if (error.code === 'ECONNABORTED') {
-            reply(`Download timeout! Please try again.`);
-        } else if (error.response?.status === 404) {
-            reply(`File not found at the provided URL!`);
-        } else {
-            reply(`Error: ${error.message}`);
+        console.error('[upload] Error:', error);
+        await clearReact();
+        return reply(`❌ Something went wrong while uploading. Please try again.`);
+    }
+});
+
+// ============================================
+// 🔗 .uploadurl — a file link → fetch → upload → URL
+// (same job, same helper, same card as .upload)
+// ============================================
+
+xmd({
+    pattern: "uploadurl",
+    alias: ["uploadfromurl", "urlupload", "uploadlink"],
+    desc: "Upload a file from a link and get its direct URL",
+    category: "utility",
+    react: "🔗",
+    filename: __filename
+}, async (xmd, mek, m, { from, text, reply }) => {
+    const clearReact = async () => { try { await xmd.sendMessage(from, { react: { text: '', key: mek.key } }); } catch {} };
+    try {
+        const url = String(text || '').trim();
+        if (!url) {
+            return reply(`🔗 Send .uploadurl <file link> and I will fetch it and send you its direct link.`);
         }
-        
-        await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
+        if (!/^https?:\/\/.+/i.test(url)) {
+            return reply(`❌ That doesn't look like a valid link.`);
+        }
+
+        await xmd.sendMessage(from, { react: { text: '⏳', key: mek.key } }).catch(() => {});
+
+        // ── Fetch the file ──
+        let buffer = null;
+        let mimeType = '';
+        let fileName = '';
+        try {
+            const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
+            buffer = Buffer.from(res.data);
+            mimeType = res.headers && res.headers['content-type'] || '';
+            try { fileName = decodeURIComponent(path.basename(new URL(url).pathname)) || ''; } catch {}
+            if (!fileName) fileName = fileNameFor({}, mimeType);
+        } catch (e) {
+            console.error('[uploadurl] Fetch error:', e.message);
+            await clearReact();
+            if (e.code === 'ECONNABORTED') return reply(`❌ Download timed out. Please try again.`);
+            if (e.response && e.response.status === 404) return reply(`❌ File not found at that link.`);
+            return reply(`❌ Couldn't download that link. Please try again.`);
+        }
+
+        // ── Upload via the ONE shared helper ──
+        let uploadUrl = null;
+        try {
+            uploadUrl = await uploadBuffer(buffer, fileName, mimeType);
+        } catch (e) {
+            console.error('[uploadurl] Upload error:', e.message);
+            await clearReact();
+            if (e.tooLarge) return reply(`❌ That file is too large for the host.`);
+            return reply(FAIL_LINE);
+        }
+
+        await sendSuccess(xmd, from, reply, { fileName, size: buffer.length, url: uploadUrl });
+        await clearReact();
+
+    } catch (error) {
+        console.error('[uploadurl] Error:', error);
+        await clearReact();
+        return reply(`❌ Something went wrong while uploading. Please try again.`);
     }
 });
 

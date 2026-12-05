@@ -25,6 +25,7 @@ const sharp = require('sharp')
 const ffmpegPath = require('ffmpeg-static')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
 const store = require('../lib/dbsession')
+const { withMessageSecret } = require('../lib/relay-secret')
 const { getViewOnceCache, _shapes } = require('../lib/xmd-shim')
 const anyContextInfo = _shapes.anyContextInfo
 const { fetchLinkPreview } = require('../lib/linkpreview')
@@ -589,6 +590,10 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
             quoted: dest === ctx.jid ? msg : undefined,
             logger: ctx.logger,
           })
+          // Visibility fix 2026-12-05: raw relay skips the messageSecret
+          // sendMessage always adds — without it other participants'
+          // clients may never render the media (see lib/relay-secret.js).
+          withMessageSecret(waMsg.message)
           await sock.relayMessage(dest, waMsg.message, { messageId: waMsg.key.id })
           ctx._vvSent = true; vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
           return
@@ -1784,3 +1789,9 @@ module.exports = {
     },
   ],
 }
+
+// Shared with the .vv keyword engine (lib/xmd-features.js
+// vvKeywordTry): a keyword reply opens the view-once through this
+// exact opener with delivery redirected to the owner's inbox —
+// never a second open/download path.
+module.exports.vvOpen = vvOpen

@@ -10,7 +10,104 @@
 
 const { xmd } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { downloadContentFromMessage, jidNormalizedUser } = require('@whiskeysockets/baileys');
+
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+
+// ============================================
+// 🎯 TARGET RESOLVER (shared by .getpp / .savepp)
+// FIX (Ahmed's report 2026-12-05): target parsing existed, but the
+// reply branch read the author off the dispatcher's `quoted` object —
+// which carries only { msg, type, data, mimetype, download } and NO
+// author JID — so it never matched, and every call fell through to
+// the sender fallback (= the bot's own number) → the bot's own DP.
+// The author is now read from the raw message contextInfo, the same
+// place the working group commands read it.
+// Order: reply → quoted author · mention · number arg / "me" · sender.
+// ============================================
+async function resolvePpTarget(sock, mek, { isReply, text, sender, from, isGroup }) {
+    let target = null;
+
+    // ── 1: Reply → the quoted message's author ──
+    if (isReply) {
+        const msg = mek.message || {};
+        const ci = msg.extendedTextMessage?.contextInfo ||
+                   msg.imageMessage?.contextInfo ||
+                   msg.videoMessage?.contextInfo ||
+                   msg.audioMessage?.contextInfo ||
+                   msg.documentMessage?.contextInfo ||
+                   msg.stickerMessage?.contextInfo || null;
+        if (ci) target = ci.participantAlt || ci.participant || null;
+        // DM with no participant on the quote: the other party authored it.
+        if (!target && !isGroup) target = from;
+    }
+
+    // ── 2: Mention ──
+    if (!target) {
+        const mentionedJid = mek.message?.extendedTextMessage?.contextInfo?.mentionedJid;
+        if (mentionedJid && mentionedJid.length > 0) {
+            target = mentionedJid[0];
+        }
+    }
+
+    // ── 3: Number argument (or "me") ──
+    let invalidNumber = false;
+    if (!target && text) {
+        if (text.trim().toLowerCase() === 'me') {
+            target = sender;
+        } else {
+            const input = text.replace(/[^0-9]/g, '');
+            if (input.length >= 10) {
+                target = `${input}@s.whatsapp.net`;
+            } else {
+                invalidNumber = true;
+            }
+        }
+    }
+
+    // ── 4: No target at all → the sender themselves ──
+    if (!target && !invalidNumber) {
+        target = sender;
+    }
+
+    // ── Normalize + resolve LID → phone-number JID when possible ──
+    if (target) {
+        try { target = jidNormalizedUser(target); } catch (e) {}
+        if (target.endsWith('@lid')) {
+            try {
+                const pn = await sock.signalRepository?.lidMapping?.getPNForLID(target);
+                if (pn) target = pn;
+            } catch (e) {}
+        }
+    }
+
+    return { target, invalidNumber };
+}
+
+async function ppDisplay(sock, target, fallbackName) {
+    let displayName = fallbackName || 'Unknown';
+    let displayNumber = '';
+    try {
+        const name = await sock.getName(target);
+        if (name && !name.startsWith('+') && name !== 'Unknown') {
+            displayName = name;
+        }
+    } catch (e) {}
+    if (target && target.endsWith('@s.whatsapp.net')) {
+        const num = target.split('@')[0];
+        if (num && num.length >= 10) displayNumber = `+${num}`;
+    }
+    return { displayName, displayNumber };
+}
 
 xmd({
     pattern: "getpp",
@@ -22,81 +119,13 @@ xmd({
 },
 async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isReply, quoted, repliedType }) => {
     try {
-        let target = null;
-        let displayName = 'Unknown';
-        let displayNumber = '';
-
-        // ============================================
-        // 🔥 FIXED: REPLY DETECTION
-        // ============================================
-
-        // ── Method 1: Check if reply to a message ──
-        if (isReply && quoted) {
-            const quotedMsg = quoted.msg || quoted;
-            // Get sender from quoted message
-            if (quotedMsg?.participant) {
-                target = quotedMsg.participant;
-            } else if (quotedMsg?.key?.participant) {
-                target = quotedMsg.key.participant;
-            } else if (quotedMsg?.sender) {
-                target = quotedMsg.sender;
-            }
-            
-            // Get name from quoted message
-            if (quotedMsg?.pushName) {
-                displayName = quotedMsg.pushName;
-            } else if (quotedMsg?.notify) {
-                displayName = quotedMsg.notify;
-            }
+        // ── Target: reply → that user · number → that number · none → sender ──
+        const { target, invalidNumber } = await resolvePpTarget(xmd, mek, { isReply, text, sender, from, isGroup });
+        if (invalidNumber) {
+            return reply(`❌ *Use:* .getpp <number> — or reply to a user's message.`);
         }
 
-        // ── Method 2: Check if mentioned someone ──
-        if (!target) {
-            const mentionedJid = mek.message?.extendedTextMessage?.contextInfo?.mentionedJid;
-            if (mentionedJid && mentionedJid.length > 0) {
-                target = mentionedJid[0];
-            }
-        }
-
-        // ── Method 3: Check if number provided in args ──
-        if (!target && text) {
-            const cleanText = text.trim().toLowerCase();
-            
-            if (cleanText === 'me') {
-                target = sender;
-            } else {
-                const input = text.replace(/[^0-9]/g, '');
-                if (input.length >= 10) {
-                    target = `${input}@s.whatsapp.net`;
-                    displayNumber = `+${input}`;
-                } else {
-                    return reply(`Invalid number. Use format: 923051234567 or +923051234567`);
-                }
-            }
-        }
-
-        // ── Method 4: If no target, use sender ──
-        if (!target) {
-            target = sender;
-        }
-
-        // ── Get name ──
-        try {
-            const name = await xmd.getName(target);
-            if (name && !name.startsWith('+') && name !== 'Unknown') {
-                displayName = name;
-            }
-        } catch (e) {
-            // Use fallback name
-        }
-
-        // ── Get number for display ──
-        if (!displayNumber && target) {
-            const num = target.split('@')[0];
-            if (num && num.length >= 10) {
-                displayNumber = `+${num}`;
-            }
-        }
+        const { displayName, displayNumber } = await ppDisplay(xmd, target);
 
         // ============================================
         // 🔥 GET PROFILE PICTURE
@@ -111,7 +140,7 @@ async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRepl
                 const participantJid = target.includes('@') ? target : `${target}@s.whatsapp.net`;
                 ppUrl = await xmd.profilePictureUrl(participantJid, 'image');
             } catch (e2) {
-                return reply(`No profile picture found for *${displayName}* ${displayNumber ? `(${displayNumber})` : ''}`);
+                return reply(`❌ No profile picture found for *${displayName}*${displayNumber ? ` (${displayNumber})` : ''} — they may not have one set, or their privacy settings hide it.`);
             }
         }
 
@@ -119,14 +148,11 @@ async (xmd, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRepl
         // 🔥 SEND PROFILE PICTURE
         // ============================================
 
-        const caption = `
-┌─── ❖ *𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐈𝐂𝐓𝐔𝐑𝐄* ❖ ───┐
-${displayName && displayName !== 'Unknown' ? `│ 👤 *Name:* ${displayName}` : ''}
-${displayNumber ? `│ 📱 *Number:* ${displayNumber}` : ''}
-│ 👑 Saved by AHMED XMD
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        const lines = [];
+        if (displayName && displayName !== 'Unknown') lines.push(`│ ◦ *Name:* ${displayName}`);
+        if (displayNumber) lines.push(`│ ◦ *Number:* ${displayNumber}`);
+        if (!lines.length) lines.push(`│ ◦ Profile picture`);
+        const caption = xmdBox('PROFILE PICTURE', lines);
 
         // ── Send PP ──
         await xmd.sendMessage(from, {
@@ -141,82 +167,7 @@ ${displayNumber ? `│ 📱 *Number:* ${displayNumber}` : ''}
 
     } catch (err) {
         console.error('GetPP Error:', err);
-        reply(`Failed to fetch profile picture.\nError: ${err.message || 'Unknown error'}`);
-    }
-});
-
-// ============================================
-// 👑 GET ALL GROUP PPs (FIXED)
-// ============================================
-xmd({
-    pattern: "allpp",
-    alias: ["grouppp", "gpp", "allpic"],
-    desc: "Get all group members profile pictures",
-    category: "general",
-    react: "👑",
-    filename: __filename
-},
-async (xmd, mek, m, { from, reply, isGroup, groupName, participants, isOwner }) => {
-    try {
-        if (!isGroup) {
-            return reply(`This command only works in groups!`);
-        }
-
-        // ── Only owner can use ──
-        if (!isOwner) {
-            return reply(`🔒 This command is for the bot owner only.`);
-        }
-
-        await xmd.sendMessage(from, {
-            react: { text: "", key: mek.key }
-        });
-
-        let ppList = '';
-        let count = 0;
-        const total = participants.length;
-
-        for (const participant of participants) {
-            try {
-                const pp = await xmd.profilePictureUrl(participant, 'image');
-                if (pp) {
-                    const name = await xmd.getName(participant);
-                    ppList += `👤 ${name || participant.split('@')[0]}\n📸 ${pp}\n\n`;
-                    count++;
-                }
-            } catch (e) {
-                // Skip if no PP
-            }
-        }
-
-        if (count === 0) {
-            return reply(`No profile pictures found in this group!`);
-        }
-
-        const caption = `
-┌─── ❖ *𝐆𝐑𝐎𝐔𝐏 𝐏𝐑𝐎𝐅𝐈𝐋𝐄𝐒* ❖ ───┐
-│ 👥 ${groupName || 'Group'}
-│ 📸 ${count}/${total} members
-│ 👑 Saved by AHMED XMD
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
-
-        const ppText = `GROUP PPs - ${groupName || 'Group'}\n\n${ppList}`;
-        
-        await xmd.sendMessage(from, {
-            document: Buffer.from(ppText, 'utf-8'),
-            mimetype: 'text/plain',
-            fileName: `Group_PPs_${Date.now()}.txt`,
-            caption: caption
-        }, { quoted: fakevCard });
-
-        await xmd.sendMessage(from, {
-            react: { text: "", key: mek.key }
-        });
-
-    } catch (err) {
-        console.error('AllPP Error:', err);
-        reply(`Error: ${err.message}`);
+        reply(`❌ Could not fetch that profile picture. Please try again in a moment.`);
     }
 });
 
@@ -231,47 +182,33 @@ xmd({
     react: "💕",
     filename: __filename
 },
-async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, quoted }) => {
+async (xmd, mek, m, { from, reply, text, sender, isGroup, isOwner, isCreator, isReply, quoted }) => {
     try {
         if (!isOwner && !isCreator) {
             return reply(`🔒 This command is for the bot owner only.`);
         }
 
-        let target = sender;
-        let displayName = 'Your';
-
-        // ── Check if replying to someone ──
-        if (isReply && quoted) {
-            const quotedMsg = quoted.msg || quoted;
-            if (quotedMsg?.participant) {
-                target = quotedMsg.participant;
-            } else if (quotedMsg?.key?.participant) {
-                target = quotedMsg.key.participant;
-            }
-            
-            if (quotedMsg?.pushName) {
-                displayName = quotedMsg.pushName;
-            } else if (quotedMsg?.notify) {
-                displayName = quotedMsg.notify;
-            }
+        // ── Same target logic as .getpp (reply → that user · number → that number) ──
+        const { target, invalidNumber } = await resolvePpTarget(xmd, mek, { isReply, text, sender, from, isGroup });
+        if (invalidNumber) {
+            return reply(`❌ *Use:* .savepp <number> — or reply to a user's message.`);
         }
+
+        const { displayName, displayNumber } = await ppDisplay(xmd, target, 'Your');
 
         // ── Get PP ──
         let ppUrl;
         try {
             ppUrl = await xmd.profilePictureUrl(target, 'image');
         } catch (e) {
-            return reply(`No profile picture found!`);
+            return reply(`❌ No profile picture found for *${displayName}*${displayNumber ? ` (${displayNumber})` : ''} — they may not have one set, or their privacy settings hide it.`);
         }
 
-        const caption = `
-┌─── ❖ *𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐒𝐀𝐕𝐄𝐃* ❖ ───┐
-│ 💾 Saved to gallery
-│ 👤 ${displayName}
-│ 👑 By AHMED XMD
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        const lines = [];
+        if (displayName && displayName !== 'Unknown') lines.push(`│ ◦ *Name:* ${displayName}`);
+        if (displayNumber) lines.push(`│ ◦ *Number:* ${displayNumber}`);
+        if (!lines.length) lines.push(`│ ◦ Profile picture`);
+        const caption = xmdBox('PROFILE SAVED', lines);
 
         await xmd.sendMessage(from, {
             image: { url: ppUrl },
@@ -284,7 +221,7 @@ async (xmd, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, qu
 
     } catch (err) {
         console.error('SavePP Error:', err);
-        reply(`Error: ${err.message}`);
+        reply(`❌ Could not fetch that profile picture. Please try again in a moment.`);
     }
 });
 

@@ -11,20 +11,26 @@ const { xmd } = require('../xmd');
 const config = require('../settings');
 
 // ============================================
-// 🎀 GIRL STYLE HELPERS
+// 🎨 AHMED XMD HOUSE STYLE HELPERS
+// (banner + section box + footer — same shape as the menu cards)
 // ============================================
 
-function girlBox(title, rows) {
-    const body = rows.map(([emoji, label, value]) => 
-        `│ ${emoji} *${label}:* ${value || ''}`
-    ).join('\n');
-    return `
-┌─── ❖ *${title}* ❖ ───┐
-${body}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function _tt(title) {
+    return String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+}
 
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+function girlBox(title, rows) {
+    const body = rows.map(([emoji, label, value]) =>
+        `│ ◦ ${emoji} *${label}:* ${value || ''}`
+    ).join('\n');
+    return `${XMD_BANNER}
+┌──── *${_tt(title)}* ────┐
+${body}
+└──────────────┘
+${XMD_FOOTER}`;
 }
 
 // ============================================
@@ -161,7 +167,7 @@ xmd({
 
     } catch (error) {
         console.error('Inspect Error:', error);
-        reply(`Error: ${error.message}`);
+        reply(`❌ Something went wrong while inspecting that message. Please try again.`);
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -237,7 +243,7 @@ xmd({
 
     } catch (error) {
         console.error('MsgType Error:', error);
-        reply(`Error: ${error.message}`);
+        reply(`❌ Something went wrong while reading that message. Please try again.`);
     }
 });
 

@@ -10,7 +10,8 @@
 const SC_MAP = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' }
 function tt(t) { return String(t).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? SC_MAP[c.toUpperCase()] : c)).join('') }
 function box(title, lines) {
-  return `✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨\n┌──── *${tt(title)}* ────┐\n${lines.join('\n')}\n└──────────────┘\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+  const body = lines.map((l) => (l ? `│ ◦ ${l}` : '│')).join('\n')
+  return `${BANNER}\n┌──── *${tt(title)}* ────┐\n${body}\n└──────────────┘\n${FOOTER}`
 }
 
 function toggle(pattern, key, label, emoji) {
@@ -29,7 +30,7 @@ function toggle(pattern, key, label, emoji) {
         return ctx.reply(box(label, [
           `${emoji} *Status:* ${s[key] ? 'ON' : 'OFF'}`,
           '',
-          `◦ *Use:* ${ctx.prefix}${pattern} on / ${ctx.prefix}${pattern} off`,
+          `*Use:* ${ctx.prefix}${pattern} on / ${ctx.prefix}${pattern} off`,
         ]))
       }
       ctx.saveSettings()

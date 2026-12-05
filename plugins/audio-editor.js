@@ -10,13 +10,33 @@ const { fakevCard } = require('../lib/fakevCard');
 const { xmd } = require('../xmd');
 const audioEditor = require('../data/audioeditor');
 
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+function failBox(title) {
+    return xmdBox(title, [
+        '│ ◦ ❌ Something went wrong while running that command.',
+        '│ ◦ Please try again in a moment.'
+    ]);
+}
+
 async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, name }) {
     try {
         // ── FIXED: Multiple ways to check quoted ──
         const quotedMsg = mek.quoted || m?.quoted || mek.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         
         if (!quotedMsg) {
-            return reply(`*${name} EFFECT*\n\nReply to an audio/video message with:\n\`.${effect}\``);
+            return reply(xmdBox(`${name} EFFECT`, [
+                '│ ◦ 📌 *Usage:* Reply to an audio/video message with:',
+                `│ ◦ \`.${effect}\``
+            ]));
         }
 
         // ── FIXED: Get mtype ──
@@ -34,7 +54,10 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
                        quotedMsg?.mimetype?.includes('video');
 
         if (!isAudio && !isVideo) {
-            return reply(`❌ Please reply to an *audio* or *video* message.\n\nUsage: reply to audio/video with \`.${effect}\``);
+            return reply(xmdBox(`${name} EFFECT`, [
+                '│ ◦ ❌ Please reply to an *audio* or *video* message.',
+                `│ ◦ 📌 *Usage:* reply to audio/video with \`.${effect}\``
+            ]));
         }
 
         // ── Download ──
@@ -65,7 +88,7 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
             }
         } catch (e) {
             console.error('[Download] Error:', e.message);
-            return reply(`❌ Failed to download media: ${e.message}`);
+            return reply('❌ Failed to download that media. Please try again.');
         }
 
         if (!buffer || buffer.length === 0) {
@@ -78,12 +101,10 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
         const ext = isVideo ? 'mp4' : 'mp3';
         const audio = await audioEditor[effect](buffer, ext);
 
-        const caption = `┌─── ❖ *${emoji} ${name} EFFECT* ❖ ───┐
-│ ✅ Effect applied
-│ 🎵 Audio processed
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        const caption = xmdBox(`${name} EFFECT`, [
+            `│ ◦ ${emoji} *Effect:* Applied`,
+            '│ ◦ 🎵 *Audio:* Processed'
+        ]);
 
         await client.sendMessage(from, {
             audio: audio,
@@ -95,7 +116,7 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
 
     } catch (error) {
         console.error(`${name} effect error:`, error);
-        reply(`Failed to apply ${name} effect.\nError: ${error.message || 'Unknown'}`);
+        reply(failBox(`${name} EFFECT`));
         await client.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 }
@@ -291,28 +312,25 @@ xmd({
     react: '🎵',
     filename: __filename
 }, async (client, mek, m, { from, reply }) => {
-    const effectsList = `┌─── ❖ *𝐀𝐔𝐃𝐈𝐎 𝐄𝐅𝐅𝐄𝐂𝐓𝐒* ❖ ───┐
-│ 🗣️ .deep - Deep Voice
-│ 🌀 .smooth - Smooth
-│ 🍔 .fat - Fat Bass
-│ 🐿️ .tupai - Tupai
-│ 💥 .blown - Blown Out
-│ 📻 .radio - Old Radio
-│ 🤖 .robot - Robotic
-│ 🐿️ .chipmunk - High Pitch
-│ 🎶 .nightcore - Nightcore
-│ 📢 .earrape - Max Volume
-│ 🔊 .bass - Bass Boost
-│ ⏪ .reverse - Reverse
-│ 🐌 .slow - Slow Down
-│ ⚡ .fast - Speed Up
-│ 👶 .baby - Baby Voice
-│ 👹 .demon - Demonic
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-*Usage:*
-• Reply to audio/video: \`.effect\`
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+    const effectsList = xmdBox('AUDIO EFFECTS', [
+        '│ ◦ 🗣️ *.deep* - Deep Voice',
+        '│ ◦ 🌀 *.smooth* - Smooth',
+        '│ ◦ 🍔 *.fat* - Fat Bass',
+        '│ ◦ 🐿️ *.tupai* - Tupai',
+        '│ ◦ 💥 *.blown* - Blown Out',
+        '│ ◦ 📻 *.radio* - Old Radio',
+        '│ ◦ 🤖 *.robot* - Robotic',
+        '│ ◦ 🐿️ *.chipmunk* - High Pitch',
+        '│ ◦ 🎶 *.nightcore* - Nightcore',
+        '│ ◦ 📢 *.earrape* - Max Volume',
+        '│ ◦ 🔊 *.bass* - Bass Boost',
+        '│ ◦ ⏪ *.reverse* - Reverse',
+        '│ ◦ 🐌 *.slow* - Slow Down',
+        '│ ◦ ⚡ *.fast* - Speed Up',
+        '│ ◦ 👶 *.baby* - Baby Voice',
+        '│ ◦ 👹 *.demon* - Demonic',
+        '│',
+        '│ ◦ 📌 *Usage:* Reply to audio/video with `.effect`'
+    ]);
     reply(effectsList);
 });

@@ -10,6 +10,20 @@
 const { xmd } = require('../xmd');
 const config = require('../settings');
 const { sleep } = require('../lib/functions');
+const { getFacade } = require('../lib/xmd-adapter');
+
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+const OWNER_ONLY = '🔒 This command is for the bot owner only.';
+// ============================================
 
 // ============================================
 // 📌 VARIABLES
@@ -101,62 +115,77 @@ xmd({
 });
 
 // ============================================
-// 👁️ AUTO SEEN
+// 👁️ AUTO SEEN — REMOVED (owner order 2026-12-05, Batch 8):
+// .autoseen deleted; auto status view lives in our own system
+// (.autostatus, per-number facade setting autoStatusView).
 // ============================================
-xmd({
-    pattern: "autoseen",
-    alias: ["autostatusview"],
-    desc: "Enable/disable auto status view",
-    category: "settings",
-    react: "👁️",
-    filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .autoseen on/off");
-
-    config.AUTO_STATUS_SEEN = status === "on" ? "true" : "false";
-    return reply(`✅ Auto seen ${status === "on" ? "enabled" : "disabled"}`);
-});
 
 // ============================================
 // ❤️ STATUS REACT
 // ============================================
+// Batch-8 wiring fix (2026-12-05): this toggle used to write the
+// global config.AUTO_STATUS_REACT (RAM-only, shared by every
+// number, reset on restart) — the per-number status pipeline in
+// lib/xmd-features.js never read it, so ON did nothing durable.
+// It now reads/writes the per-number facade setting
+// `autoStatusReact`, the ONE source of truth the status handler
+// in lib/xmd-features.js reads.
 xmd({
     pattern: "statusreact",
     desc: "Enable/disable auto status reaction",
     category: "settings",
     react: "❤️",
     filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
+}, async (xmd, mek, m, { args, isOwner, reply, botNumber }) => {
+    if (!isOwner) return reply(OWNER_ONLY);
+
+    const facade = getFacade(botNumber);
+    await facade.load();
+    const s = facade.settings;
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .statusreact on/off");
+    if (!["on", "off"].includes(status)) {
+        return reply(xmdBox('STATUS REACT', [
+            `│ ◦ ❤️ *Status:* ${s.autoStatusReact ? 'ON' : 'OFF'}`,
+            '│',
+            '│ ◦ *Use:* .statusreact on / .statusreact off'
+        ]));
+    }
 
-    config.AUTO_STATUS_REACT = status === "on" ? "true" : "false";
-    return reply(`✅ Status react ${status === "on" ? "enabled" : "disabled"}`);
+    s.autoStatusReact = status === "on";
+    facade.saveSettings();
+    return reply(xmdBox('STATUS REACT', [
+        `│ ◦ ❤️ *Status:* ${status === "on" ? 'ON' : 'OFF'}`
+    ]));
 });
 
 // ============================================
-// 📖 AUTO READ
+// 📖 AUTO READ (.read — renamed from .readmessage,
+// owner order 2026-12-05, Batch 8)
 // ============================================
 xmd({
-    pattern: "readmessage",
+    pattern: "read",
     alias: ["autoread"],
     desc: "Enable/disable auto read",
     category: "settings",
     react: "📖",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
+    if (!isOwner) return reply(OWNER_ONLY);
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .readmessage on/off");
+    if (!["on", "off"].includes(status)) {
+        return reply(xmdBox('AUTO READ', [
+            `│ ◦ 📖 *Status:* ${config.READ_MESSAGE === 'true' ? 'ON' : 'OFF'}`,
+            '│',
+            '│ ◦ *Use:* .read on / .read off'
+        ]));
+    }
 
     config.READ_MESSAGE = status === "on" ? "true" : "false";
-    return reply(`✅ Auto read ${status === "on" ? "enabled" : "disabled"}`);
+    return reply(xmdBox('AUTO READ', [
+        `│ ◦ 📖 *Status:* ${status === "on" ? 'ON' : 'OFF'}`
+    ]));
 });
 // ============================================
 // HEART REACT
@@ -169,13 +198,21 @@ xmd({
     react: "",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
+    if (!isOwner) return reply(OWNER_ONLY);
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .heartreact on/off");
+    if (!["on", "off"].includes(status)) {
+        return reply(xmdBox('HEART REACT', [
+            `│ ◦ ❤️ *Status:* ${String(config.HEART_REACT) === 'true' ? 'ON' : 'OFF'}`,
+            '│',
+            '│ ◦ *Use:* .heartreact on / .heartreact off'
+        ]));
+    }
 
     config.HEART_REACT = status === "on" ? "true" : "false";
-    return reply(`✅ Heart react ${status === "on" ? "enabled" : "disabled"}`);
+    return reply(xmdBox('HEART REACT', [
+        `│ ◦ ❤️ *Status:* ${status === "on" ? 'ON' : 'OFF'}`
+    ]));
 });
 
 // ============================================
@@ -189,13 +226,21 @@ xmd({
     react: "📢",
     filename: __filename
 }, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
+    if (!isOwner) return reply(OWNER_ONLY);
 
     const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) return reply("Usage: .statusreply on/off");
+    if (!["on", "off"].includes(status)) {
+        return reply(xmdBox('STATUS REPLY', [
+            `│ ◦ 📢 *Status:* ${config.AUTO_STATUS_REPLY === 'true' ? 'ON' : 'OFF'}`,
+            '│',
+            '│ ◦ *Use:* .statusreply on / .statusreply off'
+        ]));
+    }
 
     config.AUTO_STATUS_REPLY = status === "on" ? "true" : "false";
-    return reply(`✅ Status reply ${status === "on" ? "enabled" : "disabled"}`);
+    return reply(xmdBox('STATUS REPLY', [
+        `│ ◦ 📢 *Status:* ${status === "on" ? 'ON' : 'OFF'}`
+    ]));
 });
 
 // ============================================
@@ -247,7 +292,8 @@ xmd({
 
         return reply(`✅ Sent to ${sent}/${ids.length} groups!`);
     } catch (e) {
-        reply(`❌ Error: ${e.message}`);
+        console.error('Broadcast Error:', e);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 

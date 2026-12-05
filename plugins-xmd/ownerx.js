@@ -17,6 +17,7 @@ const {
   generateMessageID,
 } = require('@whiskeysockets/baileys')
 const { startAlwaysOnline, stopAlwaysOnline } = require('../lib/xmd-shim')
+const { withMessageSecret } = require('../lib/relay-secret')
 
 const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -72,6 +73,7 @@ async function sendPayRequest(sock, jid, { amount, note }, participants) {
     }),
     { userJid: requestFrom, messageId: generateMessageID() }
   )
+  withMessageSecret(waMsg.message) // relay visibility fix 2026-12-05 (lib/relay-secret.js)
   await sock.relayMessage(jid, waMsg.message, { messageId: waMsg.key.id })
 }
 

@@ -2,6 +2,7 @@
 // AHMED XMD — plugins/emotional-tools.js
 // ============================================================
 const { xmd } = require('../xmd');
+const { withMessageSecret } = require('../lib/relay-secret');
 
 xmd({
     pattern: "happy",
@@ -24,7 +25,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -32,13 +33,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -63,7 +64,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -71,13 +72,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -100,7 +101,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -108,13 +109,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -138,7 +139,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -146,13 +147,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -175,7 +176,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -183,13 +184,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -216,7 +217,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -224,13 +225,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -253,7 +254,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -261,13 +262,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -292,7 +293,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 1000));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -300,13 +301,13 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: line,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });
 
@@ -319,7 +320,7 @@ xmd({
 },
 async (xmd, mek, m, { from, reply }) => {
     try {
-        const loadingMessage = await xmd.sendMessage(from, { text: 'REDZONE-MD🗿' });
+        const loadingMessage = await xmd.sendMessage(from, { text: '𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗🗿' });
         
         const asciiMessages = [
             "⠀⠀⠀⣠⣶⡾⠏⠉⠙⠳⢦⡀⠀⠀⠀⢠⠞⠉⠙⠲⡀⠀\n ⠀⣴⠿⠏⠀⠀⠀⠀⠀     ⢳⡀⠀⡏⠀⠀⠀   ⠀  ⢷\n⢠⣟⣋⡀⢀⣀⣀⡀⠀⣀⡀   ⣧⠀⢸⠀⠀⠀  ⠀    ⡇\n⢸⣯⡭⠁⠸⣛⣟⠆⡴⣻⡲     ⣿  ⣸   Nikal   ⡇\n ⣟⣿⡭⠀⠀⠀⠀⠀⢱⠀⠀      ⣿  ⢹⠀          ⡇\n  ⠙⢿⣯⠄⠀⠀⠀__⠀   ⠀   ⡿ ⠀⡇⠀⠀⠀⠀    ⡼\n⠀⠀⠀⠹⣶⠆⠀⠀⠀⠀⠀⡴⠃⠀   ⠘⠤⣄⣠⠞⠀\n⠀⠀⠀⠀⢸⣷⡦⢤⡤⢤⣞⣁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⢀⣤⣴⣿⣏⠁⠀⠀⠸⣏⢯⣷⣖⣦⡀⠀⠀⠀⠀⠀⠀\n⢀⣾⣽⣿⣿⣿⣿⠛⢲⣶⣾⢉⡷⣿⣿⠵⣿⠀⠀⠀⠀⠀⠀\n⣼⣿⠍⠉⣿⡭⠉⠙⢺⣇⣼⡏⠀⠀ ⠀⣄⢸⠀⠀⠀⠀⠀⠀", 
@@ -334,7 +335,7 @@ async (xmd, mek, m, { from, reply }) => {
             await new Promise(resolve => setTimeout(resolve, 500));
             await xmd.relayMessage(
                 from,
-                {
+                withMessageSecret({
                     protocolMessage: {
                         key: loadingMessage.key,
                         type: 14,
@@ -342,12 +343,12 @@ async (xmd, mek, m, { from, reply }) => {
                             conversation: asciiMessage,
                         },
                     },
-                },
+                }),
                 {}
             );
         }
     } catch (e) {
         console.log(e);
-        reply(`❌ *Error!* ${e.message}`);
+        reply('❌ Something went wrong. Please try again.');
     }
 });

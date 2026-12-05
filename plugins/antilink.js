@@ -65,15 +65,22 @@ function boldSerif(str) {
         .join('');
 }
 
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// 2026-12-05 sweep: the old ❖-frame girlMessage was converted
+// to the menu house style, same (title, value, status) shape.
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function _tt(title) {
+    return String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+}
+function xmdPanel(title, lines) {
+    return `${XMD_BANNER}\n┌──── *${_tt(title)}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
 function girlMessage(title, value, status) {
-    return `
-┌─── ❖ *${boldSerif(title)}* ❖ ───┐
-│ 📋 ${value}
-│ ${status}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+    return xmdPanel(title, [`│ ◦ 📋 ${value}`, `│ ◦ ${status}`]);
 }
 
 // ============================================
@@ -187,15 +194,13 @@ async (xmd, mek, m, { from, body, sender, isGroup, isAdmins, isBotAdmins, reply,
         }
 
         await xmd.sendMessage(from, {
-            text: `┌─── ❖ *⚠️ 𝐋𝐈𝐍𝐊 𝐃𝐄𝐓𝐄𝐂𝐓𝐄𝐃* ❖ ───┐
-│ 👤 @${senderJid.split('@')[0]}
-│ 🔗 Links are not allowed!
-│ 🗑️ Message deleted
-│ ${warningText}
-│ 💡 Please avoid sending links
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
+            text: xmdPanel('LINK DETECTED', [
+                `│ ◦ 👤 @${senderJid.split('@')[0]}`,
+                '│ ◦ 🔗 Links are not allowed!',
+                '│ ◦ 🗑️ Message deleted',
+                `│ ◦ ${warningText}`,
+                '│ ◦ 💡 Please avoid sending links'
+            ]),
             mentions: [senderJid]
         });
 
@@ -242,12 +247,10 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender
         if (antilinkWarnings.has(warnKey)) {
             antilinkWarnings.delete(warnKey);
             await xmd.sendMessage(from, {
-                text: `┌─── ❖ *🔄 𝐖𝐀𝐑𝐍𝐈𝐍𝐆𝐒 𝐑𝐄𝐒𝐄𝐓* ❖ ───┐
-│ 👤 @${targetUser.split('@')[0]}
-│ ✅ Warnings cleared
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`,
+                text: xmdPanel('WARNINGS RESET', [
+                    `│ ◦ 👤 @${targetUser.split('@')[0]}`,
+                    '│ ◦ ✅ *Warnings:* Cleared'
+                ]),
                 mentions: [targetUser]
             });
         } else {
@@ -259,7 +262,7 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator, sender
 
     } catch (error) {
         console.error("Reset Warnings Error:", error);
-        reply(`Error: ${error.message}`);
+        reply(girlMessage('ERROR', 'Something went wrong. Please try again.', '❌'));
     }
 });
 
@@ -287,18 +290,16 @@ async (xmd, mek, m, { from, reply, isGroup, isAdmins, isOwner, isCreator }) => {
             if (key.startsWith(from + ':')) warnCount++;
         }
 
-        reply(`┌─── ❖ *𝐀𝐍𝐓𝐈-𝐋𝐈𝐍𝐊 𝐒𝐓𝐀𝐓𝐔𝐒* ❖ ───┐
-│ ${status}
-│ ⚠️ *Active Warnings:* ${warnCount}
-│ 🔗 *Links:* Blocked & Deleted
-│ 🚫 *Remove:* DISABLED (Only Warnings)
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`);
+        reply(xmdPanel('ANTI-LINK STATUS', [
+            `│ ◦ ${status}`,
+            `│ ◦ ⚠️ *Active Warnings:* ${warnCount}`,
+            '│ ◦ 🔗 *Links:* Blocked & Deleted',
+            '│ ◦ 🚫 *Remove:* DISABLED (Only Warnings)'
+        ]));
 
     } catch (error) {
         console.error("Anti-Link Status Error:", error);
-        reply(`Error: ${error.message}`);
+        reply(girlMessage('ERROR', 'Something went wrong. Please try again.', '❌'));
     }
 });
 

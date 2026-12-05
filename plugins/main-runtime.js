@@ -14,6 +14,17 @@ const moment = require('moment-timezone');
 const config = require('../config');
 
 // ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+
+// ============================================
 // 📌 HELPERS
 // ============================================
 function formatUptime(seconds) {
@@ -66,23 +77,19 @@ xmd({
         const greeting = getGreeting();
 
         // ── Build Text ─────────────────────────────────────────
-        const text = `
-┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
-│ 👤 *User:* ${pushName}
-│ 👑 *Owner:* ${ownerName}
-│ ⏰ *Time:* ${pakTime}
-│ 📅 *Date:* ${pakDate}
-│ ⏳ *Uptime:* ${uptime}
-│ 📊 *Commands:* ${totalCommands}
-│ 💾 *Memory:* ${memory} MB
-│ 🔧 *Prefix:* ${prefix}
-│ 🌟 ${greeting}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
+        const text = `${xmdBox('RUNTIME', [
+            `│ ◦ 👤 *User:* ${pushName}`,
+            `│ ◦ 👑 *Owner:* ${ownerName}`,
+            `│ ◦ ⏰ *Time:* ${pakTime}`,
+            `│ ◦ 📅 *Date:* ${pakDate}`,
+            `│ ◦ ⏳ *Uptime:* ${uptime}`,
+            `│ ◦ 📊 *Commands:* ${totalCommands}`,
+            `│ ◦ 💾 *Memory:* ${memory} MB`,
+            `│ ◦ 🔧 *Prefix:* ${prefix}`,
+            `│ ◦ 🌟 ${greeting}`
+        ])}
 
- *Tap a button below for quick actions*
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-        `.trim();
+ *Tap a button below for quick actions*`;
 
         // ── Context Info ───────────────────────────────────────
         const contextInfo = {
@@ -233,18 +240,15 @@ xmd({
             const pakTime = moment().tz('Asia/Karachi').format('hh:mm:ss A');
             const botName = config.BOT_NAME || "AHMED XMD ";
             
-            const fallbackText = `
-┌─── ❖ *𝐀𝐇𝐌𝐄𝐃 𝐗𝐌𝐃* ❖ ───┐
-│ ⏳ *Uptime:* ${uptime}
-│ 🕰️ *Time:* ${pakTime}
-│ 📊 *Commands:* ${commands ? commands.length : 0}
-│ 📌 *Prefix:* ${config.PREFIX || '.'}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+            const fallbackText = xmdBox('RUNTIME', [
+                `│ ◦ ⏳ *Uptime:* ${uptime}`,
+                `│ ◦ 🕰️ *Time:* ${pakTime}`,
+                `│ ◦ 📊 *Commands:* ${commands ? commands.length : 0}`,
+                `│ ◦ 📌 *Prefix:* ${config.PREFIX || '.'}`
+            ]);
             await reply(fallbackText);
         } catch (fallbackError) {
-            await reply(`🕐 Error loading runtime: ${error.message}`);
+            await reply(`🕐 Could not load the bot status right now. Please try again.`);
         }
     }
 });

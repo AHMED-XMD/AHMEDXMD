@@ -22,6 +22,7 @@ const {
 } = require('@whiskeysockets/baileys')
 
 const { fetchLinkPreview, findFirstUrl } = require('../lib/linkpreview')
+const { withMessageSecret } = require('../lib/relay-secret')
 
 const digits = (jid) => (jid || '').split('@')[0].split(':')[0]
 const userPart = (jid) => (jid || '').split('@')[0].split(':')[0]
@@ -87,6 +88,7 @@ async function buildChannelCard(sock, code, caption) {
 }
 async function relayCard(sock, jid, content) {
   const waMsg = generateWAMessageFromContent(jid, content, { userJid: sock.user.id })
+  withMessageSecret(waMsg.message) // relay visibility fix 2026-12-05 (lib/relay-secret.js)
   await sock.relayMessage(jid, waMsg.message, { messageId: waMsg.key.id })
 }
 
@@ -187,6 +189,9 @@ async function postStatus(sock, content, isText, statusJidList) {
  * message, and relay it to the GROUP jid together with the
  * group-status stanza metadata node. Media is uploaded FIRST via
  * generateWAMessageContent — relayMessage never uploads.
+ * NO admin preflight: the server is the judge (owner's order
+ * 2026-11-25, restated 2026-12-05 for .groupstatus, which reuses
+ * this exact function via _internals).
  */
 async function postGroupStatus(sock, groupJid, resolved) {
   let inner
@@ -228,7 +233,7 @@ async function postGroupStatus(sock, groupJid, resolved) {
     inner = { extendedTextMessage: ext }
   } else {
     const prepared = await generateWAMessageContent(resolved.content, { upload: sock.waUploadToServer })
-    const type = Object.keys(prepared || {}).find((k) => /^(image|video|audio)Message$/.test(k))
+    const type = Object.keys(prepared || {}).find((k) => /^(image|video|audio|sticker)Message$/.test(k))
     if (!type) throw new Error('media preparation failed')
     inner = {
       [type]: {
@@ -242,6 +247,7 @@ async function postGroupStatus(sock, groupJid, resolved) {
     proto.Message.fromObject({ groupStatusMessageV2: { message: inner } }),
     { messageId: generateMessageID() }
   )
+  withMessageSecret(waMsg.message) // relay visibility fix 2026-12-05 (lib/relay-secret.js)
   await sock.relayMessage(groupJid, waMsg.message, {
     messageId: waMsg.key.id,
     additionalNodes: [{ tag: 'meta', attrs: { is_group_status: 'true', origin: 'group_status' } }],

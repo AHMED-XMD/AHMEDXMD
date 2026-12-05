@@ -25,17 +25,22 @@ function boldSerif(str) {
     });
 }
 
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// 2026-12-05 sweep: girlBox converted in place to the menu
+// house style (same name + (title, rows) signature).
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function _tt(title) {
+    return String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+}
 function girlBox(title, rows) {
-    const body = rows.map(([emoji, label, value]) => 
-        `│ ${emoji} *${label}:* ${value || ''}`
+    const body = rows.map(([emoji, label, value]) =>
+        `│ ◦ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-┌─── ❖ *${boldSerif(title)}* ❖ ───┐
-${body}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+    return `${XMD_BANNER}\n┌──── *${_tt(title)}* ────┐\n${body}\n└──────────────┘\n${XMD_FOOTER}`;
 }
 
 // ============================================
@@ -105,7 +110,7 @@ xmd({
 
     } catch (error) {
         console.error('Sticker conversion error:', error);
-        reply(`Failed to convert sticker: ${error.message}`);
+        reply('❌ Failed to convert that sticker. Please try again.');
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -190,7 +195,7 @@ xmd({
 
     } catch (error) {
         console.error('MP3 Error:', error);
-        reply(`Failed to convert audio: ${error.message}`);
+        reply('❌ Failed to convert that audio. Please try again.');
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });
@@ -276,7 +281,7 @@ xmd({
 
     } catch (error) {
         console.error('PTT Error:', error);
-        reply(`Failed to create voice message: ${error.message}`);
+        reply('❌ Failed to create the voice message. Please try again.');
         await xmd.sendMessage(from, { react: { text: '❌', key: mek.key } });
     }
 });

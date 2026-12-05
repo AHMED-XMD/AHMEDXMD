@@ -12,6 +12,17 @@ const axios = require('axios');
 const { xmd } = require('../xmd');
 const { fakevCard } = require('../lib/fakevCard');
 
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function xmdBox(title, lines) {
+    const t = String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+    return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+
 // API Base URL
 // Lyrics source: LRCLIB (free, no key) — the old discardapi provider is
 // dead (503 Service Suspended, verified 2026-11-26).
@@ -38,23 +49,14 @@ async (xmd, mek, m, { from, reply, text }) => {
     try {
         // Check if song name provided
         if (!text) {
-            const helpMsg = `
-┌─── ❖ *𝐋𝐘𝐑𝐈𝐂𝐒 𝐅𝐈𝐍𝐃𝐄𝐑* ❖ ───┐
-│ 🎵 Find song lyrics
-│ 👤 Artist & Image included
-│ Fast & Accurate
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-*Usage:*
-• \`.lyrics song name\`
-
-📌 *Example:*
-• \`.lyrics Blinding Lights\`
-• \`.lyrics Pasoori\`
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-            `;
-            return reply(helpMsg);
+            return reply(xmdBox('LYRICS FINDER', [
+                `│ ◦ 🎵 Find song lyrics`,
+                `│ ◦ 👤 Artist included`,
+                `│ ◦ ⚡ Fast & accurate`,
+                `│`,
+                `│ ◦ *Usage:* .lyrics <song name>`,
+                `│ ◦ *Example:* .lyrics Blinding Lights`
+            ]));
         }
 
         // Send processing reaction
@@ -68,24 +70,21 @@ async (xmd, mek, m, { from, reply, text }) => {
             return reply(`Sorry, I couldn't find any lyrics for "${text}".`);
         }
 
-        const { artist, lyrics, image, title, url } = messageData;
+        const { artist, lyrics, image, title } = messageData;
 
         // ✅ STEP 2: Clean and format lyrics
         const maxChars = 4000;
-        const lyricsOutput = lyrics.length > maxChars 
-            ? `${lyrics.slice(0, maxChars - 3)}...` 
+        const lyricsOutput = lyrics.length > maxChars
+            ? `${lyrics.slice(0, maxChars - 3)}...`
             : lyrics;
 
-        // ✅ STEP 3: Create GIRL STYLE caption with details
-        const caption = `
-┌─── ❖ *${title || 'Unknown Song'}* ❖ ───┐
-│ 👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}
-│ 🔗 *URL:* ${url || 'N/A'}
-│ ${lyricsOutput}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-        `.trim();
+        // ✅ STEP 3: Create the house-style caption with details
+        const lyricLines = lyricsOutput.split('\n').map((l) => `│ ${l}`.replace(/\s+$/, ''));
+        const caption = xmdBox(title || 'Unknown Song', [
+            `│ ◦ 👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}`,
+            `│`,
+            ...lyricLines
+        ]);
 
         // ✅ STEP 4: Send with image if available
         if (image) {
@@ -137,7 +136,10 @@ xmd({
 async (xmd, mek, m, { from, reply, text }) => {
     try {
         if (!text) {
-            return reply(`Please provide a song name!\nExample: .lyricsshort Pasoori`);
+            return reply(xmdBox('QUICK LYRICS', [
+                '│ ◦ 📌 *Usage:* .lyricsshort <song name>',
+                '│ ◦ 📌 *Example:* .lyricsshort Pasoori'
+            ]));
         }
 
         await xmd.sendMessage(from, {
@@ -146,24 +148,22 @@ async (xmd, mek, m, { from, reply, text }) => {
 
         const messageData = await fetchLyrics(text);
         if (!messageData?.lyrics) {
-            return reply(`No lyrics found for "${text}".`);
+            return reply(`Sorry, I couldn't find any lyrics for "${text}".`);
         }
 
         const { artist, lyrics, image, title } = messageData;
 
         const maxChars = 2000;
-        const lyricsOutput = lyrics.length > maxChars 
-            ? `${lyrics.slice(0, maxChars - 3)}...` 
+        const lyricsOutput = lyrics.length > maxChars
+            ? `${lyrics.slice(0, maxChars - 3)}...`
             : lyrics;
 
-        const caption = `
-*${title || 'Unknown Song'}*
-👩‍🎤 ${artist || 'Unknown Artist'}
-
-📝 ${lyricsOutput}
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-        `.trim();
+        const lyricLines = lyricsOutput.split('\n').map((l) => `│ ${l}`.replace(/\s+$/, ''));
+        const caption = xmdBox(title || 'Unknown Song', [
+            `│ ◦ 👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}`,
+            '│',
+            ...lyricLines
+        ]);
 
         if (image) {
             await xmd.sendMessage(from, {
@@ -182,7 +182,7 @@ async (xmd, mek, m, { from, reply, text }) => {
 
     } catch (err) {
         console.error('Quick Lyrics Error:', err);
-        reply(`Error: ${err.message || 'Unknown'}`);
+        reply('❌ Something went wrong while fetching the lyrics. Please try again.');
     }
 });
 
@@ -200,7 +200,10 @@ xmd({
 async (xmd, mek, m, { from, reply, text }) => {
     try {
         if (!text) {
-            return reply(`Please provide a song name!\nExample: .lyricsdoc Pasoori`);
+            return reply(xmdBox('LYRICS DOC', [
+                '│ ◦ 📌 *Usage:* .lyricsdoc <song name>',
+                '│ ◦ 📌 *Example:* .lyricsdoc Pasoori'
+            ]));
         }
 
         await xmd.sendMessage(from, {
@@ -209,7 +212,7 @@ async (xmd, mek, m, { from, reply, text }) => {
 
         const messageData = await fetchLyrics(text);
         if (!messageData?.lyrics) {
-            return reply(`No lyrics found for "${text}".`);
+            return reply(`Sorry, I couldn't find any lyrics for "${text}".`);
         }
 
         const { artist, lyrics, title } = messageData;
@@ -229,16 +232,11 @@ ${lyrics}
 👑 Developer: AHMED X
         `.trim();
 
-        const caption = `
-┌─── ❖ *𝐋𝐘𝐑𝐈𝐂𝐒 𝐒𝐀𝐕𝐄𝐃* ❖ ───┐
-│ 🎵 ${title || 'Unknown Song'}
-│ 👩‍🎤 ${artist || 'Unknown Artist'}
-│ 📄 Saved as document
-│ 👑 By AHMED XMD
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-        `;
+        const caption = xmdBox('LYRICS SAVED', [
+            `│ ◦ 🎵 *Song:* ${title || 'Unknown Song'}`,
+            `│ ◦ 👩‍🎤 *Artist:* ${artist || 'Unknown Artist'}`,
+            '│ ◦ 📄 *Saved as:* Document'
+        ]);
 
         await xmd.sendMessage(from, {
             document: Buffer.from(docContent, 'utf-8'),
@@ -253,6 +251,6 @@ ${lyrics}
 
     } catch (err) {
         console.error('Lyrics Doc Error:', err);
-        reply(`Error: ${err.message || 'Unknown'}`);
+        reply('❌ Something went wrong while saving the lyrics. Please try again.');
     }
 });

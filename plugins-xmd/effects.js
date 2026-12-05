@@ -5,7 +5,7 @@
  *
  * Levanter's effect commands call third-party effect APIs. The ones
  * here are implemented LOCALLY with sharp (no API, no key): sketch,
- * pencil, cartoon, wanted, dark, color, enhance, bokeh. The
+ * pencil, cartoon, wanted, dark, color, bokeh. The
  * character/face-API effects (skull, zombie, demon, bloody, horned,
  * kiss, makeup, look, gandm, zushi, yami, ope) have no keyless local
  * equivalent and are deliberately NOT faked.
@@ -181,7 +181,9 @@ module.exports = {
     effectCommand('wanted', 'WANTED poster (reply to an image) — .wanted [name]', fxWanted, true),
     effectCommand('dark', 'dark effect (reply to an image)', fxDark),
     effectCommand('color', 'color pop effect (reply to an image)', fxColor),
-    effectCommand('enhance', 'enhance a photo (reply to an image)', fxEnhance),
+    // .enhance moved to plugins-xmd/remini.js on 2026-12-06 (owner
+    // order): it is now the alias of the real AI HD .remini handler,
+    // not this local sharp pass. fxEnhance stays in _internals only.
     effectCommand('bokeh', 'bokeh effect — blurred background, sharp subject (reply to an image)', fxBokeh),
   ],
 }

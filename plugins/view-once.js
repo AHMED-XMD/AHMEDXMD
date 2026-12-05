@@ -12,14 +12,17 @@ const { xmd } = require('../xmd');
 const config = require('../settings');
 
 // ============================================
-// 🎀 GIRL THEME KEYWORDS
+// KEYWORDS — MOVED TO OUR ENGINE (owner order 2026-12-05)
+// The trigger-word system no longer lives in this file: words
+// are per-number settings on AHMED XMD's own engine
+// (.addkeyword/.removekeyword/.vvkeywords in
+// plugins-xmd/vvkeywords.js, trigger in lib/xmd-features.js
+// vvKeywordTry, opener = the shared proto-based .vv). The old
+// in-RAM word list, the on-body keyword hook and the three
+// keyword command registrations that were here are REMOVED, so
+// the broken quoted-copy opener below can never again fire on a
+// keyword reply and leak "Unsupported media type!" into a chat.
 // ============================================
-const positiveKeywords = [
-  "✨", "🎀", "💕", "💝", "🌺", "🦋", "💗",
-  "nice", "good", "cute", "beautiful", "gorgeous", "lovely",
-  "wow", "super", "amazing", "queen", "princess", "😍", "🥰",
-  "🌝", "🥵", "💋", "👍", "🌚", "😩"
-];
 
 // ============================================
 // 🔥 VIEW ONCE HANDLER (FULLY FIXED)
@@ -206,50 +209,9 @@ function formatBytes(bytes) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-// ============================================
-// AUTO VIEW ONCE (Without Prefix)
-// ============================================
-xmd({
-  'on': "body"
-}, async (client, mek, m, {
-  from,
-  body,
-  isOwner,
-  isCreator,
-  reply,
-  sender,
-  isReply,
-  quoted,
-  quotedMessage,
-  repliedType
-}) => {
-  try {
-    if (!isOwner && !isCreator) return;
-
-    // AHMED-XMD fix 2026-12-04: an empty body must never match a
-    // keyword, and a command (raw body starting with the '.' prefix)
-    // must never trigger this keyword handler — bare owner commands
-    // like ".ping" used to match an empty-string keyword here and
-    // send the "Please reply to a view once..." text.
-    const rawBody = body?.trim() || '';
-    if (!rawBody) return;
-    if (rawBody.startsWith('.')) return;
-
-    const messageText = rawBody.toLowerCase();
-    const hasExactKeywordOnly = positiveKeywords.some(keyword => 
-      messageText === keyword.toLowerCase()
-    );
-    
-    if (!hasExactKeywordOnly) return;
-
-    await handleViewOnce(client, mek, m, { 
-        from, reply, quoted, isReply, repliedType, sender 
-    });
-
-  } catch (error) {
-    console.error("View Once Auto Error:", error);
-  }
-});
+// (The old on-body keyword hook that fired the quoted-copy
+// opener on keyword replies was here — removed 2026-12-05, see
+// the KEYWORDS note at the top of this file.)
 
 // ============================================
 // 👑 VV COMMAND
@@ -342,131 +304,10 @@ xmd({
 });
 
 // ============================================
-// 👑 VV KEYWORDS LIST
+// 👑 VV KEYWORDS / ADD / REMOVE — REMOVED (2026-12-05)
+// These three commands now live on our own engine in
+// plugins-xmd/vvkeywords.js (see the KEYWORDS note at the top
+// of this file). Nothing in this file registers them anymore.
 // ============================================
-xmd({
-  pattern: "vvkeywords",
-  alias: ["vvlist", "viewkeywords"],
-  react: "📋",
-  desc: "Show view once keywords (Owner Only)",
-  category: "owner",
-  filename: __filename
-}, async (xmd, mek, m, {
-  from,
-  isOwner,
-  isCreator,
-  reply
-}) => {
-  try {
-    if (!isOwner && !isCreator) {
-      return reply(`🔒 This command is for the bot owner only.`);
-    }
-
-    const keywordsList = positiveKeywords.join(', ');
-
-    const msg = `┌─── ❖ *𝐕𝐈𝐄𝐖 𝐎𝐍𝐂𝐄 𝐊𝐄𝐘𝐖𝐎𝐑𝐃𝐒* ❖ ───┐
-│ 📋 *Total:* ${positiveKeywords.length} keywords
-│ ${keywordsList}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-📌 Usage:
-• Reply to view once with keyword
-• .vv (reply to view once)
-• .vv2 (send to DM)
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
-
-    reply(msg);
-
-  } catch (error) {
-    console.error("VV Keywords Error:", error);
-    reply(`Error: ${error.message}`);
-  }
-});
-
-// ============================================
-// ADD KEYWORD
-// ============================================
-xmd({
-  pattern: "addkeyword",
-  alias: ["addvv", "newkeyword"],
-  react: "➕",
-  desc: "Add new view once keyword (Owner Only)",
-  category: "owner",
-  filename: __filename
-}, async (xmd, mek, m, {
-  from,
-  isOwner,
-  isCreator,
-  reply,
-  text
-}) => {
-  try {
-    if (!isOwner && !isCreator) {
-      return reply(`🔒 This command is for the bot owner only.`);
-    }
-
-    if (!text) {
-      return reply(`Please provide a keyword to add!\nExample: .addkeyword beautiful`);
-    }
-
-    const newKeyword = text.trim().toLowerCase();
-    
-    if (positiveKeywords.includes(newKeyword)) {
-      return reply(`Keyword "${newKeyword}" already exists!`);
-    }
-
-    positiveKeywords.push(newKeyword);
-    
-    reply(`✅ "${newKeyword}" added! Total: ${positiveKeywords.length} keywords`);
-
-  } catch (error) {
-    console.error("Add Keyword Error:", error);
-    reply(`Error: ${error.message}`);
-  }
-});
-
-// ============================================
-// 🎀 REMOVE KEYWORD
-// ============================================
-xmd({
-  pattern: "removekeyword",
-  alias: ["removevv", "delvv", "deletekeyword"],
-  react: "➖",
-  desc: "Remove view once keyword (Owner Only)",
-  category: "owner",
-  filename: __filename
-}, async (xmd, mek, m, {
-  from,
-  isOwner,
-  isCreator,
-  reply,
-  text
-}) => {
-  try {
-    if (!isOwner && !isCreator) {
-      return reply(`🔒 This command is for the bot owner only.`);
-    }
-
-    if (!text) {
-      return reply(`Please provide a keyword to remove!\nExample: .removekeyword beautiful`);
-    }
-
-    const keywordToRemove = text.trim().toLowerCase();
-    const index = positiveKeywords.indexOf(keywordToRemove);
-    
-    if (index === -1) {
-      return reply(`Keyword "${keywordToRemove}" not found!`);
-    }
-
-    positiveKeywords.splice(index, 1);
-    
-    reply(`❌ "${keywordToRemove}" removed! Total: ${positiveKeywords.length} keywords`);
-
-  } catch (error) {
-    console.error("Remove Keyword Error:", error);
-    reply(`Error: ${error.message}`);
-  }
-});
 
 console.log('AHMED XMD - View Once plugin loaded!');

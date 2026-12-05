@@ -11,6 +11,66 @@
 let MENU_BANNER = null
 try { MENU_BANNER = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'start-banner.jpg')) } catch (e) {}
 
+// Menu audios (owner order 2026-12-05): clips in assets/menu-audio/
+// (audio extracted from the 12 Instagram reels he picked). After every
+// .menu, ONE clip goes out as an audio message — picked at random,
+// never the same one twice in a row for a number. Only the file list
+// is scanned at load; each clip is read + sanity-checked at send time,
+// so a missing/corrupt file is skipped silently and the menu itself
+// can never fail because of this.
+const MENU_AUDIO_FILES = (() => {
+  try {
+    const fs = require('fs')
+    const dir = require('path').join(__dirname, '..', 'assets', 'menu-audio')
+    return fs
+      .readdirSync(dir)
+      .filter((n) => /\.mp3$/i.test(n))
+      .sort((a, b) => parseInt(a, 10) - parseInt(b, 10))
+      .map((n) => require('path').join(dir, n))
+  } catch (e) {
+    return []
+  }
+})()
+// Last clip index sent per bot number — RAM only, bounded.
+const menuAudioLast = new Map()
+async function sendMenuAudio(sock, ctx, quotedMsg) {
+  try {
+    const total = MENU_AUDIO_FILES.length
+    if (!total) return
+    const key = String((sock && sock.user && sock.user.id) || 'default').split(/[:@]/)[0]
+    const last = menuAudioLast.has(key) ? menuAudioLast.get(key) : -1
+    let start = Math.floor(Math.random() * total)
+    if (total > 1 && start === last) start = (start + 1) % total
+    for (let k = 0; k < total; k++) {
+      const idx = (start + k) % total
+      if (total > 1 && idx === last) continue
+      let buf = null
+      try { buf = require('fs').readFileSync(MENU_AUDIO_FILES[idx]) } catch (e) {}
+      // Sanity: real MP3 (ID3 tag or frame sync), sane size.
+      const looksMp3 =
+        buf &&
+        buf.length > 10000 &&
+        ((buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) ||
+          (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0))
+      if (!looksMp3) continue
+      // Owner order 2026-12-05 (23:53 correction): the audio rides
+      // AS A REPLY to the USER's .menu command message — the caller
+      // passes that original message (ctx msg); if it is unavailable,
+      // send the audio plain (quoting must never cost the audio or
+      // the menu).
+      const opts = quotedMsg && quotedMsg.key ? { quoted: quotedMsg } : undefined
+      const sent = await sock
+        .sendMessage(ctx.jid, { audio: buf, mimetype: 'audio/mpeg', fileName: 'AHMED XMD Menu.mp3' }, opts)
+        .catch(() => null)
+      if (sent) {
+        if (menuAudioLast.size > 200) menuAudioLast.clear()
+        menuAudioLast.set(key, idx)
+      }
+      return
+    }
+  } catch (e) {}
+}
+
 const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic', 'privacy', 'nsfw']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
@@ -53,7 +113,7 @@ const MENU_CATEGORY_OVERRIDES = {
   pay: 'system', payall: 'system', setpp: 'system',
   setprefix: 'system',
   addkeyword: 'settings', afk: 'settings', alwaysonline: 'settings',
-  autojoin: 'settings',
+  autojoin: 'settings', stickerreact: 'fun', setcover: 'profile',
   astatus: 'settings', autoreact: 'settings', autorecording: 'settings',
   autoseen: 'settings', autostatus: 'settings', autotyping: 'settings',
   call: 'settings', heartreact: 'settings',
@@ -83,7 +143,7 @@ const MENU_CATEGORY_OVERRIDES = {
   // fun splits
   quiz: 'games', slot: 'games', ttt: 'games',
   bokeh: 'image', cartoon: 'image', color: 'image', dark: 'image',
-  enhance: 'image', pencil: 'image', sketch: 'image', wanted: 'image',
+  enhance: 'image', remini: 'image', pencil: 'image', sketch: 'image', wanted: 'image',
   // channel / reactions
   angry: 'reactions', confused: 'reactions', happy: 'reactions',
   heart: 'reactions', hot: 'reactions', moon: 'reactions', nikal: 'reactions',
@@ -232,7 +292,7 @@ function buildMenu(ctx, onlyCat) {
 // one image message whose caption is the menu. WhatsApp cuts image
 // captions at ~1,000 chars, so the caption carries the system info and
 // the category index with real counts; the full command list is one
-// command away (.allmenu, plain text).
+// command away (.list, plain text).
 function buildMenuCaption(ctx) {
   const list = menuList(ctx)
   const s = ctx.session.settings
@@ -274,7 +334,7 @@ function buildMenuCaption(ctx) {
     ...catRows,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
-    `_Type ${prefix}menu <section> — e.g. ${prefix}menu download — for one section, or ${prefix}allmenu for everything._`,
+    `_Type ${prefix}menu <section> — e.g. ${prefix}menu download — for one section, or ${prefix}list for the full guide._`,
     '',
     '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
   ].join('\n')
@@ -321,11 +381,18 @@ function buildList(ctx) {
 
 // Levanter-style: .menu <section> shows ONLY that section.
 const SECTION_ALIASES = { botsettings: 'settings', audioeffects: 'audio', videotools: 'video', groupadmins: 'groupadmin' }
-function menuSectionArg(args) {
+function menuSectionArg(args, ctx) {
   const want = String(args || '').trim().toLowerCase().replace(/\s+/g, '')
   if (!want) return null
   const key = SECTION_ALIASES[want] || want
-  return CATEGORY_ORDER.includes(key) ? key : null
+  if (CATEGORY_ORDER.includes(key) || CATEGORY_TITLES[key]) return key
+  // Sections that exist only through the overrides (e.g. profile) sit
+  // outside both lists — accept any section the menu actually shows,
+  // so a .menus card button for it lands on its own list too.
+  try {
+    if (ctx && menuList(ctx).some((r) => r.type === key)) return key
+  } catch (e) {}
+  return null
 }
 
 function fmtDur(totalSec) {
@@ -349,8 +416,12 @@ module.exports = {
       desc: 'show this menu',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
-        const onlyCat = menuSectionArg(args)
-        if (onlyCat) return ctx.reply(buildMenu(ctx, onlyCat))
+        const onlyCat = menuSectionArg(args, ctx)
+        if (onlyCat) {
+          await ctx.reply(buildMenu(ctx, onlyCat)).catch(() => null)
+          await sendMenuAudio(sock, ctx, msg)
+          return
+        }
         // Owner order 2026-11-26 (evening): ONE message — the DP
         // image with the FULL command list inside it as the caption.
         if (MENU_BANNER) {
@@ -361,19 +432,17 @@ module.exports = {
               { quoted: msg }
             )
             .catch(() => null)
-          if (sent) return
+          if (sent) {
+            // Owner order 2026-12-05: a rotating reel audio rides
+            // at the end of every menu — as a reply to the USER's
+            // .menu command message (owner correction 2026-12-05
+            // 23:53: quote his command, not the bot's menu message).
+            await sendMenuAudio(sock, ctx, msg)
+            return
+          }
         }
-        await ctx.reply(buildMenu(ctx))
-      },
-    },
-    {
-      pattern: 'allmenu',
-      aliases: ['fullmenu', 'allcmds'],
-      fromMe: false,
-      desc: 'full command list as text',
-      type: 'general',
-      handler: async (sock, msg, args, ctx) => {
-        await ctx.reply(buildMenu(ctx, menuSectionArg(args) || undefined))
+        await ctx.reply(buildMenu(ctx)).catch(() => null)
+        await sendMenuAudio(sock, ctx, msg)
       },
     },
     {
@@ -616,3 +685,11 @@ function getCatalog() {
 }
 
 module.exports.getCatalog = getCatalog
+
+// Shared menu styling kit for plugins that render menu data in other
+// shapes (the .menus cards): the same banner image .menu sends and
+// the same title/name typography, so the shapes can never drift.
+module.exports.menuKit = { boldSerif, boldSans, smallCaps, getBanner: () => MENU_BANNER }
+module.exports.sendMenuAudio = sendMenuAudio
+module.exports.menuAudioFiles = MENU_AUDIO_FILES
+module.exports.menuSectionArg = menuSectionArg

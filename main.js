@@ -41,6 +41,7 @@ const {
 // ========== SETTINGS.JS SE FETCH ==========
 const config = require('./settings');
 const { sms } = require('./lib/msg');
+const { withMessageSecret } = require('./lib/relay-secret');
 const events = require('./xmd');
 const QRCode = require('qrcode');
 
@@ -401,15 +402,73 @@ function flushBoundedCaches() {
     try { lidPnCache.clear(); } catch (e) {}
     try { lidPnNegative.clear(); } catch (e) {}
 }
+// Dispatch dedup (owner report 2026-12-05: "kabhi kabhi bot 1
+// command 2 dafa kar deta hai, 2/2 reply atay hain"). The SAME
+// message can reach the dispatch pipeline through more than one
+// path: a live 'notify' upsert AND the post-connect 'append'
+// catch-up (the append gate re-feeds fresh appends as 'notify'),
+// Baileys' decrypt-retry re-emission as 'append', or overlapping
+// event-buffer batches around a reconnect. There was NO dedup by
+// message ID anywhere in handleUpsert, so a duplicated delivery
+// dispatched the command twice and sent two identical replies.
+// dispatchOnce() is consulted at the top of the dispatch path —
+// every route into dispatch funnels through it (direct 'notify',
+// the append gate's re-feed, the batch fan-out) — and a message
+// ID dispatches at most once. Bounded per the lightweight rule:
+// LRU cap 2000, 10-minute TTL (real duplicates land within the
+// 120s append window or seconds of event-buffer replay).
+const dispatchSeen = makeBoundedCache(2000, 10 * 60 * 1000);
+function dispatchOnce(key) {
+    // Unidentifiable messages (no id / no chat) can't be deduped —
+    // let them flow rather than risk dropping a real command.
+    if (!key || !key.id || !key.remoteJid) return true;
+    const k = key.remoteJid + '|' + (key.fromMe ? '1' : '0') + '|' + key.id;
+    if (dispatchSeen.get(k)) return false;
+    dispatchSeen.set(k, 1);
+    return true;
+}
+// Command-head parser — the single source for the dispatch block
+// in handleUpsert. Returns { isCmd, pfxUsed, cmdName, args }.
+// DUAL MODE (owner order 2026-12-05): when a session's prefix is
+// null ('' — set with ".setprefix null"), commands work BOTH
+// ways, like the owner's previous bot: bare (ping) AND dotted
+// (.ping). pfxUsed is the prefix THIS message is parsed with —
+// in null mode a leading '.' selects the dot form, anything else
+// parses bare. For any real prefix pfxUsed === cmdPrefix and the
+// parsing is exactly the historical behaviour. Null-mode safety
+// is the same as prefixed parsing: the first token must be an
+// exact registered command name or nothing dispatches — unknown
+// first words stay silent ordinary chat, never a reply.
+function parseCommandHead(body, cmdPrefix) {
+    let pfxUsed = cmdPrefix;
+    if (cmdPrefix === "" && body.startsWith(".")) pfxUsed = ".";
+    const isCmd = cmdPrefix === "" ? !!body.trim() : body.startsWith(cmdPrefix);
+    const cmdName = body.slice(pfxUsed.length).trim().split(" ")[0].toLowerCase();
+    const rawParts = body.trim().split(/ +/);
+    const args = rawParts[0] === pfxUsed ? rawParts.slice(2) : rawParts.slice(1);
+    return { isCmd, pfxUsed, cmdName, args };
+}
+const _cgmMissLog = new Map(); // jid -> last MISS log time (PIPE diagnostics 2026-12-05)
 // Shared light socket options for every makeWASocket call.
-// getMessage returns ONLY the sent-proto/message cache hit, and
-// undefined on a miss — never an empty substitute.
+// getMessage returns ONLY a real sent proto (RAM cache hit, else
+// the persisted sent-proto store), and undefined on a miss —
+// never an empty substitute.
 // shouldSyncHistoryMessage is intentionally NOT set: the library
 // default/selective behaviour stays, so protocol-critical LID sync
 // still arrives. syncFullHistory stays false.
 function lightSocketOptions() {
     return {
-        enableRecentMessageCache: false,
+        // Retry fix (2026-12-05): this was false, which disabled
+        // Baileys' MessageRetryManager ENTIRELY — sent messages were
+        // never cached at send time, retry receipts had no first-line
+        // source and fell through to getMessage alone, and the
+        // retry-count / session-recreation logic was skipped. Users
+        // then saw "Waiting for this message" on messages whose
+        // retry could not be answered. The manager is strictly
+        // bounded (LRU 512, 5-min TTL), so it fits the lightweight
+        // rule. getMessage below remains the second line, now with
+        // a Postgres fallback for the post-restart window.
+        enableRecentMessageCache: true,
         generateHighQualityLinkPreview: false,
         keepAliveIntervalMs: 30000,
         connectTimeoutMs: 60000,
@@ -425,7 +484,44 @@ function lightSocketOptions() {
         getMessage: async (key) => {
             try {
                 const hit = key && key.id ? messageCache.get(key.id) : null;
-                return (hit && hit.message) || undefined;
+                if (hit && hit.message) return hit.message;
+                // Postgres fallback (2026-12-05): the RAM cache is
+                // wiped by every restart and capped at 150 entries
+                // shared by every number on the app, so a retry
+                // receipt arriving after a restart (or after busy
+                // traffic evicted the proto) used to miss and the
+                // peer stayed on "Waiting for this message". Sent
+                // protos are now persisted per number (bounded:
+                // newest 120, 3-day window — see saveSentProto in
+                // lib/dbsession.js); message IDs are unique, so the
+                // lookup is by id alone. A hit is backfilled into
+                // RAM. Still never an empty substitute: a true miss
+                // returns undefined, exactly as before.
+                if (key && key.id && isDbEnabled()) {
+                    const stored = await require('./lib/dbsession').getSentProto(key.id).catch(() => null);
+                    if (stored && stored.message) {
+                        try { messageCache.set(key.id, stored, 24 * 60 * 60 * 1000); } catch (e) {}
+                        return stored.message;
+                    }
+                }
+                return undefined;
+            } catch (e) { return undefined; }
+        },
+        // Dispatch-stall fix 2026-12-05: without this, Baileys issues
+        // its OWN group-metadata IQ inside relayMessage on every group
+        // send. Serve it the app cache instead — a miss returns
+        // undefined and Baileys falls back to its own fetch, unchanged.
+        cachedGroupMetadata: async (jid) => {
+            try {
+                const hit = groupMetaCache.get(jid);
+                if (!hit) {
+                    const now = Date.now();
+                    if (now - (_cgmMissLog.get(jid) || 0) > 60000) {
+                        _cgmMissLog.set(jid, now);
+                        console.log(`[PIPE] cachedGroupMetadata MISS ${String(jid).split('@')[0].slice(-8)} (Baileys send path will fetch itself)`);
+                    }
+                }
+                return hit || undefined;
             } catch (e) { return undefined; }
         },
     };
@@ -451,6 +547,9 @@ if (_memGuardTimer.unref) _memGuardTimer.unref();
 
 // ========== ACTIVE SESSIONS ==========
 const activeSockets = new Map();
+// MEM watch (2026-12-03, Ahmed's scale question): log process memory
+// every 5 min so the per-bot RAM cost is measured, not guessed.
+setInterval(() => { try { const m = process.memoryUsage(); console.log(`[MEM] rss=${Math.round(m.rss / 1048576)}MB heap=${Math.round(m.heapUsed / 1048576)}MB sockets=${activeSockets.size}`); } catch (e) {} }, 300000);
 const socketCreationTime = new Map();
 const processedMessages = new Set();
 
@@ -467,7 +566,7 @@ const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored 
 // parked and the site is told ONCE to tag the deploy session_expired.
 const reconnectFails = new Map();
 const reconnectTimers = new Map(); // number -> pending auto-reconnect timer (2026-12-02)
-const auth401Strikes = new Map(); // number -> ambiguous-401 strikes (2026-12-03, wipe only on confirmed logout)
+const auth401Strikes = new Map(); // number -> ambiguous-401 grace strikes (2026-12-03 grace fix)
 const expiredTagSent = new Set();
 async function notifySessionExpired(n) {
     if (!process.env.SITE_WEBHOOK_URL) return;
@@ -637,6 +736,27 @@ function cleanNumber(number) {
 // LID JID stays the reply/addressing identity everywhere else.
 const lidPnCache = new Map();
 const lidPnNegative = new Map();
+// Dispatch-stall fix (2026-12-05, investigation:
+// issue-vv-visibility-and-ping-unstick-2026-12-05.md, issue 2 cause #1):
+// pre-dispatch lookups (LID→PN, group metadata) await network/Postgres
+// with NO timeout, so one slow lookup parked a command for up to 60s
+// while .ping (fast lane, no lookups) answered instantly — users read
+// that as "ping unsticks the bot". Every such lookup now races a ~3s
+// budget and proceeds DEGRADED on timeout, and concurrent messages
+// share ONE in-flight lookup. The in-flight maps delete on settle, so
+// nothing grows unbounded.
+const RACE_TIMEOUT = Symbol('race-timeout');
+function raceTimeout(promise, ms) {
+    return new Promise((resolve) => {
+        let done = false;
+        const t = setTimeout(() => { if (!done) { done = true; resolve(RACE_TIMEOUT); } }, ms);
+        Promise.resolve(promise).then(
+            (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } },
+            () => { if (!done) { done = true; clearTimeout(t); resolve(RACE_TIMEOUT); } }
+        );
+    });
+}
+const lidPnInflight = new Map(); // lidDigits -> { p, since } (deleted on settle)
 async function resolveSenderPn(conn, mek, senderJid) {
     try {
         if (!senderJid) return null;
@@ -650,9 +770,50 @@ async function resolveSenderPn(conn, mek, senderJid) {
         if (negAt && Date.now() - negAt < 5 * 60 * 1000) return null;
         const mapping = conn?.signalRepository?.lidMapping;
         if (mapping && typeof mapping.getPNForLID === "function") {
-            const pn = await mapping.getPNForLID(senderJid);
-            if (pn) {
-                const pnDigits = cleanNumber(pn);
+            // In-flight dedup: concurrent messages from the same LID
+            // share one key-store/Postgres read instead of firing one
+            // each. A late success still lands in lidPnCache, so a
+            // caller that timed out heals the NEXT message.
+            let slot = lidPnInflight.get(lidDigits);
+            if (slot && Date.now() - slot.since > 10000) {
+                // Corpse guard (2026-12-05): a lookup issued across a
+                // socket reconnect can stay unsettled until the 60s
+                // query timeout; without this, every caller for up to
+                // a minute races the same dead promise and pays the
+                // full 3s budget. Replace a >10s-old in-flight entry
+                // with a fresh lookup on the live socket.
+                console.log(`[PIPE] pn-lookup corpse replaced lid=${lidDigits.slice(-6)} age=${Date.now() - slot.since}ms`);
+                lidPnInflight.delete(lidDigits);
+                slot = null;
+            }
+            if (!slot) {
+                const pending = (async () => {
+                    const _lt0 = Date.now();
+                    try {
+                        const v = await mapping.getPNForLID(senderJid);
+                        const _lms = Date.now() - _lt0;
+                        if (_lms >= 250) console.log(`[PIPE] pn-lookup landed lid=${lidDigits.slice(-6)} ms=${_lms} hit=${!!v}`);
+                        return { v };
+                    } catch {
+                        console.log(`[PIPE] pn-lookup ERR lid=${lidDigits.slice(-6)} ms=${Date.now() - _lt0}`);
+                        return { err: true };
+                    }
+                })();
+                slot = { p: pending, since: Date.now() };
+                lidPnInflight.set(lidDigits, slot);
+                pending.then((r) => {
+                    if (lidPnInflight.get(lidDigits) === slot) lidPnInflight.delete(lidDigits);
+                    if (r && r.v) lidPnCache.set(lidDigits, cleanNumber(r.v));
+                });
+            }
+            const _pt0 = Date.now();
+            const r = await raceTimeout(slot.p, 3000);
+            const _pms = Date.now() - _pt0;
+            if (r === RACE_TIMEOUT) { console.log(`[PIPE] pn lid=${lidDigits.slice(-6)} race-ended ms=${_pms} (timeout or lookup error)`); return null; } // degraded: PN unknown this message, never park dispatch
+            if (_pms >= 250) console.log(`[PIPE] pn lid=${lidDigits.slice(-6)} ms=${_pms} via=store`);
+            if (r.err) return null; // lookup failed — no negative cache, next message retries
+            if (r.v) {
+                const pnDigits = cleanNumber(r.v);
                 lidPnCache.set(lidDigits, pnDigits);
                 return pnDigits;
             }
@@ -1093,6 +1254,9 @@ async function xmdPair(number, res = null, mode = 'code') {
         }
         if (prevStatus && prevStatus.status === 'logged_out') {
             await wipeNumberData(sanitizedNumber).catch(() => {});
+            // The in-RAM facade must forget the wiped settings too,
+            // or this fresh pairing inherits them (see resetFacade).
+            try { require('./lib/xmd-adapter').resetFacade(sanitizedNumber); } catch (e) {}
             if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
             sessionStatus.delete(sanitizedNumber);
             xmdLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
@@ -1391,102 +1555,48 @@ async function xmdPair(number, res = null, mode = 'code') {
                     console.error('[Channel] Follow error:', e.message);
                 }
                 
-                const connectedMsg = `╭────────────────────◇
-│ AHMED XMD
-│  ✿━━━━━━━━━━━━━━━✿
-│✦ *${BOT_NAME}*
-│✦ *${prefix}menu* to see all commands 💫
-│✦ Prefix: ${prefix}
-│✦ Mode:〔${mode}〕
-│✦ 📁 Session: Secure
-│✦ 📢 Dev: AHMED X
-│✦ ${new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}
-╰────────────────────○
-> *AHMED XMD*`;
+                // START MESSAGE (owner-approved design 2026-12-06): plain
+                // image + caption via sendMessage to the user's own inbox
+                // (self-chat). The old hydrated-template relay "succeeded"
+                // server-side but current WhatsApp clients never render
+                // template messages, so users saw nothing while the log
+                // claimed success — and that false success suppressed the
+                // plain fallback. A normal sendMessage is the delivery fix.
+                const startMsg = `┏━━━━━━━━━━━━━━━━━━┓
+┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃
+┗━━━━━━━━━━━━━━━━━━┛
 
-                // Start message arrives as a forward from the AHMED X main
-                // channel (owner order 2026-11-26, replacing LINKS ZONE;
-                // mechanism ChatGPT-rechecked: forwardedNewsletterMessageInfo,
-                // forwardingScore 1, and a REAL latest post id fetched live
-                // from that channel — never a fabricated one). If the channel
-                // could not be resolved, the welcome sends without any
-                // forward header.
-                let forwardInfo = null;
-                if (axc) {
-                    let channelPostId = null;
-                    try {
-                        // Bounded wait: this fetch must never hold up the
-                        // welcome message (an unbounded version hung once and
-                        // the welcome never sent — fixed 2026-11-25).
-                        const res = await Promise.race([
-                            conn.newsletterFetchMessages(axc.jid, 5).catch(() => null),
-                            new Promise((r) => setTimeout(() => r(null), 2500))
-                        ]);
-                        const walk = (n) => {
-                            if (!n || typeof n !== 'object') return;
-                            const sid = n.attrs && (n.attrs.server_id || n.attrs.serverId);
-                            if (sid && !isNaN(+sid)) channelPostId = Math.max(channelPostId || 0, +sid);
-                            const kids = Array.isArray(n.content) ? n.content : [];
-                            for (const k of kids) walk(k);
-                        };
-                        walk(res);
-                    } catch (e) {}
-                    forwardInfo = {
-                        isForwarded: true,
-                        forwardingScore: 1,
-                        forwardedNewsletterMessageInfo: {
-                            newsletterJid: axc.jid,
-                            newsletterName: axc.name,
-                            ...(channelPostId ? { serverMessageId: channelPostId } : {})
-                        }
-                    };
-                }
+┌──── *ʙᴏᴛ ᴄᴏɴɴᴇᴄᴛᴇᴅ* ────┐
+│ ◦ Your bot is now live on this number
+│ ◦ AHMED XMD is your personal WhatsApp bot
+│ ◦ Fast, light and always on
+└──────────────────────┘
 
-                // Welcome with TWO buttons in ONE ROW (owner order
-                // 2026-11-26, live-verified on his phone via the .btnrow
-                // test): a hydrated template — the only construction
-                // whose buttons rendered side by side on his Android.
-                // The banner rides inside the template as imageMessage.
-                // Any failure falls back to the plain image welcome, so
-                // the start message itself can never break.
-                let welcomeSent = false;
+┌──── *ᴏɴᴇ ʀᴇǫᴜᴇsᴛ* ────┐
+│ ◦ Please wait 2 minutes
+│ ◦ Your bot is getting ready
+│ ◦ After that, every command answers at full speed
+└──────────────────────┘
+
+┌──── *ǫᴜɪᴄᴋ sᴛᴀʀᴛ* ────┐
+│ ◦ .menu — full command list
+│ ◦ .ping — check bot speed
+└──────────────────────┘
+
+> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
                 try {
-                    let tplImage = null;
-                    if (START_BANNER) {
-                        const media = await prepareWAMessageMedia({ image: START_BANNER }, { upload: conn.waUploadToServer });
-                        if (media && media.imageMessage) tplImage = media.imageMessage;
-                    }
-                    const waMsg = generateWAMessageFromContent(userJid, {
-                        templateMessage: {
-                            ...(forwardInfo ? { contextInfo: forwardInfo } : {}),
-                            hydratedTemplate: {
-                                hydratedTitleText: 'AHMED XMD',
-                                hydratedContentText: connectedMsg,
-                                hydratedFooterText: 'AHMED XMD',
-                                ...(tplImage ? { imageMessage: tplImage } : {}),
-                                hydratedButtons: [
-                                    { index: 1, quickReplyButton: { displayText: '📢 Follow Channel', id: `${prefix}followch` } },
-                                    { index: 2, quickReplyButton: { displayText: '📜 Open Menu', id: `${prefix}menu` } }
-                                ]
-                            }
-                        }
-                    }, { userJid: conn.user.id });
-                    await conn.relayMessage(userJid, waMsg.message, { messageId: waMsg.key.id });
-                    welcomeSent = true;
-                    console.log(`[Connected] ✅ Welcome message (row buttons) sent to ${sanitizedNumber}`);
+                    const sentStart = await conn.sendMessage(userJid, {
+                        image: START_BANNER || { url: config.IMAGE_PATH || 'https://xmd.ahmedxmd.com/banner.jpg' },
+                        caption: startMsg
+                    });
+                    console.log(`[Connected] ✅ Start message sent to ${sanitizedNumber} (id ${(sentStart && sentStart.key && sentStart.key.id) || '?'})`);
                 } catch (e) {
-                    console.error('[Connected] Template welcome failed, falling back:', e.message);
-                }
-                if (!welcomeSent) {
+                    console.error('[Connected] Start message image send failed, retrying as text:', e.message);
                     try {
-                        await conn.sendMessage(userJid, {
-                            image: START_BANNER || { url: config.IMAGE_PATH || 'https://xmd.ahmedxmd.com/banner.jpg' },
-                            caption: connectedMsg,
-                            ...(forwardInfo ? { contextInfo: forwardInfo } : {})
-                        });
-                        console.log(`[Connected] ✅ Welcome message sent to ${sanitizedNumber}`);
-                    } catch (e) {
-                        console.error('[Connected] Message error:', e.message);
+                        await conn.sendMessage(userJid, { text: startMsg });
+                        console.log(`[Connected] ✅ Start message (text) sent to ${sanitizedNumber}`);
+                    } catch (e2) {
+                        console.error('[Connected] Start message error:', e2.message);
                     }
                 }
             }
@@ -1503,6 +1613,49 @@ async function xmdPair(number, res = null, mode = 'code') {
         // ============================================
         const handleUpsert = async (msg) => {
             try {
+                // Catch-up gate (dispatch-stall fix 2026-12-05): 'append'
+                // upserts are offline/history catch-up after a reconnect,
+                // not live traffic. Run ONLY the capture layer (anti-
+                // delete/VO/etc. — it type-gates its own features) and
+                // skip the ping lane + all command dispatch, so a burst
+                // of stale messages can't congest the pipeline and delay
+                // live commands behind duplicate lookups and fetches.
+                // Fresh-append pass-through (fix 2026-12-05, owner report:
+                // a .groupstatus sent around a deploy restart got NO
+                // response): WhatsApp also delivers FRESH messages in
+                // the post-connect catch-up as 'append' — e.g. a command
+                // sent while the socket was down for a restart. Age is
+                // the only thing separating those from true history, so
+                // append messages younger than 120s are re-fed through
+                // normal dispatch; only genuinely old history stays
+                // capture-only.
+                if (msg && msg.type === 'append') {
+                    try { require('./lib/xmd-features').onUpsert(conn, msg); } catch {}
+                    const all = Array.isArray(msg.messages) ? msg.messages : [];
+                    const nowMs = Date.now();
+                    const fresh = all.filter((mm) => {
+                        const ts = Number((mm && mm.messageTimestamp) || 0);
+                        return !ts || (nowMs - ts * 1000) <= 120000;
+                    });
+                    if (fresh.length) {
+                        console.log(`[append-gate] dispatching ${fresh.length} fresh append message(s); ${all.length - fresh.length} stale kept capture-only`);
+                        for (const mm of fresh) {
+                            handleUpsert({ ...msg, type: 'notify', messages: [mm] }).catch(() => {});
+                        }
+                    }
+                    return;
+                }
+                // Dispatch dedup (2026-12-05): this call carries ONE
+                // message into dispatch (the batch fan-out below
+                // re-feeds messages[1..] through here one by one, and
+                // the append gate re-feeds as 'notify'), so checking
+                // messages[0] here covers every dispatch path. A
+                // message ID that already dispatched is dropped
+                // whole — no second reply, no second feature pass.
+                {
+                    const mFirst = msg.messages && msg.messages[0];
+                    if (mFirst && !dispatchOnce(mFirst.key)) return;
+                }
                 // PING FAST LANE (2026-12-01): .ping answers before the
                 // feature layer and both command pipelines — the measured
                 // number must reflect raw socket speed, not queue time.
@@ -1678,20 +1831,15 @@ async function xmdPair(number, res = null, mode = 'code') {
                         }
                     }
                     
-                    if (config.AUTO_STATUS_REACT === 'true') {
-                        try {
-                            const botJid = await conn.decodeJid(conn.user.id);
-                            const emojis = config.AUTO_STATUS_EMOJIS || ['❤️', '🔥', '👑', '💯', '😍', '💖'];
-                            const randomEmoji = emojis[Math.floor(Math.random() * emojis.length)];
-                            await conn.sendMessage('status@broadcast', {
-                                react: { text: randomEmoji, key: mek.key }
-                            }, {
-                                statusJidList: [mek.key.participant, botJid]
-                            });
-                            console.log(`[Status] ✅ Reacted ${randomEmoji} to status`);
-                        } catch (e) {}
-                    }
-                    
+                    // Status REACT removed from here (Batch-8 wiring
+                    // 2026-12-05): it read the global RAM-only
+                    // config.AUTO_STATUS_REACT that Arslan's old
+                    // .statusreact wrote — shared across numbers and
+                    // lost on restart. The ONE reactor now lives in
+                    // lib/xmd-features.js, driven by the per-number
+                    // facade setting `autoStatusReact`, which the
+                    // rewired .statusreact toggles.
+
                     if (config.AUTO_STATUS_REPLY === 'true') {
                         try {
                             const user = mek.key.participant;
@@ -1709,6 +1857,17 @@ async function xmdPair(number, res = null, mode = 'code') {
                     // 24h. getMessage still returns ONLY a real cached
                     // proto, undefined on a miss.
                     messageCache.set(mek.key.id, mek, 24 * 60 * 60 * 1000);
+                    // Retry fix (2026-12-05): our OWN sent protos are
+                    // also persisted to Postgres (fire-and-forget,
+                    // bounded — newest 120 per number, 3-day window)
+                    // so getMessage can still answer a retry receipt
+                    // after a restart or after this shared 150-slot
+                    // RAM cache evicts the entry under busy traffic.
+                    // Only fromMe protos are persisted: retry receipts
+                    // only ever ask for messages we sent.
+                    if (mek.key.fromMe) {
+                        try { require('./lib/dbsession').saveSentProto(getBotNumber(conn), mek.key.id, { key: mek.key, message: mek.message }); } catch (e) {}
+                    }
                 }
 
                 if (config.READ_MESSAGE === 'true') {
@@ -1802,6 +1961,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                 const isMe = mek.key.fromMe || sender === botJid;
                 // Resolved phone number for permission checks (sender is
                 // usually a LID under rc14 addressing — see resolver).
+                const _pd0 = Date.now();
                 const senderPn = await resolveSenderPn(conn, mek, sender);
                 const isOwner = OWNER_NUMBER.includes(senderNumber) || (senderPn ? OWNER_NUMBER.includes(senderPn) : false) || isMe;
                 // Sudo: per-number list the owner manages with .setsudo.
@@ -1825,6 +1985,7 @@ async function xmdPair(number, res = null, mode = 'code') {
 
                 if (isGroup) {
                     try {
+                        if (!_metaWarmed.has(conn)) { _metaWarmed.add(conn); warmGroupMeta(conn); }
                         groupMetadata = await getCachedGroupMetadata(conn, from);
                         groupName = groupMetadata.subject || 'Unknown Group';
                         participants = groupMetadata.participants || [];
@@ -1850,7 +2011,16 @@ async function xmdPair(number, res = null, mode = 'code') {
                     }
                 }
 
+                const _pdMs = Date.now() - _pd0;
+                if (_pdMs >= 400) console.log(`[PIPE] predispatch ms=${_pdMs} group=${isGroup ? 1 : 0} from=${String(from).split('@')[0].slice(-8)}`);
                 const body = extractMessageBody(mek);
+                // TEMP diagnostic (2026-12-03, .video button hunt): log any
+                // button/list/interactive response reaching dispatch, so a
+                // tap that arrives but maps wrong is visible in the logs.
+                try {
+                    const _mk = mek.message && Object.keys(mek.message);
+                    if (_mk && _mk.some((k) => /ResponseMessage/.test(k))) console.log('[btn] response msg keys:', _mk.join(','), 'body:', JSON.stringify(body || '').slice(0, 80));
+                } catch (e) {}
                 // Per-number prefix (bug found by the owner 2026-11-30:
                 // .setprefix saved the new prefix and replied success,
                 // but command detection below used only the static
@@ -1863,13 +2033,14 @@ async function xmdPair(number, res = null, mode = 'code') {
                     await fac.load();
                     const sp = fac.settings && fac.settings.prefix;
                     // Any string up to 10 chars is a valid prefix —
-                    // INCLUDING '' (".setprefix null": no prefix at
-                    // all, commands run bare — owner spec 2026-11-30).
-                    // Only a missing/non-string value falls back to
-                    // the static default.
+                    // INCLUDING '' (".setprefix null": no prefix —
+                    // commands then work BOTH bare and dotted, see
+                    // parseCommandHead). Only a missing/non-string
+                    // value falls back to the static default.
                     if (typeof sp === "string" && sp.length <= 10) cmdPrefix = sp;
                 } catch {}
-                const isCmd = cmdPrefix === "" ? !!body.trim() : body.startsWith(cmdPrefix);
+                const _head = parseCommandHead(body, cmdPrefix);
+                const isCmd = _head.isCmd;
 
                 if (!mek.message?.reactionMessage && config.CUSTOM_REACT === "true") {
                     const reactions = (config.CUSTOM_REACT_EMOJIS || "🥲,😂,👍🏻,🙂,😔").split(",");
@@ -1937,7 +2108,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                 }
 
                 if (isCmd) {
-                    const cmdName = body.slice(cmdPrefix.length).trim().split(" ")[0].toLowerCase();
+                    const cmdName = _head.cmdName;
                     const events = require("./xmd");
 
                     const cmd = events.commands.find(cmd =>
@@ -1950,15 +2121,11 @@ async function xmdPair(number, res = null, mode = 'code') {
                         }
 
                         try {
-                            // Args = everything after the command name.
-                            // Tolerate ". antiedit p" (space after the
-                            // prefix): then the first token is the bare
-                            // prefix and the second is the command name —
-                            // drop both, or q wrongly starts with the
-                            // command name itself (bug found 2026-11-26:
-                            // .antiedit p never turned on).
-                            const rawParts = body.trim().split(/ +/);
-                            const args = rawParts[0] === cmdPrefix ? rawParts.slice(2) : rawParts.slice(1);
+                            // Args = everything after the command name,
+                            // computed by parseCommandHead (it also
+                            // tolerates ". antiedit p" — space after
+                            // the prefix, bug found 2026-11-26).
+                            const args = _head.args;
                             const q = args.join(" ");
                             const text = args.join(" ");
 
@@ -2106,23 +2273,86 @@ async function xmdPair(number, res = null, mode = 'code') {
 }
 
 // ========== GET CACHED GROUP METADATA ==========
+const groupMetaInflight = new Map(); // jid -> { p, since } (deleted on settle)
+// Pre-warm (2026-12-05): the metadata cache used to fill ONLY lazily,
+// one group at a time, off the back of a live message — so after every
+// restart the first command in every group was exposed to the fetch
+// window (and, across a reconnect, to a stuck fetch: see the corpse
+// guard in getCachedGroupMetadata). Once per socket, on its first
+// group message, pull ALL participating groups' metadata in ONE IQ
+// (groupFetchAllParticipating) in the background and fill the cache,
+// so group commands find it warm. Fire-and-forget: never blocks the
+// message that triggered it.
+const _metaWarmed = new WeakSet();
+async function warmGroupMeta(conn) {
+    const t0 = Date.now();
+    try {
+        const all = await conn.groupFetchAllParticipating();
+        let n = 0;
+        for (const [jid, md] of Object.entries(all || {})) {
+            if (md && Array.isArray(md.participants)) { groupMetaCache.set(jid, md); n++; }
+        }
+        console.log(`[PIPE] meta prewarm groups=${n} ms=${Date.now() - t0}`);
+    } catch (e) {
+        console.log(`[PIPE] meta prewarm failed ms=${Date.now() - t0} err=${(e && e.message) || e}`);
+    }
+}
 async function getCachedGroupMetadata(conn, jid) {
     try {
         let metadata = groupMetaCache.get(jid);
-        if (!metadata) {
-            if (!conn.groupMetadata) {
-                return { participants: [], subject: "Unknown Group", id: jid };
-            }
-            metadata = await conn.groupMetadata(jid);
-            if (!metadata.participants || !Array.isArray(metadata.participants)) {
-                metadata.participants = [];
-            }
-            groupMetaCache.set(jid, metadata, 300000);
-            if (config.DEBUG === "true") {
-                console.log(chalk.gray(`[ 📁 ] Group metadata cached: ${metadata.subject || jid}`));
-            }
+        if (metadata) return metadata;
+        if (!conn.groupMetadata) {
+            return { participants: [], subject: "Unknown Group", id: jid };
         }
-        return metadata;
+        // In-flight dedup + ~3s budget (dispatch-stall fix 2026-12-05):
+        // concurrent messages in one group share ONE metadata IQ
+        // instead of one each, and a slow IQ (60s library timeout)
+        // degrades to the empty shape instead of parking the command.
+        // The fetch itself continues and fills the cache for the next
+        // message even when this caller stopped waiting.
+        let slot = groupMetaInflight.get(jid);
+        if (slot && Date.now() - slot.since > 10000) {
+            // Corpse guard (2026-12-05): a metadata IQ issued across a
+            // socket reconnect can stay unsettled until the 60s query
+            // timeout; while it sits in this map EVERY group message
+            // races the same dead promise and pays the full ~3s budget
+            // (the consistent 3s delay Ahmed reported). Replace a
+            // >10s-old in-flight entry with a fresh fetch.
+            console.log(`[PIPE] meta corpse replaced ${jid.split('@')[0].slice(-8)} age=${Date.now() - slot.since}ms`);
+            groupMetaInflight.delete(jid);
+            slot = null;
+        }
+        if (!slot) {
+            const pending = (async () => {
+                const _mt0 = Date.now();
+                let md;
+                try {
+                    md = await conn.groupMetadata(jid);
+                } catch (e) {
+                    console.log(`[PIPE] meta fetch ${jid.split('@')[0].slice(-8)} FAILED ms=${Date.now() - _mt0} err=${(e && e.message) || e}`);
+                    throw e;
+                }
+                console.log(`[PIPE] meta fetch ${jid.split('@')[0].slice(-8)} landed ms=${Date.now() - _mt0} participants=${(md && md.participants || []).length}`);
+                if (!md.participants || !Array.isArray(md.participants)) {
+                    md.participants = [];
+                }
+                groupMetaCache.set(jid, md, 300000);
+                if (config.DEBUG === "true") {
+                    console.log(chalk.gray(`[ 📁 ] Group metadata cached: ${md.subject || jid}`));
+                }
+                return md;
+            })();
+            slot = { p: pending, since: Date.now() };
+            groupMetaInflight.set(jid, slot);
+            const clear = () => { if (groupMetaInflight.get(jid) === slot) groupMetaInflight.delete(jid); };
+            pending.then(clear, clear);
+        }
+        const raced = await raceTimeout(slot.p, 3000);
+        if (raced === RACE_TIMEOUT) {
+            console.log(`[PIPE] meta race-ended ${jid.split('@')[0].slice(-8)} after ~3000ms (caller degraded, fetch may still land)`);
+            return { participants: [], subject: "Unknown Group", id: jid };
+        }
+        return raced;
     } catch (error) {
         console.error(`[ ❌ ] Failed to fetch group metadata for ${jid}:`, error.message);
         return { participants: [], subject: "Unknown Group", id: jid };
@@ -2221,8 +2451,9 @@ function setupAutoRestart(socket, number) {
                 // unreachable after 24h of trying, the site is told
                 // ONCE (session_expired tag) so the user knows to
                 // re-pair — the data STILL stays; the re-pair itself
-                // replaces the session. (Supersedes the 2026-12-01
-                // wipe-on-any-401 rule.)
+                // replaces the session. (Supersedes the same-day grace
+                // design that wiped once the retries ran out, and the
+                // 2026-12-01 wipe-on-any-401 rule.)
                 const prevStrike = auth401Strikes.get(sanitizedNumber) || { count: 0, firstAt: Date.now(), tagged: false };
                 const strike = { count: prevStrike.count + 1, firstAt: prevStrike.firstAt, tagged: prevStrike.tagged };
                 auth401Strikes.set(sanitizedNumber, strike);
@@ -2299,7 +2530,7 @@ function setupAutoRestart(socket, number) {
             scheduleReconnect();
             return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { require('./lib/dbsession').preloadVoProtos(sNum).then((rows) => { if (rows && rows.length) { try { const _pf = require('./lib/xmd-adapter').getFacade(sNum); const _w = require('./lib/xmd-features').warmVoProtos(_pf, rows); if (_w) console.log('[DB] VO protos restored:', sNum, rows.length) } catch {} } }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} }
     });
 }
 
@@ -2454,13 +2685,15 @@ async function startQrPair(attemptId, reqNumber) {
                 // stored session. If this number already has a bot, reject the attempt
                 // and unlink the duplicate device this scan just created on the phone.
                 // A session marked logged_out/auth_error is known-dead or quarantined
-                // and IS replaceable by this explicit re-pair.
+                // and IS replaceable by this explicit re-pair. 'conflict' joins
+                // that list (2026-12-03): a conflict-stopped socket is NOT a live
+                // bot — and the usual cause of the conflict is this very re-pair
+                // replacing the old device server-side. Without it, the guard
+                // protected the corpse and logged out the user's brand-new
+                // pairing seconds after the scan (Ahmed's live test: logout →
+                // re-pair → instant logout). Cross-host takeovers stay gated
+                // by the promotion's claim check below.
                 const st = sessionStatus.get(realNumber);
-                // 'conflict' counts as dead too (2026-12-03): a conflict-stopped
-                // socket is not a live bot, and the conflict is usually caused
-                // by this very re-pair replacing the old device — without it
-                // the guard logged out the user's fresh pairing seconds after
-                // the scan. Cross-host takeovers stay gated by the claim check.
                 const stDead = !!(st && (st.status === 'logged_out' || st.status === 'auth_error' || st.status === 'conflict'));
                 // A stuck pairing socket is NOT an existing bot: if this number
                 // only has a pairing attempt that never opened, this fresh scan
@@ -2727,81 +2960,6 @@ router.get('/pair-events', async (req, res) => {
     }
 });
 
-// LINKS ZONE queue proxy (2026-12-02): the website's own database
-// access from Vercel is broken, so ahmedxmd.com proxies its
-// submit-link queue operations to this app (see lib/links-api.js).
-// Site -> here calls carry the owner key; the forwarder bot's calls
-// (queue / mark / report-stats) additionally carry its x-bot-secret
-// header, verified here against SUBMIT_LINK_BOT_SECRET.
-const linksApi = require('./lib/links-api.js');
-function linksOwnerOk(req) {
-    return req.query.key === 'xmd_owner_2024';
-}
-function linksBotOk(req) {
-    const s = process.env.SUBMIT_LINK_BOT_SECRET;
-    return !!s && req.headers['x-bot-secret'] === s;
-}
-
-router.post('/links/submit', async (req, res) => {
-    if (!linksOwnerOk(req)) return res.status(403).json({ status: 'error', message: 'forbidden' });
-    try {
-        const out = await linksApi.submitLink({
-            code: String(req.body?.code || ''),
-            ip: String(req.body?.ip || ''),
-        });
-        return res.json(out);
-    } catch (e) {
-        return res.status(500).json({ ok: false, reason: 'server' });
-    }
-});
-
-router.get('/links/stats', async (req, res) => {
-    if (!linksOwnerOk(req)) return res.status(403).json({ status: 'error', message: 'forbidden' });
-    try {
-        const stats = await linksApi.getStats();
-        if (!stats) return res.status(500).json({ status: 'error', message: 'links store unavailable' });
-        return res.json({ ok: true, ...stats });
-    } catch (e) {
-        return res.status(500).json({ status: 'error', message: e.message });
-    }
-});
-
-router.get('/links/queue', async (req, res) => {
-    if (!linksOwnerOk(req) || !linksBotOk(req)) return res.status(401).json({ error: 'unauthorized' });
-    try {
-        const out = await linksApi.getQueue();
-        if (!out) return res.status(500).json({ error: 'server' });
-        return res.json(out);
-    } catch (e) {
-        return res.status(500).json({ error: 'server' });
-    }
-});
-
-router.post('/links/mark', async (req, res) => {
-    if (!linksOwnerOk(req) || !linksBotOk(req)) return res.status(401).json({ error: 'unauthorized' });
-    try {
-        const out = await linksApi.mark({
-            id: String(req.body?.id || ''),
-            result: String(req.body?.result || ''),
-        });
-        if (!out.ok) return res.status(400).json({ error: 'bad_request' });
-        return res.json({ ok: true });
-    } catch (e) {
-        return res.status(500).json({ error: 'server' });
-    }
-});
-
-router.post('/links/report-stats', async (req, res) => {
-    if (!linksOwnerOk(req) || !linksBotOk(req)) return res.status(401).json({ error: 'unauthorized' });
-    try {
-        const ok = await linksApi.reportStats(req.body || {});
-        if (!ok) return res.status(500).json({ error: 'server' });
-        return res.json({ ok: true });
-    } catch (e) {
-        return res.status(500).json({ error: 'server' });
-    }
-});
-
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
     if (!a) return res.status(404).json({ error: 'unknown_attempt' });
@@ -2975,6 +3133,9 @@ function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true
         sessionStatus.set(n, { ...prevStatus, status: 'logged_out', lastActive: Date.now(), pairCode: null });
         if (deleteCreds) {
             await wipeNumberData(n).catch(() => {});
+            // The in-RAM facade must forget the wiped settings too,
+            // or a same-process re-pair inherits them (see resetFacade).
+            try { require('./lib/xmd-adapter').resetFacade(n); } catch (e) {}
             pairModeCache.delete(n);
             try { await fs.remove(path.join(__dirname, 'session', `session_${n}`)); } catch (e) {}
         }
@@ -3511,6 +3672,9 @@ router.get('/force-reset', async (req, res) => {
         // FULL wipe, not creds-only (Ahmed's order 2026-12-01 21:06 PKT):
         // a reset means the number starts over with zero old data.
         await wipeNumberData(sanitizedNumber).catch(() => {});
+        // The in-RAM facade must forget the wiped settings too
+        // (see resetFacade in lib/xmd-adapter).
+        try { require('./lib/xmd-adapter').resetFacade(sanitizedNumber); } catch (e) {}
 
         const lockKey = `xmd_lock_${sanitizedNumber}`;
         if (global[lockKey]) global[lockKey] = false;

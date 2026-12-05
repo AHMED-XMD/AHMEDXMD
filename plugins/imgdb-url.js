@@ -1,227 +1,170 @@
 // ============================================================
 // AHMED XMD — plugins/imgdb-url.js
 // ============================================================
-// ============================================
-// 📁 plugins/tourl.js - IMAGE TO URL (WITH CAPTION)
-// 👑 Developer: AHMED X
-// 🔥 Reply System + Caption Support
+// 📁 .tourl — MEDIA TO URL (unified upload, Ahmed's order
+// 2026-12-05: ".tourl, .url, .upload — dono ka kam 1 he ho ga").
+//
+// HISTORY:
+//  • Originally ImgBB with a hardcoded key ImgBB has BANNED
+//    (HTTP 400 code 103) — every upload failed.
+//  • 4be2eb9 moved it to direct Catbox first + proxy fallback.
+//    Dyno evidence (2026-12-05, one-off dynos ON ahmedxmd-test):
+//    direct Catbox from Heroku = HTTP 412 "Invalid uploader"
+//    (datacenter IP blocked, any UA); the davidcyriltech proxy
+//    = HTTP 200 with a real files.catbox.moe URL in ~0.5s.
+//  • NOW: this handler is one of four thin faces (.tourl here,
+//    .url in plugins-xmd/mediax.js, .upload/.uploadurl in
+//    plugins/cat-box.js) over ONE shared helper —
+//    lib/upload-host.js (proxy primary, direct fallback,
+//    [upload]-tagged logging on every attempt). All media
+//    types work: image, video, sticker, audio/voice, document.
+//    Output per Ahmed's spec: NO host-talk card — a simple
+//    usage line when no media is given, and on success the
+//    AHMED XMD branded card with the complete tappable URL.
 // ============================================
 
 const axios = require("axios");
-const FormData = require('form-data');
 const { xmd } = require("../xmd");
 const { sendButtons } = require('gifted-btns');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { uploadBuffer, xmdBox, formatBytes, fileNameFor, mediaOf, streamToBuffer } = require('../lib/upload-host');
 
-const IMGBB_API_KEY = process.env.IMGBB_API_KEY || '8db492efc937a635b90680a9a860dc85';
-const IMGBB_API_URL = 'https://api.imgbb.com/1/upload';
+const USAGE = `📤 Reply to a photo, video, audio, sticker or document with .tourl — or send .tourl <file link> — and I will send you its direct link.`;
+const FAIL_LINE = `❌ Upload failed — the host did not return a link. Please try again.`;
+
+// Download the media behind a resolved mediaOf() hit. Prefers the
+// dispatcher's quoted.download() (it knows the quoted node), then
+// falls back to a direct Baileys download of the node itself.
+async function downloadResolved(quotedCtx, media) {
+    if (quotedCtx && typeof quotedCtx.download === 'function') {
+        try {
+            const b = await quotedCtx.download();
+            if (b && b.length) return b;
+        } catch (e) {
+            console.error('[tourl] quoted download failed:', e.message);
+        }
+    }
+    const stream = await downloadContentFromMessage(media.node, media.kind);
+    return streamToBuffer(stream);
+}
 
 xmd({
     'pattern': "tourl",
     'alias': ["imgtourl", "imgurl", "url", "geturl", "upload"],
     'react': '🖼️',
-    'desc': "Convert image to ImgBB URL with caption",
+    'desc': "Upload media (image/video/sticker/audio/document) and get its direct URL",
     'category': "utility",
-    'use': ".tourl [reply to image] or .tourl <image url>",
+    'use': ".tourl [reply to media] or .tourl <file url>",
     'filename': __filename
 }, async (client, message, match, context) => {
+    const { from, reply, quoted, isReply } = context;
     try {
-        const { from, reply, quoted, isReply, repliedType } = context;
+        const query = String(context.text || context.q || '').trim();
 
-        const query = Array.isArray(match) ? match.join(' ').trim() : String(match || '').trim();
+        let buffer = null;
+        let media = null;
+        let caption = '';
 
-        // ============================================
-        // 🔥 GET IMAGE CAPTION
-        // ============================================
-
-        let imageCaption = '';
-        let imageBuffer = null;
-        let imageUrl = null;
-        let mimeType = '';
-        let originalMessage = null;
-
-        // ── Check if replied to a message ──
-        if (isReply) {
-            const quotedMsg = quoted?.msg || 
-                              quoted || 
-                              message?.quoted || 
-                              message?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-
-            if (quotedMsg) {
-                // ── Get caption from quoted message ──
-                if (quotedMsg?.imageMessage?.caption) {
-                    imageCaption = quotedMsg.imageMessage.caption;
-                } else if (quotedMsg?.stickerMessage?.caption) {
-                    imageCaption = quotedMsg.stickerMessage.caption;
-                } else if (quotedMsg?.caption) {
-                    imageCaption = quotedMsg.caption;
-                } else if (quotedMsg?.conversation) {
-                    imageCaption = quotedMsg.conversation;
-                }
-
-                // ── Get mimeType ──
-                mimeType = quotedMsg?.mimetype || 
-                           quotedMsg?.imageMessage?.mimetype || 
-                           quotedMsg?.stickerMessage?.mimetype || 
-                           '';
-
-                // ── Download image ──
+        // ── 1) Replied-to media (any type) ──
+        if (isReply && quoted) {
+            media = mediaOf(quoted.msg) || mediaOf(quoted.data);
+            if (media) {
+                caption = media.node.caption || '';
                 try {
-                    if (typeof quoted?.download === 'function') {
-                        imageBuffer = await quoted.download();
-                    } else if (typeof message?.quoted?.download === 'function') {
-                        imageBuffer = await message.quoted.download();
-                    }
+                    buffer = await downloadResolved(quoted, media);
                 } catch (e) {
                     console.error('[tourl] Download error:', e.message);
+                    return reply(`❌ Couldn't download that media. Please try again.`);
                 }
-
-                // ── Store original message ──
-                originalMessage = quotedMsg;
             }
         }
 
-        // ── If query has URL ──
-        if (!imageBuffer) {
-            const urlMatch = query.match(/(https?:\/\/[^\s]+)/i);
+        // ── 2) Media attached to the command message itself ──
+        if (!buffer) {
+            const own = mediaOf(message && message.message);
+            if (own) {
+                media = own;
+                caption = own.node.caption || '';
+                try {
+                    const stream = await downloadContentFromMessage(own.node, own.kind);
+                    buffer = await streamToBuffer(stream);
+                } catch (e) {
+                    console.error('[tourl] Own media download error:', e.message);
+                    return reply(`❌ Couldn't download that media. Please try again.`);
+                }
+            }
+        }
+
+        // ── 3) A file URL in the text ──
+        if (!buffer) {
+            const urlMatch = query.match(/https?:\/\/[^\s]+/i);
             if (urlMatch) {
-                imageUrl = urlMatch[0];
-                // Try to get caption from query after URL
-                const afterUrl = query.replace(urlMatch[0], '').trim();
-                if (afterUrl) {
-                    imageCaption = afterUrl;
+                try {
+                    const res = await axios.get(urlMatch[0], { responseType: 'arraybuffer', timeout: 30000 });
+                    buffer = Buffer.from(res.data);
+                    const mime = res.headers && res.headers['content-type'];
+                    media = { node: {}, kind: 'document', mimeType: mime || '' };
+                } catch (e) {
+                    console.error('[tourl] URL fetch error:', e.message);
+                    return reply(`❌ Couldn't download that link. Please try again.`);
                 }
             }
         }
 
-        // ── Try to get image from message directly ──
-        if (!imageBuffer && !imageUrl) {
-            const msg = message?.msg || message;
-            if (msg?.imageMessage) {
-                try {
-                    const stream = await downloadContentFromMessage(msg.imageMessage, 'image');
-                    let buffer = Buffer.from([]);
-                    for await (const chunk of stream) {
-                        buffer = Buffer.concat([buffer, chunk]);
+        // ── Nothing usable → the simple usage line ──
+        if (!buffer || !buffer.length) {
+            return reply(USAGE);
+        }
+
+        const mimeType = (media && media.mimeType) || '';
+        const fileName = fileNameFor(media && media.node, mimeType);
+
+        // ── Upload via the ONE shared helper ──
+        let resultUrl = null;
+        try {
+            resultUrl = await uploadBuffer(buffer, fileName, mimeType);
+        } catch (e) {
+            console.error('[tourl] Upload error:', e.message);
+            if (e.tooLarge) return reply(`❌ That file is too large for the host.`);
+            return reply(FAIL_LINE);
+        }
+
+        // ── Success: branded card, complete URL, no host talk ──
+        const lines = [];
+        if (caption) lines.push(`│ ◦ 📝 *Caption:* ${caption}`);
+        lines.push(`│ ◦ 📁 *File:* ${fileName}`);
+        lines.push(`│ ◦ 📦 *Size:* ${formatBytes(buffer.length)}`);
+        lines.push(`│ ◦ 🔗 *URL:* ${resultUrl}`);
+        const card = xmdBox('MEDIA TO URL', lines);
+
+        try {
+            await sendButtons(client, from, {
+                title: '',
+                text: card,
+                buttons: [
+                    {
+                        name: 'cta_copy',
+                        buttonParamsJson: JSON.stringify({
+                            display_text: '📋 Copy URL',
+                            copy_code: resultUrl
+                        })
+                    },
+                    {
+                        name: 'cta_url',
+                        buttonParamsJson: JSON.stringify({
+                            display_text: '🌐 Open Link',
+                            url: resultUrl
+                        })
                     }
-                    imageBuffer = buffer;
-                    mimeType = msg.imageMessage.mimetype || 'image/jpeg';
-                    imageCaption = msg.imageMessage.caption || '';
-                    originalMessage = msg.imageMessage;
-                } catch (e) {
-                    console.error('[tourl] Direct image download error:', e.message);
-                }
-            } else if (msg?.stickerMessage) {
-                try {
-                    const stream = await downloadContentFromMessage(msg.stickerMessage, 'sticker');
-                    let buffer = Buffer.from([]);
-                    for await (const chunk of stream) {
-                        buffer = Buffer.concat([buffer, chunk]);
-                    }
-                    imageBuffer = buffer;
-                    mimeType = 'image/webp';
-                    imageCaption = msg.stickerMessage.caption || '';
-                    originalMessage = msg.stickerMessage;
-                } catch (e) {
-                    console.error('[tourl] Direct sticker download error:', e.message);
-                }
-            }
+                ]
+            });
+        } catch (e) {
+            console.error('[tourl] Button send failed, replying plain:', e.message);
+            return reply(card);
         }
-
-        // ── If no image found ──
-        if (!imageBuffer && !imageUrl) {
-            return reply("🍁 Please reply to an image/sticker or provide an image URL\n\n*Use:* .tourl [reply] or .tourl <url>");
-        }
-
-        // ── If replied message is not image ──
-        if (isReply && mimeType && !mimeType.includes('image') && !mimeType.includes('sticker') && !imageUrl) {
-            return reply("❌ Please reply to an image or sticker message.");
-        }
-
-        // ============================================
-        // 🔥 UPLOAD TO IMGBB
-        // ============================================
-
-        const formData = new FormData();
-        formData.append('key', IMGBB_API_KEY);
-
-        if (imageBuffer) {
-            formData.append('image', imageBuffer.toString('base64'));
-        } else if (imageUrl) {
-            formData.append('image', imageUrl);
-        }
-        formData.append('name', `upload_${Date.now()}`);
-
-        const response = await axios.post(IMGBB_API_URL, formData, {
-            headers: formData.getHeaders(),
-            timeout: 60000
-        });
-
-        if (!response.data || !response.data.success) {
-            throw response.data?.error?.message || "Upload failed";
-        }
-
-        const result = response.data.data;
-        const resultUrl = result.url || result.display_url || result.image?.url;
-
-        if (!resultUrl) {
-            throw "No image URL in response";
-        }
-
-        // ============================================
-        // 🔥 BUILD RESPONSE WITH CAPTION
-        // ============================================
-
-        // ── Get file name ──
-        const fileName = originalMessage?.fileName || 
-                         originalMessage?.imageMessage?.fileName || 
-                         'image';
-
-        // ── Build caption ──
-        let captionText = `🖼️ *Image Uploaded Successfully*\n\n`;
-
-        // ── Add original caption if exists ──
-        if (imageCaption) {
-            captionText += `📝 *Caption:* ${imageCaption}\n`;
-        }
-
-        // ── Add file details ──
-        captionText += `📁 *File:* ${fileName}\n`;
-        captionText += `📦 *Size:* ${formatBytes(result.size || 0)}\n`;
-        captionText += `🔗 *URL:* ${resultUrl}\n\n`;
-        captionText += `> *© Uploaded by AHMED XMD 🍸*`;
-
-        // ── Send with buttons ──
-        await sendButtons(client, from, {
-            title: '',
-            text: captionText,
-            buttons: [
-                {
-                    name: 'cta_copy',
-                    buttonParamsJson: JSON.stringify({
-                        display_text: '📋 Copy URL',
-                        copy_code: resultUrl
-                    })
-                },
-                {
-                    name: 'cta_url',
-                    buttonParamsJson: JSON.stringify({
-                        display_text: '🌐 Open Link',
-                        url: resultUrl
-                    })
-                }
-            ]
-        });
 
     } catch (error) {
         console.error('[tourl] Error:', error);
-        await context.reply(`❌ Error: ${error.message || error}`);
+        return reply(`❌ Something went wrong while uploading that. Please try again.`);
     }
 });
-
-function formatBytes(bytes) {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-}

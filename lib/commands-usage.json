@@ -153,6 +153,7 @@
   "color": "Reply to an image with .color",
   "dark": "Reply to an image with .dark",
   "enhance": "Reply to an image with .enhance",
+  "remini": "Reply to an image with .remini",
   "pencil": "Reply to an image with .pencil",
   "sketch": "Reply to an image with .sketch",
   "wanted": "Reply to an image: .wanted [name]",
@@ -213,5 +214,6 @@
   "upload": "Reply to media with .upload",
   "uploadurl": ".uploadurl <file url>",
   "pray": ".pray <city>",
-  "zakat": ".zakat <amount>"
+  "zakat": ".zakat <amount>",
+  "video": ".video <name or YouTube link>"
 }

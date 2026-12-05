@@ -11,6 +11,9 @@
 
 const { downloadMediaMessage, getContentType, generateWAMessageContent, generateWAMessageFromContent, generateMessageIDV2, proto } = require('@whiskeysockets/baileys')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
+const { withMessageSecret } = require('../lib/relay-secret')
+const { uploadBuffer, xmdBox, formatBytes, fileNameFor } = require('../lib/upload-host')
+const { sendButtons } = require('gifted-btns')
 const toolsPlugin = require('./tools')
 
 const videoToSticker = toolsPlugin._internals?.videoToSticker
@@ -221,6 +224,7 @@ async function sendStickerPack(sock, jid, { name, publisher, stickers }) {
     { stickerPackMessage: proto.Message.StickerPackMessage.fromObject(obj) },
     { userJid: sock.user?.id }
   )
+  withMessageSecret(waMsg.message) // relay visibility fix 2026-12-05 (lib/relay-secret.js)
   await sock.relayMessage(jid, waMsg.message, { messageId: waMsg.key.id })
 }
 
@@ -617,6 +621,37 @@ module.exports = {
       },
     },
     {
+      pattern: 'packtest',
+      fromMe: true,
+      desc: 'debug: send a tiny 3-sticker pack made by the bot itself (owner)',
+      usage: '.packtest',
+      type: 'tools',
+      handler: async (sock, msg, args, ctx) => {
+        const colors = ['#e74c3c', '#2ecc71', '#3498db']
+        const stickers = []
+        for (const c of colors) {
+          const raw = await sharp({
+            create: { width: 512, height: 512, channels: 4, background: c },
+          })
+            .webp()
+            .toBuffer()
+          const out = exifOrOriginal(raw, {
+            packId: STICKER_EXIF_META.packId,
+            packName: STICKER_EXIF_META.packName,
+            publisher: STICKER_EXIF_META.publisher,
+            emojis: ['🔥'],
+          })
+          stickers.push({ buf: out, emojis: ['🔥'] })
+        }
+        await sendStickerPack(sock, ctx.jid, {
+          name: STICKER_EXIF_META.packName,
+          publisher: STICKER_EXIF_META.publisher,
+          stickers,
+        })
+        await ctx.reply('📦 packtest sent — try downloading it.')
+      },
+    },
+    {
       pattern: 'vsticker',
       fromMe: false,
       desc: 'video to animated sticker with its own voice inside it (sound sticker)',
@@ -663,6 +698,7 @@ module.exports = {
           }
           stickerContent.stickerMessage.audioMessage = audioContent.audioMessage
           const waMsg = generateWAMessageFromContent(ctx.jid, stickerContent, { userJid: sock.user.id })
+          withMessageSecret(waMsg.message) // relay visibility fix 2026-12-05 (lib/relay-secret.js)
           await sock.relayMessage(ctx.jid, waMsg.message, { messageId: waMsg.key.id })
           // Owner order 2026-11-26: NO reply text under a successful
           // sound sticker — the sticker speaks for itself.
@@ -680,52 +716,68 @@ module.exports = {
       }),
     },
     {
+      // Unified upload (Ahmed's order 2026-12-05: ".tourl, .url,
+      // .upload — dono ka kam 1 he ho ga"). Same job, same shared
+      // helper (lib/upload-host.js — proxy route primary: direct
+      // Catbox is 412-blocked from Heroku IPs, proven by dyno
+      // tests), same output shape as .tourl/.upload: simple usage
+      // line, then the branded card with the complete URL.
       pattern: 'url',
       fromMe: false,
-      desc: 'media → direct Catbox link (reply to an image, video, sticker, audio or GIF)',
-      usage: '.url — reply to an image, video, sticker, audio or GIF',
+      desc: 'media → direct link (reply to an image, video, sticker, audio or document)',
+      usage: '.url — reply to an image, video, sticker, audio or document',
       type: 'tools',
       handler: async (sock, msg, args, ctx) => {
         const q = ctx.quoted()
         const target = q || msg
         const tm = ctx.unwrap(target)
         const t = getContentType(tm)
-        const TYPES = ['imageMessage', 'videoMessage', 'stickerMessage', 'audioMessage']
+        const TYPES = ['imageMessage', 'videoMessage', 'stickerMessage', 'audioMessage', 'documentMessage']
         if (!TYPES.includes(t)) {
-          return ctx.reply('❌ *Use:* .url — reply to an image, video, sticker, audio or GIF')
+          return ctx.reply('📤 Reply to a photo, video, audio, sticker or document with .url and I will send you its direct link.')
         }
         const inner = tm[t] || {}
         const buf = await downloadMediaMessage(target, 'buffer', {}).catch(() => null)
         if (!buf) return ctx.reply('❌ Failed to download that media.')
 
         const mime = String(inner.mimetype || 'application/octet-stream').split(';')[0].trim()
-        let ext = (mime.split('/')[1] || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
-        if (ext === 'jpeg') ext = 'jpg'
-        if (!ext) ext = 'bin'
-
-        const upload = async () => {
-          const form = new FormData()
-          form.append('reqtype', 'fileupload')
-          form.append('fileToUpload', new Blob([buf], { type: mime }), `file.${ext}`)
-          return fetchWithTimeout('https://catbox.moe/user/api.php', { method: 'POST', body: form }, 60000)
-        }
+        const fileName = fileNameFor(inner, mime)
 
         let link = null
         try {
-          let res = null
-          try {
-            res = await upload()
-          } catch {
-            res = await upload() // one retry, network failures only
-          }
-          if (!res || !res.ok) throw new Error('bad status')
-          const text = (await res.text()).trim()
-          if (!/^https:\/\//i.test(text)) throw new Error('no url')
-          link = text
-        } catch {
-          return ctx.reply('❌ Upload failed — Catbox did not return a link. Please try again.')
+          link = await uploadBuffer(buf, fileName, mime)
+        } catch (e) {
+          console.error('[url] Upload error:', e.message)
+          if (e.tooLarge) return ctx.reply('❌ That file is too large for the host.')
+          return ctx.reply('❌ Upload failed — the host did not return a link. Please try again.')
         }
-        await ctx.replyLink(`🔗 *Your link:*\n${link}`)
+
+        const lines = []
+        if (inner.caption) lines.push(`│ ◦ 📝 *Caption:* ${inner.caption}`)
+        lines.push(`│ ◦ 📁 *File:* ${fileName}`)
+        lines.push(`│ ◦ 📦 *Size:* ${formatBytes(buf.length)}`)
+        lines.push(`│ ◦ 🔗 *URL:* ${link}`)
+        const card = xmdBox('MEDIA TO URL', lines)
+
+        try {
+          await sendButtons(sock, ctx.jid, {
+            title: '',
+            text: card,
+            buttons: [
+              {
+                name: 'cta_copy',
+                buttonParamsJson: JSON.stringify({ display_text: '📋 Copy URL', copy_code: link }),
+              },
+              {
+                name: 'cta_url',
+                buttonParamsJson: JSON.stringify({ display_text: '🌐 Open Link', url: link }),
+              },
+            ],
+          })
+        } catch (e) {
+          console.error('[url] Button send failed, replying plain:', e.message)
+          return ctx.reply(card)
+        }
       },
     },
     videoEdit(

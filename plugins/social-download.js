@@ -30,17 +30,26 @@ function boldSerif(str) {
     });
 }
 
+// ============================================
+// 🎨 AHMED XMD HOUSE STYLE (banner + section box + footer)
+// 2026-12-05 sweep: girlBox converted in place to the menu
+// house style (same name + (title, rows) signature), and a
+// plain-lines xmdBox added for the hand-built captions.
+// ============================================
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function _tt(title) {
+    return String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+}
 function girlBox(title, rows) {
-    const body = rows.map(([emoji, label, value]) => 
-        `│ ${emoji} *${label}:* ${value || ''}`
+    const body = rows.map(([emoji, label, value]) =>
+        `│ ◦ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-┌─── ❖ *${boldSerif(title)}* ❖ ───┐
-${body}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+    return `${XMD_BANNER}\n┌──── *${_tt(title)}* ────┐\n${body}\n└──────────────┘\n${XMD_FOOTER}`;
+}
+function xmdBox(title, lines) {
+    return `${XMD_BANNER}\n┌──── *${_tt(title)}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
 }
 // ============================================
 // 📘 FACEBOOK DOWNLOAD
@@ -322,7 +331,12 @@ xmd({
 
         await xmd.sendMessage(from, {
             video: { url: videoUrl },
-            caption: `┌─── ❖ *${boldSerif('INSTAGRAM REEL DOWNLOADER')}* ❖ ───┐\n│ 👤 *Author:* ${author}\n│ 💬 *Caption:* ${caption}\n│ ❤️ *Likes:* ${likes} | 💭 *Comments:* ${comments}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+            caption: xmdBox('INSTAGRAM REEL DOWNLOADER', [
+                `│ ◦ 👤 *Author:* ${author}`,
+                `│ ◦ 💬 *Caption:* ${caption}`,
+                `│ ◦ ❤️ *Likes:* ${likes}`,
+                `│ ◦ 💭 *Comments:* ${comments}`
+            ])
         }, { quoted: fakevCard });
 
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
@@ -446,7 +460,10 @@ xmd({
         await reply(`Downloading ${info.fileName}${info.size ? ` (${info.size})` : ''}... Please wait`);
 
         const { buffer, mime } = await dlBuffer(info.direct);
-        const caption = `┌─── ❖ *${boldSerif('FILE DETAILS')}* ❖ ───┐\n│ 🔖 *Name:* ${info.fileName}\n│ 📏 *Size:* ${info.size || 'N/A'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        const caption = xmdBox('FILE DETAILS', [
+            `│ ◦ 🔖 *Name:* ${info.fileName}`,
+            `│ ◦ 📏 *Size:* ${info.size || 'N/A'}`
+        ]);
 
         if (mime.startsWith('image')) {
             await xmd.sendMessage(from, { image: buffer, caption }, { quoted: fakevCard });
@@ -625,7 +642,10 @@ xmd({
         const hls = (html.match(/https:\/\/v1\.pinimg\.com\/videos\/iht\/hls\/[^"'\s]+\.m3u8/) || [])[0];
         const img = (html.match(/https:\/\/i\.pinimg\.com\/originals\/[^"'\s]+/) || [])[0];
 
-        const desc = `┌─── ❖ *${boldSerif('PINTEREST DOWNLOADER')}* ❖ ───┐\n│ 📝 *Title:* ${title}\n│ 📸 *Type:* ${hls ? 'Video' : 'Image'}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+        const desc = xmdBox('PINTEREST DOWNLOADER', [
+            `│ ◦ 📝 *Title:* ${title}`,
+            `│ ◦ 📸 *Type:* ${hls ? 'Video' : 'Image'}`
+        ]);
 
         if (hls) {
             // Convert the HLS stream to a real MP4 with the bundled ffmpeg.

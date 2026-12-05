@@ -28,7 +28,7 @@ let isDownloading = false;
 async function getThumbnailBuffer(url) {
     if (!url) return null;
     try {
-        const { data } = await axios.get(url, { responseType: "arraybuffer" });
+        const { data } = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 });
         return await sharp(data).resize(300, 300).jpeg({ quality: 80 }).toBuffer();
     } catch {
         return null;
@@ -60,7 +60,8 @@ xmd({
         // ── 1. SEARCH PHASE ──
         const SEARCH_URL = `${BASE_URL}/search/${encodeURIComponent(query)}.html`;
         const { data } = await axios.get(SEARCH_URL, {
-            headers: { "User-Agent": "Mozilla/5.0" }
+            headers: { "User-Agent": "Mozilla/5.0" },
+            timeout: 15000
         });
 
         const $ = cheerio.load(data);
@@ -191,7 +192,8 @@ xmd({
                 // ── 5. GET MOVIE DETAILS ──
                 const selected = results[selectedIndex];
                 const { data: html } = await axios.get(selected.link, {
-                    headers: { "User-Agent": "Mozilla/5.0" }
+                    headers: { "User-Agent": "Mozilla/5.0" },
+                    timeout: 15000
                 });
 
                 const $$ = cheerio.load(html);
@@ -219,7 +221,7 @@ xmd({
 
                 const downloads = [];
                 if (secondPage) {
-                    const { data: page2 } = await axios.get(secondPage);
+                    const { data: page2 } = await axios.get(secondPage, { timeout: 15000 });
                     const $$$ = cheerio.load(page2);
 
                     $$$(".mast").each((i, el) => {

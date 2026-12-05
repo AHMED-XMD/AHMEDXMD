@@ -27,18 +27,23 @@ const antibadGroups = new Map();
 const warnCooldown = new Map();
 const COOLDOWN_MS = 30000;
 
-// ========== GIRL BOX HELPER ==========
+// ========== AHMED XMD HOUSE STYLE HELPER ==========
+// (banner + section box + footer — same shape as the menu cards)
+const XMD_BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`;
+const XMD_FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;
+const _SC = { A: 'ᴀ', B: 'ʙ', C: 'ᴄ', D: 'ᴅ', E: 'ᴇ', F: 'ꜰ', G: 'ɢ', H: 'ʜ', I: 'ɪ', J: 'ᴊ', K: 'ᴋ', L: 'ʟ', M: 'ᴍ', N: 'ɴ', O: 'ᴏ', P: 'ᴘ', Q: 'ǫ', R: 'ʀ', S: 's', T: 'ᴛ', U: 'ᴜ', V: 'ᴠ', W: 'ᴡ', X: 'x', Y: 'ʏ', Z: 'ᴢ' };
+function _tt(title) {
+    return String(title).normalize('NFKC').split('').map((c) => (/[a-z]/i.test(c) ? _SC[c.toUpperCase()] : c)).join('');
+}
 function girlBox(title, rows) {
-    const body = rows.map(([emoji, label, value]) => 
-        `│ ${emoji} *${label}:* ${value || ''}`
+    const body = rows.map(([emoji, label, value]) =>
+        `│ ◦ ${emoji} *${label}:* ${value || ''}`
     ).join('\n');
-    return `
-┌─── ❖ *${title}* ❖ ───┐
+    return `${XMD_BANNER}
+┌──── *${_tt(title)}* ────┐
 ${body}
-└━━━━━━━━━━━━━━━━━━━━━━━━┘
-
-> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !
-`;
+└──────────────┘
+${XMD_FOOTER}`;
 }
 
 // ============================================
@@ -214,7 +219,7 @@ xmd({
 
     } catch (err) {
         console.error('Anti-Bad Cmd Error:', err.message);
-        reply(`Error: ${err.message || 'Unknown'}`);
+        reply(`❌ Something went wrong. Please try again.`);
     }
 });
 

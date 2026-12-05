@@ -141,13 +141,13 @@ module.exports = {
         const cur = typeof ctx.session.settings.prefix === 'string' ? ctx.session.settings.prefix : '.'
         if (!p) {
           return ctx.reply(
-            `\u{1F524} Your prefix is currently *${cur === '' ? 'none \u2014 commands run bare' : cur}*\n\u25E6 *Change:* .setprefix <anything> \u2014 e.g. .setprefix ! or .setprefix ahmed\n\u25E6 *Remove:* .setprefix null`
+            `\u{1F524} Your prefix is currently *${cur === '' ? 'none \u2014 commands work bare AND with a dot' : cur}*\n\u25E6 *Change:* .setprefix <anything> \u2014 e.g. .setprefix ! or .setprefix ahmed\n\u25E6 *Remove:* .setprefix null`
           )
         }
         if (p.toLowerCase() === 'null') {
           ctx.session.settings.prefix = ''
           ctx.saveSettings()
-          return ctx.reply('\u2705 *Prefix removed* \u2014 commands now work without any prefix.\n\u25E6 *Example:* menu, ping, alive\n\u25E6 *Bring it back:* type `setprefix .` (bare, no prefix)')
+          return ctx.reply('\u2705 *Prefix removed* \u2014 commands now work BOTH ways: without any prefix AND with a dot.\n\u25E6 *Example:* menu or .menu \u2022 ping or .ping \u2022 alive or .alive\n\u25E6 *Bring it back:* type `setprefix .` (bare, no prefix)')
         }
         if (p.length > 10 || /\s/.test(p)) {
           return ctx.reply('\u274C Prefix must be 1-10 characters with no spaces.\n\u25E6 *Example:* .setprefix ! / .setprefix ahmed / .setprefix null')
@@ -186,7 +186,7 @@ module.exports = {
         const antilinkOn = groups.filter((g) => g.antilink).length
         const welcomeOn = groups.filter((g) => g.welcome).length
         await ctx.reply(
-          `┌──── *sᴇᴛᴛɪɴɢs* ────┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix === '' ? 'none (commands run bare)' : s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
+          `┌──── *sᴇᴛᴛɪɴɢs* ────┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix === '' ? 'none (bare + dot both work)' : s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
         )
       },
     },

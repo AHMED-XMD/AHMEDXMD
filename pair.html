@@ -914,15 +914,14 @@ async function startCodePairing() {
   setStep(2);
   showView('view-code');
   try {
-    // Single-socket code pairing via /code (2026-12-01): the old
-    // qr-start -> code-for-qr conversion put the code request on the
-    // QR socket (Android class), which WhatsApp refuses for real
-    // accounts. /code pairs on its own socket with the proven
-    // pairing identity and returns the code directly.
-    const r2 = await fetch('/code?number=' + encodeURIComponent(currentNumber));
+    const r1 = await fetch('/qr-start?number=' + encodeURIComponent(currentNumber));
+    const d1 = await r1.json();
+    if (d1.status === 'already_connected') { goSuccess(currentNumber); return; }
+    if (d1.status === 'error') throw new Error(d1.message || 'Pairing failed. Please try again.');
+    const r2 = await fetch('/code-for-qr?number=' + encodeURIComponent(currentNumber));
     const d2 = await r2.json();
     if (d2.status === 'already_connected') { goSuccess(currentNumber); return; }
-    if (d2.status !== 'code' || !d2.code) throw new Error(d2.message || d2.error || 'Could not get a code. Please try again.');
+    if (d2.status !== 'code' || !d2.code) throw new Error(d2.message || 'Could not get a code. Please try again.');
     currentCode = d2.code;
     $('code-connecting').style.display = 'none';
     renderDigits(currentCode);
