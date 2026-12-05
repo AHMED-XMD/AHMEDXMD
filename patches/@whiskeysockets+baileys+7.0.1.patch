@@ -66,20 +66,37 @@ index 8950f90..77446f2 100644
                  if (m.stickerSentTs != null && m.hasOwnProperty("stickerSentTs")) {
                      if (typeof m.stickerSentTs === "number")
                          d.stickerSentTs = o.longs === String ? String(m.stickerSentTs) : m.stickerSentTs;
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js b/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js
+index beadd06..b800fd2 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js
+@@ -36,8 +36,9 @@ export function makeLibSignalRepository(auth, logger, pnToLIDFunc) {
+     const storage = signalStorage(auth, lidMapping);
+     const parsedKeys = auth.keys;
+     const migratedSessionCache = new LRUCache({
++        max: 1000, // RAM round 2 (2026-12-05): was unbounded (3-day TTL only)
+         ttl: 3 * 24 * 60 * 60 * 1000, // 7 days
+-        ttlAutopurge: true,
++        ttlAutopurge: false, // no per-entry purge timers (Baileys #2090 leak)
+         updateAgeOnGet: true
+     });
+     const ensureSenderKeyAndCreateSkdm = async (group, meId) => {
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js b/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
-index c99bdf5..d05bffe 100644
+index c99bdf5..e0f6ff2 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
 +++ b/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
-@@ -3,7 +3,8 @@ import { isHostedPnUser, isLidUser, isPnUser, jidDecode, jidNormalizedUser, WAJI
+@@ -3,8 +3,9 @@ import { isHostedPnUser, isLidUser, isPnUser, jidDecode, jidNormalizedUser, WAJI
  export class LIDMappingStore {
      constructor(keys, logger, pnToLIDFunc) {
          this.mappingCache = new LRUCache({
 -            ttl: 3 * 24 * 60 * 60 * 1000, // 7 days
+-            ttlAutopurge: true,
 +            max: 500,
 +            ttl: 10 * 60 * 1000, // 10 minutes (AHMED-XMD light-system: bounded LID cache)
-             ttlAutopurge: true,
++            ttlAutopurge: false, // RAM round 2 (2026-12-05): no per-entry purge timers (Baileys #2090 leak) — max+ttl still bound it
              updateAgeOnGet: true
          });
+         this.inflightLIDLookups = new Map();
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
 index 2a4e803..956955c 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
