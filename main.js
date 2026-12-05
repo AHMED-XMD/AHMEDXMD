@@ -414,15 +414,27 @@ function flushBoundedCaches() {
 // dispatchOnce() is consulted at the top of the dispatch path —
 // every route into dispatch funnels through it (direct 'notify',
 // the append gate's re-feed, the batch fan-out) — and a message
-// ID dispatches at most once. Bounded per the lightweight rule:
-// LRU cap 2000, 10-minute TTL (real duplicates land within the
-// 120s append window or seconds of event-buffer replay).
+// ID dispatches at most once PER BOT. Bounded per the lightweight
+// rule: LRU cap 2000, 10-minute TTL (real duplicates land within
+// the 120s append window or seconds of event-buffer replay).
+// PER-BOT KEY (fix 2026-12-06): the cache is module-level, shared
+// by every socket on the dyno, but the key originally carried no
+// bot identity — and a message ID is only unique per MESSAGE, not
+// per receiver. A channel post carries the SAME id for every
+// subscriber, so on a multi-bot dyno only the first bot past this
+// check dispatched it and every other bot returned silently —
+// channel reacts fell from ~live-bot count to ~dyno count, and
+// two bots of one host in the same group lost each other's
+// commands the same way. The key now leads with the receiving
+// session's own number: one bot still dedups its own notify+append
+// double-delivery exactly as before, but bots no longer collide.
 const dispatchSeen = makeBoundedCache(2000, 10 * 60 * 1000);
-function dispatchOnce(key) {
+function dispatchOnce(key, botNum) {
     // Unidentifiable messages (no id / no chat) can't be deduped —
     // let them flow rather than risk dropping a real command.
     if (!key || !key.id || !key.remoteJid) return true;
-    const k = key.remoteJid + '|' + (key.fromMe ? '1' : '0') + '|' + key.id;
+    const scope = botNum ? String(botNum).replace(/[^0-9]/g, '') : '';
+    const k = scope + '|' + key.remoteJid + '|' + (key.fromMe ? '1' : '0') + '|' + key.id;
     if (dispatchSeen.get(k)) return false;
     dispatchSeen.set(k, 1);
     return true;
@@ -1650,11 +1662,17 @@ async function xmdPair(number, res = null, mode = 'code') {
                 // re-feeds messages[1..] through here one by one, and
                 // the append gate re-feeds as 'notify'), so checking
                 // messages[0] here covers every dispatch path. A
-                // message ID that already dispatched is dropped
-                // whole — no second reply, no second feature pass.
+                // message ID that already dispatched FOR THIS BOT is
+                // dropped whole — no second reply, no second feature
+                // pass. The check is scoped by sanitizedNumber (this
+                // session's own number): the dedup cache is shared by
+                // every socket on the dyno and message IDs repeat
+                // across receivers (channel posts, shared groups), so
+                // an unscoped key let one bot's dispatch silently
+                // swallow every other bot's copy (fix 2026-12-06).
                 {
                     const mFirst = msg.messages && msg.messages[0];
-                    if (mFirst && !dispatchOnce(mFirst.key)) return;
+                    if (mFirst && !dispatchOnce(mFirst.key, sanitizedNumber)) return;
                 }
                 // PING FAST LANE (2026-12-01): .ping answers before the
                 // feature layer and both command pipelines — the measured
