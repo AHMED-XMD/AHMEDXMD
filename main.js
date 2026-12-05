@@ -28,7 +28,6 @@ const {
     default: makeWASocket,
     useMultiFileAuthState,
     delay,
-    makeCacheableSignalKeyStore,
     jidNormalizedUser,
     Browsers,
     DisconnectReason,
@@ -327,8 +326,40 @@ class SmartCache {
 }
 
 // ========== CACHE INSTANCES ==========
-const messageCache = new SmartCache(300, 180000);
-const groupMetaCache = new SmartCache(100, 300000);
+const messageCache = new SmartCache(150, 180000);
+// Session-halka package (Ahmed's order 2026-12-05): group metadata is
+// cached ONLY while the group is active — an entry idle for more than
+// 30 minutes is evicted, and a miss returns undefined so the caller
+// refetches fresh metadata from WhatsApp on demand (getCachedGroup-
+// Metadata below). Access refreshes the entry (sliding idle window);
+// the map stays LRU-bounded at 500 groups. Encryption/signal keys are
+// a different store and are NOT touched by this cache.
+const GROUP_META_IDLE_MS = 30 * 60 * 1000;
+const GROUP_META_MAX = 500;
+const groupMetaCache = (() => {
+    const map = new Map(); // jid -> { v, at } (at = last access)
+    return {
+        get(jid) {
+            const e = map.get(jid);
+            if (!e) return undefined;
+            if (Date.now() - e.at > GROUP_META_IDLE_MS) { map.delete(jid); return undefined; }
+            e.at = Date.now();
+            map.delete(jid); map.set(jid, e); // LRU refresh
+            return e.v;
+        },
+        set(jid, value) {
+            if (map.has(jid)) map.delete(jid);
+            map.set(jid, { v: value, at: Date.now() });
+            // opportunistic sweep of idle entries, then LRU cap
+            const now = Date.now();
+            for (const [k, e] of map) { if (now - e.at > GROUP_META_IDLE_MS) map.delete(k); }
+            while (map.size > GROUP_META_MAX) map.delete(map.keys().next().value);
+            return true;
+        },
+        delete(jid) { map.delete(jid); },
+        clear() { map.clear(); },
+    };
+})();
 const userCache = new SmartCache(200, 300000);
 
 // ========== LIGHT-SYSTEM BOUNDED CACHES (2026-12-04, TEST FIRST) ==========
@@ -531,25 +562,51 @@ function checkRateLimit(senderNumber) {
 }
 
 // ========== STORE ==========
-function createStore() {
+// RAM round 2 (Ahmed's order 2026-12-05): this legacy message store
+// used to retain 200 messages per chat for EVERY number regardless
+// of settings. Writes are now gated per (number, chat) through the
+// gate function xmdPair passes in — a message is stored ONLY when
+// antidelete/antiedit is on for that chat (the facade settings,
+// resolved by lib/xmd-features antiCaptureForChat). Reads for
+// disabled chats simply miss, exactly like an eviction today.
+// Handled delete/edit events drop their entry (store.drop, called
+// from the messages.update handlers) so nothing lingers.
+const _msgStoresByNumber = new Map(); // number -> store (for /ram evidence)
+function createStore(number, gateFn) {
     const store = {
         messages: {},
+        stats: { stored: 0, skipped: 0, dropped: 0 },
         bind(ev) {
             ev.on('messages.upsert', ({ messages }) => {
                 for (const msg of messages) {
                     const jid = msg.key && msg.key.remoteJid;
                     if (!jid) continue;
+                    if (gateFn && !gateFn(jid)) { store.stats.skipped++; continue; }
                     if (!store.messages[jid]) store.messages[jid] = [];
                     store.messages[jid].push(msg);
+                    store.stats.stored++;
                     if (store.messages[jid].length > 200) store.messages[jid].shift();
                 }
             });
+        },
+        drop(jid, id) {
+            const arr = store.messages[jid];
+            if (!arr || !id) return;
+            const next = arr.filter(m => !(m.key && m.key.id === id));
+            if (next.length !== arr.length) store.stats.dropped += arr.length - next.length;
+            if (next.length) store.messages[jid] = next; else delete store.messages[jid];
+        },
+        entryCount() {
+            let n = 0;
+            for (const jid in store.messages) n += store.messages[jid].length;
+            return n;
         },
         async loadMessage(jid, id) {
             if (!store.messages[jid]) return null;
             return store.messages[jid].find(m => m.key && m.key.id === id) || null;
         }
     };
+    if (number) _msgStoresByNumber.set(String(number), store);
     return store;
 }
 
@@ -1077,7 +1134,16 @@ async function xmdPair(number, res = null, mode = 'code') {
         await importSignalKeysFromDir(sanitizedNumber, sessionPath).catch(() => {});
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
         const logger = pino({ level: 'silent' }); // PERF 2026-12-01: NODE_ENV is unset on Heroku, so this ran at 'debug' and libsignal dumped full session objects (baseKey Buffers) on EVERY signal op — the log flood that starved the event loop and made sends wait seconds.
-        const store = createStore();
+        // RAM round 2 (2026-12-05): gate the legacy message store by
+        // this number's OWN antidelete/antiedit settings, per chat —
+        // resolved lazily per message from the live facade settings.
+        const storeGate = (jid) => {
+            try {
+                const fac = require('./lib/xmd-adapter').getFacade(sanitizedNumber);
+                return require('./lib/xmd-features').antiCaptureForChat(fac && fac.settings, jid);
+            } catch (e) { return false; }
+        };
+        const store = createStore(sanitizedNumber, storeGate);
 
         // ARSLAN PAIRING SYSTEM (Ahmed's order 2026-12-01, test build): the
         // original Mishu-MD pairing recipe — signal keys stay in the local
@@ -1090,7 +1156,9 @@ async function xmdPair(number, res = null, mode = 'code') {
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
-                keys: makeCacheableSignalKeyStore(signalStore, logger),
+                // RAM round 2 (2026-12-05): ONE bounded cache layer —
+                // the stock makeCacheableSignalKeyStore never evicts.
+                keys: makeBoundedKeyStore(signalStore, 3000),
             },
             printQRInTerminal: false,
             logger: pino({ level: "silent" }),
@@ -1215,6 +1283,16 @@ async function xmdPair(number, res = null, mode = 'code') {
             } catch (error) {
                 console.error('[ANTIDELETE ERROR]', error.message);
             }
+            // RAM round 2 (2026-12-05): a handled delete/edit event
+            // consumes its stored copy — drop it, nothing lingers.
+            try {
+                for (const u of updates || []) {
+                    const proto = u && u.update && u.update.message && u.update.message.protocolMessage;
+                    if (proto && (proto.type === 0 || proto.type === 14) && proto.key && proto.key.id) {
+                        store.drop(proto.key.remoteJid || (u.key && u.key.remoteJid), proto.key.id);
+                    }
+                }
+            } catch (e) {}
         });
 
         conn.ev.on('connection.update', async (update) => {
@@ -1626,7 +1704,11 @@ async function xmdPair(number, res = null, mode = 'code') {
                 }
 
                 if (mek.message && mek.key?.id && mek.key.remoteJid !== 'status@broadcast') {
-                    messageCache.set(mek.key.id, mek);
+                    // Session-halka (2026-12-05): sent-proto cache for
+                    // getMessage — cap 150 (SmartCache instance), TTL
+                    // 24h. getMessage still returns ONLY a real cached
+                    // proto, undefined on a miss.
+                    messageCache.set(mek.key.id, mek, 24 * 60 * 60 * 1000);
                 }
 
                 if (config.READ_MESSAGE === 'true') {
@@ -2004,6 +2086,16 @@ async function xmdPair(number, res = null, mode = 'code') {
             }
             // AHMED XMD per-session anti-delete/edit capture (facade scopes).
             try { require('./lib/xmd-features').onUpdate(conn, updates); } catch {}
+            // RAM round 2 (2026-12-05): a handled delete/edit event
+            // consumes its stored copy — drop it, nothing lingers.
+            try {
+                for (const u of updates || []) {
+                    const proto = u && u.update && u.update.message && u.update.message.protocolMessage;
+                    if (proto && (proto.type === 0 || proto.type === 14) && proto.key && proto.key.id) {
+                        store.drop(proto.key.remoteJid || (u.key && u.key.remoteJid), proto.key.id);
+                    }
+                }
+            } catch (e) {}
         });
     } catch (err) {
         xmdLog(`AHMED XMD Pair error: ${err.message}`, 'error');
@@ -2316,7 +2408,8 @@ async function startQrPair(attemptId, reqNumber) {
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
-                keys: makeCacheableSignalKeyStore(state.keys, logger),
+                // RAM round 2 (2026-12-05): bounded key cache (see xmdPair).
+                keys: makeBoundedKeyStore(state.keys, 3000),
             },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
@@ -3071,13 +3164,31 @@ router.get('/active', (req, res) => {
 
 router.get('/ram', (req, res) => {
     const m = process.memoryUsage();
+    // RAM round 2 evidence (2026-12-05): anti-delete/edit capture
+    // store counters — stored/skipped/dropped for the gated legacy
+    // store, plus the live facade _msgCache sizes.
+    let antiCapture = null;
+    try {
+        let entries = 0, stored = 0, skipped = 0, dropped = 0, facadeCached = 0;
+        for (const st of _msgStoresByNumber.values()) {
+            entries += st.entryCount();
+            stored += st.stats.stored; skipped += st.stats.skipped; dropped += st.stats.dropped;
+        }
+        const adapter = require('./lib/xmd-adapter');
+        for (const n of activeSockets.keys()) {
+            const f = adapter.getFacade(n);
+            if (f && f._msgCache) facadeCached += f._msgCache.size;
+        }
+        antiCapture = { entries, stored, skipped, dropped, facadeCached };
+    } catch (e) {}
     res.json({
         status: 'success',
         rssMb: Math.round(m.rss / 1048576),
         heapUsedMb: Math.round(m.heapUsed / 1048576),
         heapTotalMb: Math.round(m.heapTotal / 1048576),
         activeSessions: activeSockets.size,
-        boundedCaches: _boundedCaches.length
+        boundedCaches: _boundedCaches.length,
+        antiCapture
     });
 });
 
@@ -3196,8 +3307,10 @@ router.get('/force-code', async (req, res) => {
         // Fresh registration: the old session AND its signal keys were
         // deleted above, so this socket's keys go straight to Postgres.
         let signalStore = state.keys;
+        let dbBackedKeys = false;
         if (isDbEnabled()) {
             signalStore = createDbSignalKeyStore(sanitizedNumber);
+            dbBackedKeys = true;
         }
 
         // ============================================
@@ -3208,7 +3321,12 @@ router.get('/force-code', async (req, res) => {
         const conn = makeWASocket({
             auth: {
                 creds: state.creds,
-                keys: makeCacheableSignalKeyStore(signalStore, logger),
+                // RAM round 2 (2026-12-05): ONE bounded cache layer —
+                // the DB signal store already caches internally (LRU
+                // 4000 in lib/dbsession), so it is passed bare; the
+                // file-backed store gets the bounded wrapper instead
+                // of the never-evicting stock one.
+                keys: dbBackedKeys ? signalStore : makeBoundedKeyStore(signalStore, 3000),
             },
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
