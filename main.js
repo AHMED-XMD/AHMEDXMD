@@ -4889,7 +4889,7 @@ async function autoReconnectFromGitHub() {
     }
 }
 
-setTimeout(() => { autoReconnectFromGitHub(); }, 3000);
+setTimeout(async () => { try { await require('./lib/restore-import').maybeRestore(); } catch (_) {} autoReconnectFromGitHub(); }, 3000);
 
 // ============================================
 // 🧹 CLEANUP
