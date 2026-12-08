@@ -71,7 +71,9 @@ async function sendMenuAudio(sock, ctx, quotedMsg) {
   } catch (e) {}
 }
 
-const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic', 'privacy', 'nsfw']
+// Section order (owner order 2026-12-08: ISLAMIC sits immediately
+// below AI; everything else keeps its place).
+const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'islamic', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'privacy', 'nsfw']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
   owner: 'OWNER',
