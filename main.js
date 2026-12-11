@@ -653,9 +653,18 @@ async function notifySessionExpired(n) {
 // app-state sync in the background until the phone shares it.
 function ensureAppStateKey(conn, number) {
     try {
-        if (conn && conn.authState && conn.authState.creds && conn.authState.creds.myAppStateKeyId) return;
-        const { nudgeAppStateSync } = require('./lib/no-error');
-        setTimeout(() => { try { nudgeAppStateSync(conn, String(number || '')); } catch (e) {} }, 5000);
+        const { nudgeAppStateSync, hasAppStateKey } = require('./lib/no-error');
+        // AHMED-XMD app-state key permanent fix (test 4f201d0, owner
+        // confirmed test 2026-12-11, LIVE): creds.myAppStateKeyId alone
+        // proves nothing — restored sessions reference a keyId whose
+        // material was never persisted, and the old check returned
+        // early for exactly those broken sessions (.clear/.pinchat
+        // failed for users). Verify the key MATERIAL; if missing, the
+        // nudge sends an APP_STATE_SYNC_KEY_REQUEST to the phone.
+        hasAppStateKey(conn).then((has) => {
+            if (has) return;
+            setTimeout(() => { try { nudgeAppStateSync(conn, String(number || '')); } catch (e) {} }, 5000);
+        }).catch(() => {});
     } catch (e) {}
 }
 
@@ -1585,7 +1594,8 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 // to THIS host, so claim it before any other host's boot
                 // restore can pick it up. Plain reconnects skip this and
                 // keep their existing owner.
-                if (stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) {
+                const freshPair = !!(stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened);
+                if (freshPair) {
                     claimSessionHost(sanitizedNumber, HOST_ID).catch(() => {});
                     // Admin pair log (owner ask 2026-11-27): record the
                     // FRESH pairing in the Postgres outbox — reconnects
@@ -1644,8 +1654,15 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     console.error('[Channel] Follow error:', e.message);
                 }
                 
-                // START MESSAGE (owner-approved design 2026-12-06): plain
-                // image + caption via sendMessage to the user's own inbox
+                // START MESSAGE (owner-approved design 2026-12-06; owner
+                // order 2026-12-11: restart/update par inbox message BAND —
+                // sirf pehli dafa fresh pair par aye, reconnect/restart par
+                // nahi. freshPair wahi gate hai jo host-claim/pair-log use
+                // karta hai: pre-open status paired/qr_pairing + !everOpened.)
+                if (!freshPair) {
+                    console.log(`[Connected] Start message skipped (reconnect) for ${sanitizedNumber}`);
+                } else {
+                // plain image + caption via sendMessage to the user's own inbox
                 // (self-chat). The old hydrated-template relay "succeeded"
                 // server-side but current WhatsApp clients never render
                 // template messages, so users saw nothing while the log
@@ -1687,6 +1704,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     } catch (e2) {
                         console.error('[Connected] Start message error:', e2.message);
                     }
+                }
                 }
             }
             if (connection === 'close') {
