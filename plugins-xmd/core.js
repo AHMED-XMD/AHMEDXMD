@@ -173,6 +173,23 @@ function canonType(pattern, type) {
 
 const MENU_TITLES = { ...CATEGORY_TITLES, owner: 'OWNER' }
 
+// i18n (owner order 2026-12-11, TEST): menu headings/labels follow
+// the number's chosen language; command names stay English.
+// Non-Latin titles skip the mathematical-bold styling (it only
+// covers A-Z) and print as-is.
+function T(ctx, key, vars) {
+  try { return ctx.t(key, vars) } catch { return require('../lib/i18n').t('en', key, vars) }
+}
+function catTitle(ctx, cat) {
+  const title = T(ctx, 'cat_' + cat)
+  const shown = title === 'cat_' + cat ? (MENU_TITLES[cat] || cat.toUpperCase()) : title
+  return /^[\x00-\x7F]+$/.test(shown) ? boldSerif(shown) : shown
+}
+function heading(ctx, key) {
+  const title = T(ctx, key)
+  return /^[\x00-\x7F]+$/.test(title) ? smallCaps(title) : title
+}
+
 // Small caps (ᴀʟɪᴠᴇ style) for menu command names — owner pick
 // 2026-11-30 (sample 2 of 4). s/x have no small-cap glyph and stay
 // as-is, same quirk as the channel template.
@@ -257,14 +274,14 @@ function buildMenu(ctx, onlyCat) {
   if (!onlyCat) {
     lines.push(
       '',
-      '┌──── *sʏsᴛᴇᴍ ɪɴꜰᴏ* ────┐',
-      `│ 👤 *User:* ${ctx.pushName}`,
-      `│ 📱 *Bot No:* ${ctx.session.number}`,
-      `│ 📍 *Prefix:* \` ${prefix === '' ? 'none' : prefix} \``,
-      `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
-      `│ ⏳ *Uptime:* ${uptimeStr}`,
-      `│ 📅 *Date:* ${dateStr}`,
-      `│ 📊 *Total Cmds:* ${list.length}`,
+      '┌──── *' + heading(ctx, 'system_info') + '* ────┐',
+      `│ 👤 *${T(ctx, 'user')}:* ${ctx.pushName}`,
+      `│ 📱 *${T(ctx, 'bot_no')}:* ${ctx.session.number}`,
+      `│ 📍 *${T(ctx, 'prefix')}:* \` ${prefix === '' ? 'none' : prefix} \``,
+      `│ 🔐 *${T(ctx, 'mode')}:* ${T(ctx, s.mode === 'self' ? 'private' : 'public')}`,
+      `│ ⏳ *${T(ctx, 'uptime')}:* ${uptimeStr}`,
+      `│ 📅 *${T(ctx, 'date')}:* ${dateStr}`,
+      `│ 📊 *${T(ctx, 'total_cmds')}:* ${list.length}`,
       '└━━━━━━━━━━━━━━━━━━━━━━━━┘'
     )
   }
@@ -274,15 +291,15 @@ function buildMenu(ctx, onlyCat) {
     if (onlyCat && cat !== onlyCat) continue
     const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
-    lines.push('', `┌───〔 *${boldSerif(MENU_TITLES[cat] || cat.toUpperCase())}* 〕───`)
+    lines.push('', `┌───〔 *${catTitle(ctx, cat)}* 〕───`)
     for (const r of regs) lines.push(`│ ${prefix}${smallCaps(r.pattern)}`)
     lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
   }
   lines.push(
     '',
     onlyCat
-      ? `_Type \`${prefix}menu\` for all sections._`
-      : `_Use \`${prefix}help <command>\` for detailed usage info._`,
+      ? `_${T(ctx, 'type_menu_all', { prefix })}_`
+      : `_${T(ctx, 'use_help', { prefix })}_`,
     '',
     '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
   )
@@ -314,7 +331,7 @@ function buildMenuCaption(ctx) {
   for (const cat of cats) {
     const n = list.filter((r) => r.type === cat).length
     if (!n) continue
-    cells.push(`${MENU_TITLES[cat] || cat.toUpperCase()} ${n}`)
+    cells.push(`${T(ctx, 'cat_' + cat) === 'cat_' + cat ? (MENU_TITLES[cat] || cat.toUpperCase()) : T(ctx, 'cat_' + cat)} ${n}`)
   }
   const catRows = []
   for (let i = 0; i < cells.length; i += 3) {
@@ -325,18 +342,18 @@ function buildMenuCaption(ctx) {
     bannerMid,
     '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
     '',
-    '┌──── *sʏsᴛᴇᴍ ɪɴꜰᴏ* ────┐',
-    `│ 👤 *User:* ${ctx.pushName}`,
-    `│ 🔐 *Mode:* ${s.mode === 'self' ? 'PRIVATE' : 'PUBLIC'}`,
-    `│ ⏳ *Uptime:* ${uptimeStr}`,
-    `│ 📊 *Commands:* ${list.length}`,
+    '┌──── *' + heading(ctx, 'system_info') + '* ────┐',
+    `│ 👤 *${T(ctx, 'user')}:* ${ctx.pushName}`,
+    `│ 🔐 *${T(ctx, 'mode')}:* ${T(ctx, s.mode === 'self' ? 'private' : 'public')}`,
+    `│ ⏳ *${T(ctx, 'uptime')}:* ${uptimeStr}`,
+    `│ 📊 *${T(ctx, 'commands')}:* ${list.length}`,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
-    '┌──── *ᴄᴀᴛᴇɢᴏʀɪᴇs* ────┐',
+    '┌──── *' + heading(ctx, 'categories') + '* ────┐',
     ...catRows,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
     '',
-    `_Type ${prefix}menu <section> — e.g. ${prefix}menu download — for one section, or ${prefix}list for the full guide._`,
+    `_${T(ctx, 'type_menu_section', { prefix })}_`,
     '',
     '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !',
   ].join('\n')
@@ -363,9 +380,9 @@ function buildList(ctx) {
     bannerMid,
     '┗━━━━━━━━━━━━━━━━━━━━━━━━┛',
     '',
-    '┌──── *ᴄᴏᴍᴍᴀɴᴅ ɢᴜɪᴅᴇ* ────┐',
-    `│ 📊 *Total Commands:* ${list.length}`,
-    '│ Every command shows what it does.',
+    '┌──── *' + heading(ctx, 'command_guide') + '* ────┐',
+    `│ 📊 *${T(ctx, 'total_cmds')}:* ${list.length}`,
+    `│ ${T(ctx, 'guide_line')}`,
     '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
   ]
   const cats = [...CATEGORY_ORDER]
@@ -373,7 +390,7 @@ function buildList(ctx) {
   for (const cat of cats) {
     const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
-    lines.push('', `┌───〔 *${MENU_TITLES[cat] || cat.toUpperCase()}* 〕───`)
+    lines.push('', `┌───〔 *${catTitle(ctx, cat)}* 〕───`)
     for (const r of regs) lines.push(`│ ${prefix}${r.pattern} — ${cleanDesc(r.desc)}`)
     lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
   }
@@ -464,10 +481,10 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         const start = Date.now()
         const sent = await sock
-          .sendMessage(ctx.jid, { text: '⚡ Pinging...' }, { quoted: msg })
+          .sendMessage(ctx.jid, { text: T(ctx, 'pinging') }, { quoted: msg })
           .catch(() => null)
         const ms = Date.now() - start
-        const pong = `⚡ *Pong!* ${ms} ms`
+        const pong = T(ctx, 'pong', { ms })
         if (sent) {
           await sock
             .sendMessage(ctx.jid, { text: pong, edit: sent.key })
@@ -488,7 +505,7 @@ module.exports = {
         const min = Math.floor((up % 3600) / 60)
         const s = up % 60
         await ctx.reply(
-          `┌──── *sᴛᴀᴛᴜs* ────┐\n│ ✅ *Status:* AHMED XMD is alive\n│ 📱 *Number:* ${ctx.session.number}\n│ ⏱️ *Session uptime:* ${h}h ${min}m ${s}s\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *${heading(ctx, 'status')}* ────┐\n│ ✅ *${T(ctx, 'status')}:* ${T(ctx, 'alive_line')}\n│ 📱 *${T(ctx, 'number')}:* ${ctx.session.number}\n│ ⏱️ *${T(ctx, 'session_uptime')}:* ${h}h ${min}m ${s}s\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },
@@ -527,17 +544,17 @@ module.exports = {
           const cats = []
           for (const r of list) if (!cats.includes(r.type)) cats.push(r.type)
           const lines = [
-            '┌──── *ʜᴇʟᴘ* ────┐',
-            '│ ❓ *AHMED XMD — Help*',
-            `│ ◦ Details for a command: ${prefix}help <command>`,
-            `│ ◦ Full command list: ${prefix}menu`,
+            '┌──── *' + heading(ctx, 'help') + '* ────┐',
+            `│ ❓ *AHMED XMD — ${T(ctx, 'help')}*`,
+            `│ ◦ ${T(ctx, 'help_details')}: ${prefix}help <command>`,
+            `│ ◦ ${T(ctx, 'full_list')}: ${prefix}menu`,
             '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
             '',
-            '┌───〔 *CATEGORIES* 〕───',
+            `┌───〔 *${heading(ctx, 'categories')}* 〕───`,
           ]
           for (const cat of cats) {
             const n = list.filter((r) => r.type === cat).length
-            lines.push(`│ ${CATEGORY_TITLES[cat] || cat.toUpperCase()} — ${n} commands`)
+            lines.push(`│ ${T(ctx, 'cat_' + cat) === 'cat_' + cat ? (CATEGORY_TITLES[cat] || cat.toUpperCase()) : T(ctx, 'cat_' + cat)} — ${n} ${T(ctx, 'commands')}`)
           }
           lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
           return ctx.reply(lines.join('\n'))
@@ -576,16 +593,16 @@ module.exports = {
         }
         if (!reg) {
           return ctx.reply(
-            `❌ Command *${name}* not found. See the full list with ${prefix}menu.`
+            T(ctx, 'not_found', { name, prefix })
           )
         }
         const lines = [
-          '┌──── *ʜᴇʟᴘ* ────┐',
+          '┌──── *' + heading(ctx, 'help') + '* ────┐',
           `│ ❓ *${prefix}${reg.pattern}*`,
           `│ 📝 ${reg.desc || '—'}`,
-          `│ 📂 *Category:* ${CATEGORY_TITLES[reg.type] || reg.type.toUpperCase()}`,
-          `│ 👥 *Access:* ${reg.fromMe ? 'Owner only (own number)' : 'Everyone'}`,
-          `│ ⌨️ *Usage:* ${reg.usage || `${prefix}${reg.pattern}`}`,
+          `│ 📂 *${T(ctx, 'category')}:* ${T(ctx, 'cat_' + reg.type) === 'cat_' + reg.type ? (CATEGORY_TITLES[reg.type] || reg.type.toUpperCase()) : T(ctx, 'cat_' + reg.type)}`,
+          `│ 👥 *${T(ctx, 'access')}:* ${reg.fromMe ? T(ctx, 'owner_only') : T(ctx, 'everyone')}`,
+          `│ ⌨️ *${T(ctx, 'usage')}:* ${reg.usage || `${prefix}${reg.pattern}`}`,
           '└━━━━━━━━━━━━━━━━━━━━━━━━┘',
         ]
         return ctx.reply(lines.join('\n'))
@@ -604,7 +621,7 @@ module.exports = {
           ? new Date(connectedAt).toLocaleString()
           : '—'
         await ctx.reply(
-          `┌──── *ᴜᴘᴛɪᴍᴇ* ────┐\n│ 📱 *Number:* ${ctx.session.number}\n│ 🟢 *Session uptime:* ${fmtDur(upSec)}\n│ 🔌 *Connected since:* ${since}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          `┌──── *${heading(ctx, 'uptime')}* ────┐\n│ 📱 *${T(ctx, 'number')}:* ${ctx.session.number}\n│ 🟢 *${T(ctx, 'session_uptime')}:* ${fmtDur(upSec)}\n│ 🔌 *${T(ctx, 'connected_since')}:* ${since}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
         )
       },
     },

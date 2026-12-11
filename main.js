@@ -1694,25 +1694,35 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 // template messages, so users saw nothing while the log
                 // claimed success — and that false success suppressed the
                 // plain fallback. A normal sendMessage is the delivery fix.
+                // i18n (owner order 2026-12-11, TEST): start message in
+                // the number's chosen language (default English).
+                let _lang = 'en';
+                try {
+                    const _fac = require('./lib/xmd-adapter').getFacade(sanitizedNumber);
+                    await _fac.load().catch(() => {});
+                    _lang = _fac.settings.language || 'en';
+                } catch (e) {}
+                const _t = (k) => require('./lib/i18n').t(_lang, k);
                 const startMsg = `┏━━━━━━━━━━━━━━━━━━┓
 ┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃
 ┗━━━━━━━━━━━━━━━━━━┛
 
-┌──── *ʙᴏᴛ ᴄᴏɴɴᴇᴄᴛᴇᴅ* ────┐
-│ ◦ Your bot is now live on this number
-│ ◦ AHMED XMD is your personal WhatsApp bot
-│ ◦ Fast, light and always on
+┌──── *${_t('start_connected')}* ────┐
+│ ◦ ${_t('start_live')}
+│ ◦ ${_t('start_personal')}
+│ ◦ ${_t('start_fast')}
 └──────────────────────┘
 
-┌──── *ᴏɴᴇ ʀᴇǫᴜᴇsᴛ* ────┐
-│ ◦ Please wait 2 minutes
-│ ◦ Your bot is getting ready
-│ ◦ After that, every command answers at full speed
+┌──── *${_t('one_request')}* ────┐
+│ ◦ ${_t('wait_ready')}
+│ ◦ ${_t('getting_ready')}
+│ ◦ ${_t('full_speed')}
 └──────────────────────┘
 
-┌──── *ǫᴜɪᴄᴋ sᴛᴀʀᴛ* ────┐
-│ ◦ .menu — full command list
-│ ◦ .ping — check bot speed
+┌──── *${_t('quick_start')}* ────┐
+│ ◦ .menu — ${_t('menu_desc')}
+│ ◦ .ping — ${_t('ping_desc')}
+│ ◦ .language — ${_t('language_choose')}
 └──────────────────────┘
 
 > ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`;

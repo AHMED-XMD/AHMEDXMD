@@ -1,4 +1,5 @@
 'use strict'
+const i18n = require('../lib/i18n')
 
 /*
  * AHMED XMD — owner commands plugin.
@@ -167,12 +168,12 @@ module.exports = {
         const m = (args || '').trim().toLowerCase()
         if (m !== 'public' && m !== 'self') {
           return ctx.reply(
-            `🔐 Your mode is currently *${ctx.session.settings.mode}*.\n◦ *public* — anyone can use your bot's commands\n◦ *self* — only you (the paired number)\n◦ *Use:* .mode public / .mode self`
+            `${ctx.t('mode_current', { mode: ctx.session.settings.mode })}\n◦ *public* — ${ctx.t('mode_public_desc')}\n◦ *self* — ${ctx.t('mode_self_desc')}\n◦ *${ctx.t('use')}:* .mode public / .mode self`
           )
         }
         ctx.session.settings.mode = m
         ctx.saveSettings()
-        await ctx.reply(`✅ Your bot mode is now *${m}*`)
+        await ctx.reply(ctx.t('mode_set', { mode: m }))
       },
     },
     {
@@ -186,7 +187,7 @@ module.exports = {
         const antilinkOn = groups.filter((g) => g.antilink).length
         const welcomeOn = groups.filter((g) => g.welcome).length
         await ctx.reply(
-          `┌──── *sᴇᴛᴛɪɴɢs* ────┐\n│ 🤖 *Bot name:* ${s.botName}\n│ ⚡ *Prefix:* ${s.prefix === '' ? 'none (bare + dot both work)' : s.prefix}\n│ 🔐 *Mode:* ${s.mode}\n│ 🔗 *Antilink:* ON in ${antilinkOn} group(s)\n│ 👋 *Welcome:* ON in ${welcomeOn} group(s)\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *Change:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
+          `┌──── *${ctx.t('settings_title')}* ────┐\n│ 🤖 *${ctx.t('bot_name')}:* ${s.botName}\n│ 🌍 *${ctx.t('language_title')}:* ${i18n.languageName(s.language)}\n│ ⚡ *${ctx.t('prefix')}:* ${s.prefix === '' ? 'none (bare + dot both work)' : s.prefix}\n│ 🔐 *${ctx.t('mode')}:* ${s.mode}\n│ 🔗 *${ctx.t('antilink')}:* ${ctx.t('common_on')} in ${antilinkOn} ${ctx.t('group_s')}\n│ 👋 *${ctx.t('welcome')}:* ${ctx.t('common_on')} in ${welcomeOn} ${ctx.t('group_s')}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n◦ *${ctx.t('change')}:* ${s.prefix}setprefix <anything — name, number, symbols — or null for no prefix> • ${s.prefix}mode public|self\n\n⚡ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐀𝐇𝐌𝐄𝐃 𝐗`
         )
       },
     },
