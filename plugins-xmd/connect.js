@@ -51,7 +51,7 @@ module.exports = {
         }
         try {
           await Promise.race([
-            pair(number, mockRes, 'code'),
+            pair(number, mockRes, 'code', { explicitRepair: true }),
             new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30000)),
           ])
         } catch {}

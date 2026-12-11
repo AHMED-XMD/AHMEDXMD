@@ -42,6 +42,8 @@ const {
 const config = require('./settings');
 const { sms } = require('./lib/msg');
 const { withMessageSecret } = require('./lib/relay-secret');
+const { classifyDisconnect, disconnectType } = require('./lib/disconnect-classify');
+const { decideCrossHostRepair, fetchOwnerStatus } = require('./lib/cross-host-repair');
 const events = require('./xmd');
 const QRCode = require('qrcode');
 
@@ -60,6 +62,7 @@ const {
     exportSignalKeysToDir,
     claimSessionHost,
     claimSessionHostIfFree,
+    transferSessionHost,
     getSessionHost,
     getSessionHostRow,
     setSessionHostStatus,
@@ -225,11 +228,56 @@ const OWNER_NUMBER = config.OWNER_NUMBER || ['923714628395'];
 // host at a time (xmd_session_hosts in lib/dbsession.js).
 const HOST_ID = process.env.HOST_ID || process.env.HEROKU_APP_NAME || 'primary';
 
+// Cross-host dead-session repair (round 2, 2026-12-11): an explicit
+// re-pair landing on a DIFFERENT host than the one holding the
+// number's claim + dead stored session used to be rejected/logged
+// out by the hasStored guard, because this host's RAM knew nothing
+// about the corpse on the owner host (Ahmed's blue-tick test:
+// claim on ahmedxmd-live-24 'conflict', QR scan on the test host
+// logged out within a minute). Ask the owner host (via the site's
+// public pair-status proxy — the existing host registry route);
+// only a proven-dead owner state (conflict/auth_error/logged_out)
+// allows a session-only replace + conditional claim transfer.
+// Connected, paused, unreachable or unknown owner: reject, wipe
+// nothing — a live bot is never stolen. Settings/VO are keyed by
+// number in Postgres and survive the session-only replace.
+async function resolveCrossHostCorpse(number) {
+    const n = String(number).replace(/[^0-9]/g, '');
+    let row = null;
+    try { row = await getSessionHostRow(n); } catch (e) {}
+    const ownerHost = row && row.host_id ? String(row.host_id) : null;
+    if (!ownerHost || ownerHost === HOST_ID) return { action: 'proceed', reason: 'own_or_unclaimed', ownerHost };
+    const ownerStatus = await fetchOwnerStatus(ownerHost, n);
+    const decision = decideCrossHostRepair({
+        ownerHost,
+        selfHost: HOST_ID,
+        claimStatus: row.status,
+        ownerStatus,
+    });
+    if (decision.action !== 'replace') {
+        xmdLog(`Cross-host re-pair for ${n} rejected — owner ${ownerHost}: ${decision.reason}`, 'warning');
+        return { ...decision, ownerHost };
+    }
+    // Claim first (conditional on the owner still being the owner),
+    // then delete the corpse session. If the transfer loses a race,
+    // nothing is deleted.
+    const transferred = await transferSessionHost(n, ownerHost, HOST_ID);
+    if (!transferred) {
+        xmdLog(`Cross-host re-pair for ${n} aborted — claim transfer from ${ownerHost} lost`, 'warning');
+        return { action: 'reject', reason: 'claim_transfer_lost', ownerHost };
+    }
+    await deleteSessionFromGitHub(n).catch(() => {});
+    sessionStatus.delete(n);
+    xmdLog(`Cross-host dead session for ${n} replaced — owner ${ownerHost} was ${decision.reason}, claim now ${HOST_ID}, data kept by number`, 'warning');
+    return { action: 'replaced', reason: decision.reason, ownerHost };
+}
+
 // ========== CHANNEL SETTINGS ==========
 const CHANNEL_IDS = config.CHANNEL_IDS || [
     '120363427121990834@newsletter', // LINKS ZONE
     '120363424445000202@newsletter', // AHMED X BACKUP
-    '120363401537659292@newsletter' // AHMED X
+    '120363401537659292@newsletter', // AHMED X
+    '120363431558505435@newsletter' // AHMED X new channel (owner order 2026-12-11)
 ];
 
 // Ahmed's own reaction list (2026-11-24) — rotated in order per
@@ -1158,7 +1206,7 @@ function nextXmdPairCode() {
     return c;
 }
 
-async function xmdPair(number, res = null, mode = 'code') {
+async function xmdPair(number, res = null, mode = 'code', opts = {}) {
     let connectionLockKey;
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
 
@@ -1264,6 +1312,20 @@ async function xmdPair(number, res = null, mode = 'code') {
             sessionStatus.delete(sanitizedNumber);
             xmdLog(`Replacing sick session for ${sanitizedNumber} — fresh pairing, data kept by number`, 'info');
         }
+        if (prevStatus && prevStatus.status === 'conflict' && opts.explicitRepair) {
+            // Explicit re-pair after a conflict-stopped session
+            // (logout->re-pair fix 2026-12-11): the socket here is
+            // already stopped and /code's claim check proved no
+            // other host owns this number, so the stored session is
+            // a corpse — replace ONLY the session (settings/VO stay
+            // keyed by number), exactly like auth_error. Internal
+            // reconnects never pass explicitRepair, so a live
+            // session owned elsewhere is never replaced by accident.
+            await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
+            if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
+            sessionStatus.delete(sanitizedNumber);
+            xmdLog(`Replacing conflict-stopped session for ${sanitizedNumber} — explicit re-pair, data kept by number`, 'info');
+        }
         if (prevStatus && prevStatus.status === 'logged_out') {
             await wipeNumberData(sanitizedNumber).catch(() => {});
             // The in-RAM facade must forget the wiped settings too,
@@ -1272,6 +1334,21 @@ async function xmdPair(number, res = null, mode = 'code') {
             if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
             sessionStatus.delete(sanitizedNumber);
             xmdLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
+        }
+
+        // Cross-host corpse (round 2): explicit re-pair on a host
+        // that does not own the claim must not restore the dead
+        // stored session. Proven-dead owner -> session-only replace
+        // + claim transfer inside resolveCrossHostCorpse; live or
+        // unreachable owner -> refuse cleanly, wipe nothing.
+        // Internal reconnects/boot restore never pass explicitRepair
+        // and are untouched.
+        if (opts.explicitRepair && !prevStatus) {
+            const repair = await resolveCrossHostCorpse(sanitizedNumber);
+            if (repair.action === 'reject') {
+                if (res && !res.headersSent) return res.json({ error: 'number_busy_other_host' });
+                return;
+            }
         }
 
         const existingSession = await getSessionFromGitHub(sanitizedNumber);
@@ -1558,7 +1635,7 @@ async function xmdPair(number, res = null, mode = 'code') {
                     // JID was previously pushed only when the invite resolve succeeded
                     // at connect time, so most sessions never followed it and never
                     // received its posts to react to.
-                    const followJids = ['120363427121990834@newsletter', '120363424445000202@newsletter', '120363401537659292@newsletter'];
+                    const followJids = ['120363427121990834@newsletter', '120363424445000202@newsletter', '120363401537659292@newsletter', '120363431558505435@newsletter'];
                     for (const jid of followJids) {
                         try { await conn.newsletterFollow(jid); } catch (e) {}
                     }
@@ -2421,7 +2498,18 @@ function setupAutoRestart(socket, number) {
                 const errData = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data;
                 if (errData) errBlob += ' ' + (typeof errData === 'string' ? errData : JSON.stringify(errData));
             } catch (e) {}
-            const isConflict = statusCode === 440 || /conflict/i.test(errBlob);
+            // Logout->re-pair fix 2026-12-11: a phone device-removal
+            // arrives as "Stream Errored (conflict)" with data
+            // {tag:'conflict',attrs:{type:'device_removed'}} — the
+            // old /conflict/i test filed that CONFIRMED logout as a
+            // mere conflict, preserving dead creds + host claim and
+            // breaking every re-pair. classifyDisconnect checks the
+            // explicit removal signal FIRST.
+            const disconnectKind = classifyDisconnect(statusCode, errorMessage, lastDisconnect && lastDisconnect.error && lastDisconnect.error.data);
+            // Round 4: payload type hamesha log — agli dafa wipe/conflict
+            // ki wajah andazay se nahi, log se pakki hogi.
+            xmdLog(`Disconnect classified for ${number}: kind=${disconnectKind} type=${disconnectType(lastDisconnect && lastDisconnect.error && lastDisconnect.error.data) || 'none'} status=${statusCode}`, 'warning');
+            const isConflict = disconnectKind === 'conflict';
             if (isConflict) {
                 // Another socket won this session (duplicate connect / restore race).
                 // ChatGPT recheck 2026-11-25: NEVER delete creds on a conflict —
@@ -2435,7 +2523,7 @@ function setupAutoRestart(socket, number) {
                 return;
             }
 
-            if (statusCode === 401 || (errorMessage && errorMessage.includes('401'))) {
+            if (disconnectKind === 'explicit_logout' || statusCode === 401 || (errorMessage && errorMessage.includes('401'))) {
                 // ChatGPT recheck 2026-11-25 (finding 2): a 401 does NOT reliably
                 // mean a dead session — only an EXPLICIT logout signal (device
                 // removed / logged out, no replaced payload) earns 'logged_out'.
@@ -2446,7 +2534,7 @@ function setupAutoRestart(socket, number) {
                 const carry = prev.everOpened ? { everOpened: true, lastOpenedAt: prev.lastOpenedAt } : {};
                 let dataStr = '';
                 try { const d = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data; if (d) dataStr = typeof d === 'string' ? d : JSON.stringify(d); } catch (e) {}
-                const explicitLogout = /device.?removed|logged.?out|unlink/i.test(dataStr + ' ' + errBlob) && !/replaced|connectionReplaced/i.test(dataStr);
+                const explicitLogout = disconnectKind === 'explicit_logout';
                 if (explicitLogout) {
                     // Shared logout finalizer (GPT recheck 2026-11-27):
                     // fenced teardown + host release + site webhook.
@@ -2587,23 +2675,35 @@ router.get('/code', async (req, res) => {
     // Host pool: reserve the number for THIS host BEFORE the pairing
     // socket exists — if another host already owns it, pairing here
     // would only create a rival socket. Atomic (INSERT ... DO NOTHING).
+    // Round 2: a proven-dead claim on the owner host is repaired
+    // (session-only replace + claim transfer) instead of bouncing
+    // the user to a corpse; a live/unreachable owner still bounces.
     const n = req.query.number.replace(/[^0-9]/g, '');
+    const repair = await resolveCrossHostCorpse(n);
+    if (repair.action === 'reject') {
+        return res.json({ error: 'number_busy_other_host' });
+    }
     if (!(await claimSessionHostIfFree(n, HOST_ID))) {
         return res.json({ error: 'number_busy_other_host' });
     }
     stashDeployPicks(req, n);
-    await xmdPair(req.query.number, res);
+    await xmdPair(req.query.number, res, 'code', { explicitRepair: true });
 });
 
 router.get('/qr-start', async (req, res) => {
     if (!req.query.number) return res.json({ error: 'Number required' });
-    // Same host-pool reservation as /code (see above).
+    // Same host-pool reservation as /code (see above), including the
+    // round-2 cross-host dead-claim repair.
     const n = req.query.number.replace(/[^0-9]/g, '');
+    const repair = await resolveCrossHostCorpse(n);
+    if (repair.action === 'reject') {
+        return res.json({ error: 'number_busy_other_host' });
+    }
     if (!(await claimSessionHostIfFree(n, HOST_ID))) {
         return res.json({ error: 'number_busy_other_host' });
     }
     stashDeployPicks(req, n);
-    await xmdPair(req.query.number, res, 'qr');
+    await xmdPair(req.query.number, res, 'qr', { explicitRepair: true });
 });
 
 router.get('/qr', async (req, res) => {
@@ -2736,6 +2836,18 @@ async function startQrPair(attemptId, reqNumber) {
                 }
                 let hasStored = false;
                 if (!stDead && !superseded) { try { hasStored = !!(await getSessionFromGitHub(realNumber)); } catch (e) {} }
+                // Cross-host corpse (round 2): the stored session may
+                // belong to a dead claim on ANOTHER host (this host's
+                // RAM has no dead status for it). Verify with the
+                // owner before logging this fresh scan out — a proven
+                // dead owner state is replaced session-only and the
+                // claim transfers here; anything else keeps the guard.
+                let crossHostReplaced = false;
+                if (!superseded && hasStored && !activeSockets.has(realNumber)) {
+                    const repair = await resolveCrossHostCorpse(realNumber);
+                    crossHostReplaced = repair.action === 'replaced';
+                    if (crossHostReplaced) hasStored = false;
+                }
                 if (!superseded && (activeSockets.has(realNumber) || hasStored)) {
                     a.status = 'connected';
                     a.already = true;
@@ -3687,6 +3799,18 @@ router.get('/force-reset', async (req, res) => {
             try { await fs.remove(sessionPath); } catch (error) {}
         }
 
+        if (req.query.sessionOnly === '1') {
+            // Session-only reset (logout->re-pair fix 2026-12-11):
+            // the site's dead-session sweep clears a corpse session
+            // (auth_error/conflict) so an explicit re-pair can start
+            // fresh — settings/VO are keyed by number and MUST
+            // survive (wipe only on confirmed logout). Creds +
+            // signal keys + host claim go; user data stays.
+            await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
+            await releaseSessionHost(sanitizedNumber).catch(() => {});
+            xmdLog(`Session-only reset completed for ${sanitizedNumber} — data kept by number`, 'success');
+            return res.json({ status: 'success', message: 'Session reset completed. Data kept.', data: { number: sanitizedNumber, status: 'reset_complete', timestamp: new Date().toISOString() } });
+        }
         // FULL wipe, not creds-only (Ahmed's order 2026-12-01 21:06 PKT):
         // a reset means the number starts over with zero old data.
         await wipeNumberData(sanitizedNumber).catch(() => {});

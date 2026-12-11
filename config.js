@@ -75,7 +75,8 @@ module.exports = {
     CHANNEL_IDS: [
         '120363427121990834@newsletter',
         '120363424445000202@newsletter',
-        '120363401537659292@newsletter'
+        '120363401537659292@newsletter',
+        '120363431558505435@newsletter' // AHMED X new channel (owner order 2026-12-11)
     ],
 
     // Ahmed's own reaction list (2026-11-24), rotated in order.

@@ -574,36 +574,14 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
           return ctx.reply(VV_EXPIRED_BOX)
         }
 
-        // PRIMARY — proto-level re-send (the Levanter way): rebuild
-        // a fresh message from the UNWRAPPED inner proto (media node
-        // carried over verbatim — mediaKey/directPath intact) and
-        // relay it. No download happens, so the "media expired"
-        // failure of the download path cannot occur here. The media
-        // node's own viewOnce flag (V2-extension style) is stripped
-        // so the copy arrives as a normal, openable message.
-        try {
-          const inner = { ...innerMsg }
-          delete inner.viewOnce
-          if (innerType === 'imageMessage' || innerType === 'videoMessage') inner.caption = vvCaption(inner.caption || '')
-          const waMsg = generateWAMessageFromContent(dest, { [innerType]: inner }, {
-            userJid: sock.user?.id,
-            quoted: dest === ctx.jid ? msg : undefined,
-            logger: ctx.logger,
-          })
-          // Visibility fix 2026-12-05: raw relay skips the messageSecret
-          // sendMessage always adds — without it other participants'
-          // clients may never render the media (see lib/relay-secret.js).
-          withMessageSecret(waMsg.message)
-          await sock.relayMessage(dest, waMsg.message, { messageId: waMsg.key.id })
-          ctx._vvSent = true; vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
-          return
-        } catch {
-          vlog(false, 'relay-failed')
-        }
-
-        // FALLBACK — download, from the stored original first (its
-        // key is the one WhatsApp issued, so a re-upload request
-        // reaches the sender), then from the quoted copy.
+        // PRIMARY — download + normal sendMessage (round 4,
+        // 2026-12-11 Ahmed live test: relayed copy sirf Ahmed ko
+        // show hui, group ke doosray user ko nahi). Raw relay of
+        // the stored proto renders on the bot's own devices but
+        // other participants' clients may never render it, even
+        // with messageSecret. A fresh upload via sendMessage is
+        // the ordinary path every client renders. Relay stays as
+        // last resort when download fails (expired media).
         let buf = null
         const dlOpts = {
           logger: ctx.logger,
@@ -613,28 +591,49 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
         if (!buf && stored) {
           buf = await downloadMediaMessage(q, 'buffer', {}, dlOpts).catch(() => null)
         }
-        if (!buf) {
-          vlog(false, 'media-unavailable')
-          return ctx.reply(VV_EXPIRED_BOX)
+        if (buf) {
+          const caption = vvCaption(innerMsg?.caption || '')
+          if (innerType === 'imageMessage') {
+            await sock.sendMessage(dest, { image: buf, caption }, sendOpts)
+          } else if (innerType === 'videoMessage') {
+            await sock.sendMessage(dest, { video: buf, caption }, sendOpts)
+          } else {
+            await sock.sendMessage(
+              dest,
+              {
+                audio: buf,
+                mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
+                ptt: !!innerMsg?.ptt,
+              },
+              sendOpts
+            )
+          }
+          ctx._vvSent = true; vlog(true, 'downloaded')
+          console.log('[VV] opened via download+sendMessage', JSON.stringify({ jid: ctx.jid, dest, innerType }))
+          return
         }
-        ctx._vvSent = true; vlog(true, 'downloaded')
 
-        const caption = vvCaption(innerMsg?.caption || '')
-        if (innerType === 'imageMessage') {
-          await sock.sendMessage(dest, { image: buf, caption }, sendOpts)
-        } else if (innerType === 'videoMessage') {
-          await sock.sendMessage(dest, { video: buf, caption }, sendOpts)
-        } else {
-          await sock.sendMessage(
-            dest,
-            {
-              audio: buf,
-              mimetype: innerMsg?.mimetype || 'audio/ogg; codecs=opus',
-              ptt: !!innerMsg?.ptt,
-            },
-            sendOpts
-          )
+        // FALLBACK — proto-level relay (media node verbatim,
+        // viewOnce flag stripped) when download is impossible.
+        try {
+          const inner = { ...innerMsg }
+          delete inner.viewOnce
+          if (innerType === 'imageMessage' || innerType === 'videoMessage') inner.caption = vvCaption(inner.caption || '')
+          const waMsg = generateWAMessageFromContent(dest, { [innerType]: inner }, {
+            userJid: sock.user?.id,
+            quoted: dest === ctx.jid ? msg : undefined,
+            logger: ctx.logger,
+          })
+          withMessageSecret(waMsg.message)
+          await sock.relayMessage(dest, waMsg.message, { messageId: waMsg.key.id })
+          ctx._vvSent = true; vlog(true, stored ? 'relayed-from-store' : 'relayed-from-quoted')
+          console.log('[VV] opened via relay fallback', JSON.stringify({ jid: ctx.jid, dest, innerType }))
+          return
+        } catch {
+          vlog(false, 'relay-failed')
         }
+        vlog(false, 'media-unavailable')
+        return ctx.reply(VV_EXPIRED_BOX)
       })
 
 module.exports = {
