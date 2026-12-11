@@ -391,7 +391,7 @@ function buildList(ctx) {
     const regs = list.filter((r) => r.type === cat).sort((a, b) => a.pattern.localeCompare(b.pattern))
     if (!regs.length) continue
     lines.push('', `┌───〔 *${catTitle(ctx, cat)}* 〕───`)
-    for (const r of regs) lines.push(`│ ${prefix}${r.pattern} — ${cleanDesc(r.desc)}`)
+    for (const r of regs) lines.push(`│ ${prefix}${r.pattern} — ${require('../lib/i18n').desc(ctx.lang, r.pattern, cleanDesc(r.desc))}`)
     lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━━━━┈')
   }
   lines.push('', '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !')
@@ -599,7 +599,7 @@ module.exports = {
         const lines = [
           '┌──── *' + heading(ctx, 'help') + '* ────┐',
           `│ ❓ *${prefix}${reg.pattern}*`,
-          `│ 📝 ${reg.desc || '—'}`,
+          `│ 📝 ${require('../lib/i18n').desc(ctx.lang, reg.pattern, reg.desc || '—')}`,
           `│ 📂 *${T(ctx, 'category')}:* ${T(ctx, 'cat_' + reg.type) === 'cat_' + reg.type ? (CATEGORY_TITLES[reg.type] || reg.type.toUpperCase()) : T(ctx, 'cat_' + reg.type)}`,
           `│ 👥 *${T(ctx, 'access')}:* ${reg.fromMe ? T(ctx, 'owner_only') : T(ctx, 'everyone')}`,
           `│ ⌨️ *${T(ctx, 'usage')}:* ${reg.usage || `${prefix}${reg.pattern}`}`,
