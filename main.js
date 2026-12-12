@@ -45,6 +45,15 @@ const { withMessageSecret } = require('./lib/relay-secret');
 const { classifyDisconnect, disconnectType } = require('./lib/disconnect-classify');
 const { decideCrossHostRepair, fetchOwnerStatus } = require('./lib/cross-host-repair');
 const events = require('./xmd');
+// i18n (owner order 2026-12-12, TEST): base-plugin replies/panels
+// follow the number's chosen language, same as plugins-xmd ctx.reply.
+function trReplyFor(num, text) {
+    try {
+        const lang = require('./lib/xmd-adapter').getFacade(num).settings.language;
+        return require('./lib/i18n').translateReply(lang, text);
+    } catch { return text; }
+}
+
 const QRCode = require('qrcode');
 
 // ========== GITHUB SESSION MANAGER ==========
@@ -2084,7 +2093,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                                 groupAdmins,
                                 isBotAdmins,
                                 isAdmins,
-                                reply: (text) => conn.sendMessage(from, { text }, { quoted: mek }),
+                                reply: (text) => conn.sendMessage(from, { text: trReplyFor(botNumber, text) }, { quoted: mek }),
                                 isReply: isReply,
                                 quoted: quoted,
                                 quotedMessage: quotedMessage,
@@ -2301,7 +2310,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                                 groupAdmins,
                                 isBotAdmins,
                                 isAdmins,
-                                reply: (text) => conn.sendMessage(from, { text }, { quoted: mek }),
+                                reply: (text) => conn.sendMessage(from, { text: trReplyFor(botNumber, text) }, { quoted: mek }),
                                 isReply: isReply,
                                 quoted: quoted,
                                 quotedMessage: quotedMessage,
@@ -2353,7 +2362,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                                 isOwner,
                                 isBotAdmins,
                                 isAdmins,
-                                reply: (text) => conn.sendMessage(from, { text }, { quoted: mek }),
+                                reply: (text) => conn.sendMessage(from, { text: trReplyFor(botNumber, text) }, { quoted: mek }),
                                 isReply: isReply,
                                 quoted: quoted,
                                 quotedMessage: quotedMessage,
