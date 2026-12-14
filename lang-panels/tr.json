@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 Bu komut sadece grup yöneticileri içindir.",
  "🔒 This command is for the bot owner only.": "🔒 Bu komut sadece bot sahibi içindir.",
  "🔓 Group has been unlocked. New members can now join.": "🔓 Grubun kilidi açıldı. Yeni üyeler artık katılabilir.",
- "🗓️ No scheduled messages in this chat.": "🗓️ Bu sohbette zamanlanmış mesaj yok."
+ "🗓️ No scheduled messages in this chat.": "🗓️ Bu sohbette zamanlanmış mesaj yok.",
+ "Welcome to the group!": "Gruba hoş geldin!",
+ "Goodbye!": "Güle güle!"
 }

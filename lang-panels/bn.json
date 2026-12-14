@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 এই কমান্ড শুধু গ্রুপ অ্যাডমিনদের জন্য।",
  "🔒 This command is for the bot owner only.": "🔒 এই কমান্ড শুধু বটের মালিকের জন্য।",
  "🔓 Group has been unlocked. New members can now join.": "🔓 গ্রুপ আনলক হয়েছে। নতুন সদস্যরা এখন যোগ দিতে পারবে।",
- "🗓️ No scheduled messages in this chat.": "🗓️ এই চ্যাটে কোনো শিডিউল করা মেসেজ নেই।"
+ "🗓️ No scheduled messages in this chat.": "🗓️ এই চ্যাটে কোনো শিডিউল করা মেসেজ নেই।",
+ "Welcome to the group!": "গ্রুপে স্বাগতম!",
+ "Goodbye!": "বিদায়!"
 }

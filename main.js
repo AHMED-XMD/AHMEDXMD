@@ -53,6 +53,16 @@ function trReplyFor(num, text) {
         return require('./lib/i18n').translateReply(lang, text);
     } catch { return text; }
 }
+// i18n (owner order 2026-12-14, TEST): wrap every socket so direct
+// conn.sendMessage text/caption sends (plugins, groupevents,
+// captions) follow the number's language too, not only reply().
+function wrapSocketI18n(conn, num) {
+    try {
+        return require('./lib/i18n').wrapSocket(conn, () => {
+            try { return require('./lib/xmd-adapter').getFacade(num).settings.language; } catch { return 'en'; }
+        });
+    } catch { return conn; }
+}
 
 const QRCode = require('qrcode');
 
@@ -1464,6 +1474,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
             ...lightSocketOptions(),
         });
         if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
+        wrapSocketI18n(conn, sanitizedNumber);
 
         socketCreationTime.set(sanitizedNumber, Date.now());
         activeSockets.set(sanitizedNumber, conn);
@@ -2832,6 +2843,7 @@ async function startQrPair(attemptId, reqNumber) {
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
             ...lightSocketOptions(),
         });
+        wrapSocketI18n(conn, wantNumber);
         cur = { conn, saveCreds, state };
         const att = qrAnon.get(attemptId);
         if (att) att.conn = conn;
@@ -3694,6 +3706,7 @@ router.get('/force-code', async (req, res) => {
             ...lightSocketOptions(),
         });
         if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
+        wrapSocketI18n(conn, sanitizedNumber);
 
         // ============================================
         // STEP 4: SETUP CREDS UPDATE HANDLER (IMPORTANT!)

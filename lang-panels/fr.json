@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 Cette commande est réservée aux admins du groupe.",
  "🔒 This command is for the bot owner only.": "🔒 Cette commande est réservée au propriétaire du bot.",
  "🔓 Group has been unlocked. New members can now join.": "🔓 Le groupe a été déverrouillé. Les nouveaux membres peuvent maintenant rejoindre.",
- "🗓️ No scheduled messages in this chat.": "🗓️ Aucun message programmé dans cette discussion."
+ "🗓️ No scheduled messages in this chat.": "🗓️ Aucun message programmé dans cette discussion.",
+ "Welcome to the group!": "Bienvenue dans le groupe !",
+ "Goodbye!": "Au revoir !"
 }

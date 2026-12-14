@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 ഈ കമാൻഡ് ഗ്രൂപ്പ് അഡ്മിൻമാർക്ക് മാത്രമുള്ളതാണ്.",
  "🔒 This command is for the bot owner only.": "🔒 ഈ കമാൻഡ് ബോട്ട് ഉടമയ്ക്ക് മാത്രമുള്ളതാണ്.",
  "🔓 Group has been unlocked. New members can now join.": "🔓 ഗ്രൂപ്പ് അൺലോക്ക് ചെയ്തു. പുതിയ അംഗങ്ങൾക്ക് ഇനി ചേരാം.",
- "🗓️ No scheduled messages in this chat.": "🗓️ ഈ ചാറ്റിൽ ഷെഡ്യൂൾ ചെയ്ത സന്ദേശങ്ങളില്ല."
+ "🗓️ No scheduled messages in this chat.": "🗓️ ഈ ചാറ്റിൽ ഷെഡ്യൂൾ ചെയ്ത സന്ദേശങ്ങളില്ല.",
+ "Welcome to the group!": "ഗ്രൂപ്പിലേക്ക് സ്വാഗതം!",
+ "Goodbye!": "വിട!"
 }

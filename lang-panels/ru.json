@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 Эта команда только для админов группы.",
  "🔒 This command is for the bot owner only.": "🔒 Эта команда только для владельца бота.",
  "🔓 Group has been unlocked. New members can now join.": "🔓 Группа разблокирована. Новые участники теперь могут вступать.",
- "🗓️ No scheduled messages in this chat.": "🗓️ В этом чате нет запланированных сообщений."
+ "🗓️ No scheduled messages in this chat.": "🗓️ В этом чате нет запланированных сообщений.",
+ "Welcome to the group!": "Добро пожаловать в группу!",
+ "Goodbye!": "До свидания!"
 }

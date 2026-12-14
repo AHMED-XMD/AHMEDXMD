@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 Perintah ini hanya untuk admin grup.",
  "🔒 This command is for the bot owner only.": "🔒 Perintah ini hanya untuk pemilik bot.",
  "🔓 Group has been unlocked. New members can now join.": "🔓 Grup telah dibuka kuncinya. Anggota baru sekarang dapat bergabung.",
- "🗓️ No scheduled messages in this chat.": "🗓️ Tidak ada pesan terjadwal di chat ini."
+ "🗓️ No scheduled messages in this chat.": "🗓️ Tidak ada pesan terjadwal di chat ini.",
+ "Welcome to the group!": "Selamat datang di grup!",
+ "Goodbye!": "Sampai jumpa!"
 }

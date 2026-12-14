@@ -593,5 +593,7 @@
  "🔒 This command is for group admins only.": "🔒 هذا الأمر لمشرفي المجموعة فقط.",
  "🔒 This command is for the bot owner only.": "🔒 هذا الأمر لمالك البوت فقط.",
  "🔓 Group has been unlocked. New members can now join.": "🔓 تم إلغاء قفل المجموعة. يمكن للأعضاء الجدد الانضمام الآن.",
- "🗓️ No scheduled messages in this chat.": "🗓️ لا توجد رسائل مجدولة في هذه المحادثة."
+ "🗓️ No scheduled messages in this chat.": "🗓️ لا توجد رسائل مجدولة في هذه المحادثة.",
+ "Welcome to the group!": "مرحباً بك في المجموعة!",
+ "Goodbye!": "إلى اللقاء!"
 }
