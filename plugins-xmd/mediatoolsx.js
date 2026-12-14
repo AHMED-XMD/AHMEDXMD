@@ -317,9 +317,10 @@ const commands = [
       const title = (args || '').trim()
       if (!title) return ctx.reply('❌ *Use:* .movie <movie name>')
       // TMDB (owner order 2026-12-14): OMDB needed a key that was never
-      // set, so .movie never worked. TMDB key from env, fallback to the
-      // key the owner supplied. Search first, then details+credits.
-      const key = process.env.TMDB_API_KEY || '8476a7ab80ad76f0936744df0430e67c'
+      // set, so .movie never worked. TMDB key from env only (TMDB_API_KEY), never hardcoded.
+      // Search first, then details+credits.
+      const key = process.env.TMDB_API_KEY
+      if (!key) return ctx.reply('❌ Movie search is not available right now. Please try again later.')
       try {
         const sRes = await fetch(
           `https://api.themoviedb.org/3/search/movie?language=en-US&include_adult=false&query=${encodeURIComponent(title)}&api_key=${key}`,
