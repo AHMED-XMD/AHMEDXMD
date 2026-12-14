@@ -17,9 +17,8 @@
  *  - levanter.onrender.com/emix answers HTTP 200 with
  *    status:false for real emoji pairs — the service side looks
  *    dead; .emix is ported faithfully and will report honestly.
- *  - OMDB: Toxic hardcodes an API key in his source and it works,
- *    but the key value is NOT copied into this build — set the
- *    OMDB_API_KEY env var on the app to enable .movie.
+ *  - .movie uses TMDB since 2026-12-14 (owner order): OMDB key was
+ *    never set so the command never worked. TMDB_API_KEY env wins.
  *  - uhdpaper.com search scrape works (41 result blocks live).
  *  - thum.io screenshot service works (real PNG returned).
  */
@@ -311,41 +310,47 @@ const commands = [
     pattern: 'movie',
     aliases: ['mp4moviez', 'film', 'moviez', 'mp4m', 'searchmovie', 'movies'],
     fromMe: false,
-    desc: 'movie details from OMDB',
+    desc: 'movie details from TMDB',
     usage: '.movie <movie name>',
     type: 'search',
     handler: async (sock, msg, args, ctx) => {
       const title = (args || '').trim()
       if (!title) return ctx.reply('❌ *Use:* .movie <movie name>')
-      const key = process.env.OMDB_API_KEY
-      if (!key) {
-        return ctx.reply(
-          box('𝐌𝐎𝐕𝐈𝐄', [
-            '❌ *Not configured:* this command needs an OMDB API key.',
-            '◦ Set the OMDB_API_KEY env var on the app, then try again.',
-          ])
-        )
-      }
+      // TMDB (owner order 2026-12-14): OMDB needed a key that was never
+      // set, so .movie never worked. TMDB key from env, fallback to the
+      // key the owner supplied. Search first, then details+credits.
+      const key = process.env.TMDB_API_KEY || '8476a7ab80ad76f0936744df0430e67c'
       try {
-        const res = await fetch(`http://www.omdbapi.com/?apikey=${encodeURIComponent(key)}&t=${encodeURIComponent(title)}&plot=full`, {
-          signal: AbortSignal.timeout(30000),
-        })
-        const d = await res.json().catch(() => null)
-        if (!d || d.Response !== 'True') throw new Error(d?.Error || 'movie not found')
+        const sRes = await fetch(
+          `https://api.themoviedb.org/3/search/movie?language=en-US&include_adult=false&query=${encodeURIComponent(title)}&api_key=${key}`,
+          { signal: AbortSignal.timeout(30000) }
+        )
+        const sData = await sRes.json().catch(() => null)
+        const hit = sData?.results?.[0]
+        if (!hit) throw new Error('movie not found')
+        const dRes = await fetch(
+          `https://api.themoviedb.org/3/movie/${hit.id}?language=en-US&append_to_response=credits,videos&api_key=${key}`,
+          { signal: AbortSignal.timeout(30000) }
+        )
+        const d = await dRes.json().catch(() => null)
+        if (!d || !d.title) throw new Error('movie not found')
+        const director = (d.credits?.crew || []).find((c) => c.job === 'Director')?.name
+        const actors = (d.credits?.cast || []).slice(0, 5).map((c) => c.name).join(', ')
+        const trailer = (d.videos?.results || []).find((v) => v.site === 'YouTube' && v.type === 'Trailer')
         const lines = [
-          `🎬 *Title:* ${d.Title} (${d.Year})`,
-          `⭐ *IMDb:* ${d.imdbRating || '—'}`,
-          `⏱️ *Runtime:* ${d.Runtime || '—'}`,
-          `🎭 *Genre:* ${d.Genre || '—'}`,
-          `🎬 *Director:* ${d.Director || '—'}`,
-          `👥 *Actors:* ${String(d.Actors || '—').slice(0, 120)}`,
-          '',
-          `📖 *Plot:* ${String(d.Plot || '—').slice(0, 600)}`,
+          `🎬 *Title:* ${d.title} (${String(d.release_date || '').slice(0, 4) || '—'})`,
+          `⭐ *TMDB:* ${d.vote_average ? Number(d.vote_average).toFixed(1) : '—'}/10`,
+          `⏱️ *Runtime:* ${d.runtime ? d.runtime + ' min' : '—'}`,
+          `🎭 *Genre:* ${(d.genres || []).map((g) => g.name).join(', ') || '—'}`,
+          `🎬 *Director:* ${director || '—'}`,
+          `👥 *Actors:* ${actors || '—'}`,
         ]
+        if (trailer) lines.push(`▶️ *Trailer:* https://youtu.be/${trailer.key}`)
+        lines.push('', `📖 *Plot:* ${String(d.overview || '—').slice(0, 600)}`)
         const text = box('𝐌𝐎𝐕𝐈𝐄', lines)
-        if (d.Poster && d.Poster !== 'N/A') {
+        if (d.poster_path) {
           try {
-            const img = await fetchBuf(d.Poster)
+            const img = await fetchBuf(`https://image.tmdb.org/t/p/w500${d.poster_path}`)
             return await ctx.send({ image: img, caption: text })
           } catch {}
         }
