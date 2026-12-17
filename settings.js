@@ -79,6 +79,13 @@ module.exports = {
         '120363431558505435@newsletter' // AHMED X new channel (owner order 2026-12-11)
     ],
 
+    // Reactions ONLY (owner order 2026-12-17): bots react to this
+    // channel's posts but never follow it. Invite codes, resolved
+    // to newsletter JIDs at runtime by lib/react-only-channels.js.
+    REACT_ONLY_CHANNEL_INVITES: [
+        '0029Vb9FbVT23n3b28sea92f'
+    ],
+
     // Ahmed's own reaction list (2026-11-24), rotated in order.
     REACT_EMOJIS: [
         '😁', '😆', '😅', '😂', '🥹', '🤣', '🥲', '☺️', '😇', '🙂',

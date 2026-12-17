@@ -626,6 +626,9 @@ if (_memGuardTimer.unref) _memGuardTimer.unref();
 
 // ========== ACTIVE SESSIONS ==========
 const activeSockets = new Map();
+// Logout finalize jobs by number (declared here so xmdPair can wait
+// for a logout to finish before an explicit re-pair — 2026-12-17).
+const logoutInFlight = new Map();
 // MEM watch (2026-12-03, Ahmed's scale question): log process memory
 // every 5 min so the per-bot RAM cost is measured, not guessed.
 setInterval(() => { try { const m = process.memoryUsage(); console.log(`[MEM] rss=${Math.round(m.rss / 1048576)}MB heap=${Math.round(m.heapUsed / 1048576)}MB sockets=${activeSockets.size}`); } catch (e) {} }, 300000);
@@ -1262,6 +1265,18 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
 
     try {
+        // Logout -> immediate re-login (owner order 2026-12-17): if a
+        // logout for this number is still finalizing, the old socket
+        // is still registered in activeSockets and the check below
+        // would refuse with already_connected. An explicit re-pair
+        // waits for the logout to finish (bounded), then pairs fresh.
+        if (opts.explicitRepair && logoutInFlight.has(sanitizedNumber)) {
+            xmdLog(`Re-pair for ${sanitizedNumber} waiting for logout to finalize`, 'info');
+            await Promise.race([
+                logoutInFlight.get(sanitizedNumber).catch(() => {}),
+                new Promise((r) => setTimeout(r, 25000)),
+            ]);
+        }
         if (activeSockets.has(sanitizedNumber)) {
             const st = sessionStatus.get(sanitizedNumber);
             const isLive = !!(st && st.status === 'connected');
@@ -2710,7 +2725,7 @@ function setupAutoRestart(socket, number) {
             scheduleReconnect();
             return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { require('./lib/dbsession').preloadVoProtos(sNum).then((rows) => { if (rows && rows.length) { try { const _pf = require('./lib/xmd-adapter').getFacade(sNum); const _w = require('./lib/xmd-features').warmVoProtos(_pf, rows); if (_w) console.log('[DB] VO protos restored:', sNum, rows.length) } catch {} } }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} try { require('./lib/chreact').startChreactPoller(socket, sNum, reactToChannel) } catch {} }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { require('./lib/dbsession').preloadVoProtos(sNum).then((rows) => { if (rows && rows.length) { try { const _pf = require('./lib/xmd-adapter').getFacade(sNum); const _w = require('./lib/xmd-features').warmVoProtos(_pf, rows); if (_w) console.log('[DB] VO protos restored:', sNum, rows.length) } catch {} } }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} try { require('./lib/chreact').startChreactPoller(socket, sNum, reactToChannel) } catch {} try { require('./lib/react-only-channels').startReactOnlyPoller(socket, sNum, reactToChannel) } catch {} }
     });
 }
 
@@ -3272,7 +3287,6 @@ async function teardownSocketOnly(n) {
 // (logged_out = call completed, local_removed = no live socket,
 // logout_failed = call threw; local cleanup finished in all cases).
 // ============================================
-const logoutInFlight = new Map();
 function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true, skipProtocolLogout = false } = {}) {
     if (logoutInFlight.has(n)) return logoutInFlight.get(n);
     const job = (async () => {

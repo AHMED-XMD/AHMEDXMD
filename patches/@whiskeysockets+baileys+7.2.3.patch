@@ -1,0 +1,270 @@
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js b/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js
+index d40cd1b..4416396 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Signal/libsignal.js
+@@ -5,7 +5,7 @@ import { hasOpenLegacySession, hasOpenSession, isLegacySessionRecord, legacySkip
+ import { proto } from 'protococktail';
+ import { generateSignalPubKey } from '../Utils/crypto.js';
+ import { MISSING_KEYS_ERROR_TEXT } from '../Utils/decode-wa-message.js';
+-import { isHostedLidUser, isHostedPnUser, isLidUser, isPnUser, jidDecode, jidEncode, WAJIDDomains } from '../WABinary/index.js';
++import { isHostedLidUser, isHostedPnUser, isLidUser, isPnUser, jidDecode, jidEncode, jidNormalizedUser, WAJIDDomains } from '../WABinary/index.js';
+ import { LIDMappingStore } from './lid-mapping.js';
+ /** Resolve before locking so PN and LID operations lock the same storage row. */
+ async function resolveSignalAddressId(id, lidMapping) {
+@@ -105,6 +105,13 @@ export function makeLibSignalRepository(auth, logger, pnToLIDFunc) {
+      * LID once a mapping exists, so PN and LID operations share one row and lock.
+      */
+     const wireAddress = async (jid) => parseAddress(await resolveLIDSignalAddress(addressId(jid)));
++    // AHMED-XMD Bad MAC self-repair (2026-12-06): cooldown state for
++    // repairPeerSession below. Bounded per the lightweight rule: at most
++    // one repair per sender session per cooldown window, and the
++    // cooldown map itself is capped.
++    const peerRepairCooldown = new Map();
++    const PEER_REPAIR_COOLDOWN_MS = 3 * 60 * 1000;
++    const PEER_REPAIR_MAP_MAX = 500;
+     /**
+      * A sender may mark a status as status-scoped yet build it on the chat session it
+      * already has with us. Its one-time pre-key was consumed when that chat session
+@@ -259,6 +266,46 @@ export function makeLibSignalRepository(auth, logger, pnToLIDFunc) {
+             if (sessionScope !== 'default')
+                 await deleteSignalSessions(statusStore, addresses);
+         },
++        // AHMED-XMD Bad MAC self-repair (2026-12-06, ported to Baileys
++        // 7.2.3): delete ONLY the given peer's stored session after a
++        // proven decrypt desync, so the retry the receive path already
++        // requested makes the sender re-establish a fresh session
++        // instead of re-encrypting against the broken one. deleteSession
++        // resolves PN<->LID to the one shared wire row itself, so
++        // deleting by the failing jid covers both address forms. Never
++        // touches our own creds or any other peer. Cooldown-bounded;
++        // returns true when a repair ran.
++        async repairPeerSession(jid) {
++            try {
++                if (!jid || !(isLidUser(jid) || isHostedLidUser(jid) || isPnUser(jid) || isHostedPnUser(jid))) {
++                    return false;
++                }
++                const cooldownKey = `${jidNormalizedUser(jid)}|${jidDecode(jid)?.device || 0}`;
++                const now = Date.now();
++                const last = peerRepairCooldown.get(cooldownKey);
++                if (last && now - last < PEER_REPAIR_COOLDOWN_MS) {
++                    return false;
++                }
++                if (peerRepairCooldown.size >= PEER_REPAIR_MAP_MAX) {
++                    for (const [k, t] of peerRepairCooldown) {
++                        if (now - t >= PEER_REPAIR_COOLDOWN_MS) {
++                            peerRepairCooldown.delete(k);
++                        }
++                    }
++                    if (peerRepairCooldown.size >= PEER_REPAIR_MAP_MAX) {
++                        peerRepairCooldown.delete(peerRepairCooldown.keys().next().value);
++                    }
++                }
++                peerRepairCooldown.set(cooldownKey, now);
++                await repository.deleteSession([jid]);
++                logger.warn({ jid }, '[BADMAC-REPAIR] deleted desynced session for peer after decrypt failure - sender retry will re-establish a fresh session');
++                return true;
++            }
++            catch (err) {
++                logger.warn({ jid, err }, '[BADMAC-REPAIR] session repair failed');
++                return false;
++            }
++        },
+         close() {
+             lidMapping.close();
+         },
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js b/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
+index 6553f97..f952c86 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Signal/lid-mapping.js
+@@ -3,8 +3,9 @@ import { isHostedPnUser, isLidUser, isPnUser, jidDecode, jidNormalizedUser, WAJI
+ export class LIDMappingStore {
+     constructor(keys, logger, pnToLIDFunc) {
+         this.mappingCache = new LRUCache({
+-            ttl: 3 * 24 * 60 * 60 * 1000, // 7 days
+-            ttlAutopurge: true,
++            max: 500,
++            ttl: 10 * 60 * 1000, // 10 minutes (AHMED-XMD light-system: bounded LID cache)
++            ttlAutopurge: false, // AHMED-XMD RAM round 2: no per-entry purge timers (Baileys #2090 leak) — max+ttl still bound it
+             updateAgeOnGet: true
+         });
+         this.inflightLIDLookups = new Map();
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
+index 0676915..a706452 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
+@@ -1998,7 +1998,12 @@ export const makeMessagesRecvSocket = (config) => {
+                         // downstream message handling. The server already moved
+                         // on; missing an ack on a closed socket is benign.
+                         if (!retrySent && ws.isOpen) {
+-                            await sendMessageAck(node, NACK_REASONS.UnhandledError);
++                            // AHMED-XMD patch — upstream Baileys #2779: a failed
++                            // status@broadcast decrypt keeps its retry request, but
++                            // the final ack must be PLAIN, not an error NACK — the
++                            // NACK leaves the status stuck at the head of WhatsApp's
++                            // offline queue and stalls everything behind it.
++                            await sendMessageAck(node, isJidStatusBroadcast(msg.key.remoteJid) ? undefined : NACK_REASONS.UnhandledError);
+                         }
+                     }
+                 }
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
+index 7474e93..a659592 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
+@@ -1653,6 +1653,9 @@ export const makeMessagesSocket = (config, pendingMessageAcks = new Map(), newsl
+         else if (message.groupInviteMessage) {
+             return 'url';
+         }
++        else if (message.protocolMessage?.chatThemeSetting) {
++            return 'chat_theme';
++        }
+         else if (message.messageHistoryBundle) {
+             // EncMediaType.GroupHistory (WAWebBackendJobsCommon)
+             return 'group_history';
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js b/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
+index 67bcd87..69e36e5 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js
+@@ -1097,6 +1097,9 @@ export const makeSocket = (config) => {
+     };
+     const sendCompanionHello = async (jid, pairingCode) => {
+         const platform = getPairingCodePlatform(browser);
++        // AHMED-XMD companionMode (Android companion pairing): platform id
++        // must be CHROME, display stays as upstream computed it.
++        if (config.companionMode === 'android') platform.id = '1';
+         return query({
+             tag: 'iq',
+             attrs: {
+@@ -1200,7 +1203,7 @@ export const makeSocket = (config) => {
+         let currentRef;
+         // the adv secret is read per render: companion_reg_refresh rotates it while a QR is shown
+         const renderQR = (ref) => {
+-            const qr = buildPairingQRData(ref, noiseKeyB64, identityKeyB64, creds.advSecretKey, browser);
++            const qr = buildPairingQRData(ref, noiseKeyB64, identityKeyB64, creds.advSecretKey, browser, config.companionMode);
+             ev.emit('connection.update', { qr });
+         };
+         refreshPairingQR = () => {
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/companion-reg-client-utils.js b/node_modules/@whiskeysockets/baileys/lib/Utils/companion-reg-client-utils.js
+index 46d0fee..9598bbe 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/companion-reg-client-utils.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/companion-reg-client-utils.js
+@@ -17,7 +17,8 @@ const BROWSER_TO_COMPANION_WEB_CLIENT = {
+     Firefox: CompanionWebClientType.FIREFOX,
+     IE: CompanionWebClientType.IE,
+     Opera: CompanionWebClientType.OPERA,
+-    Safari: CompanionWebClientType.SAFARI
++    Safari: CompanionWebClientType.SAFARI,
++    Android: CompanionWebClientType.CHROME
+ };
+ export const getCompanionWebClientType = ([os, browserName]) => {
+     if (browserName === 'Desktop') {
+@@ -25,7 +26,10 @@ export const getCompanionWebClientType = ([os, browserName]) => {
+     }
+     return BROWSER_TO_COMPANION_WEB_CLIENT[browserName] || CompanionWebClientType.OTHER_WEB_CLIENT;
+ };
+-export const getCompanionPlatformId = (browser) => {
++export const getCompanionPlatformId = (browser, companionMode) => {
++    if (companionMode === 'android') {
++        return CompanionWebClientType.CHROME.toString();
++    }
+     return getCompanionWebClientType(browser).toString();
+ };
+ /** OS names WhatsApp is known to accept in `companion_platform_display`. */
+@@ -47,7 +51,7 @@ export const getPairingCodePlatform = (browser) => {
+     const knownOs = PAIRING_CODE_OS.includes(os) ? os : 'Mac OS';
+     return { id: getCompanionPlatformId([knownOs, name, browser[2]]), display: `${name} (${knownOs})` };
+ };
+-export const buildPairingQRData = (ref, noiseKeyB64, identityKeyB64, advB64, browser) => {
++export const buildPairingQRData = (ref, noiseKeyB64, identityKeyB64, advB64, browser, companionMode) => {
+     return ('https://wa.me/settings/linked_devices#' +
+-        [ref, noiseKeyB64, identityKeyB64, advB64, getCompanionPlatformId(browser)].join(','));
++        [ref, noiseKeyB64, identityKeyB64, advB64, getCompanionPlatformId(browser, companionMode)].join(','));
+ };
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js b/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
+index a2bec77..5d1235e 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
+@@ -364,6 +364,19 @@ export const decryptMessageNode = (stanza, meId, meLid, repository, logger, stat
+                         fullMessage.messageStubType = proto.WebMessageInfo.StubType.CIPHERTEXT;
+                         const errorMessage = safeGetErrorMessage(err);
+                         fullMessage.messageStubParameters = [errorMessage];
++                        // AHMED-XMD Bad MAC self-repair (2026-12-06, ported to
++                        // Baileys 7.2.3): on a true session desync, delete ONLY
++                        // this peer's stored session so the retry the receive
++                        // path is about to request makes the sender re-establish
++                        // a fresh session instead of re-encrypting against the
++                        // same broken one. Fire-and-forget: repair must never
++                        // block or fail message processing.
++                        if (!fullMessage.key.fromMe && stanza.attrs.category !== 'peer') {
++                            const failedType = tag === 'plaintext' ? 'plaintext' : attrs.type;
++                            if ((failedType === 'msg' || failedType === 'pkmsg') && isSessionDesyncError(err)) {
++                                Promise.resolve(repository.repairPeerSession?.(author)).catch(() => { });
++                            }
++                        }
+                         // WA Web stops at a failed pairwise <enc>, so that failure is the one it reports,
+                         // not the missing sender key it causes. An already used message key does not stop it.
+                         if (errorMessage !== MISSING_KEYS_ERROR_TEXT)
+@@ -391,6 +404,22 @@ function isSessionRecordError(error) {
+     const errorMessage = error?.message || error?.toString() || '';
+     return DECRYPTION_RETRY_CONFIG.sessionRecordErrors.some(errorPattern => errorMessage.includes(errorPattern));
+ }
++/**
++ * AHMED-XMD Bad MAC self-repair (2026-12-06, ported to Baileys 7.2.3):
++ * true session desync only. libsignal 7 reports decrypt failures as
++ * SignalErrors with stable codes: a MAC failure is INVALID_MESSAGE,
++ * while a duplicate delivery is DUPLICATE_MESSAGE and a missing record
++ * is NO_SESSION — neither of those is a desync, and the plain retry
++ * flow already handles both. The core's detail text is kept as the
++ * error message, so a literal 'Bad MAC' in the text also counts.
++ */
++export function isSessionDesyncError(error) {
++    const errorMessage = error?.message || error?.toString() || '';
++    if (errorMessage.includes('Bad MAC')) {
++        return true;
++    }
++    return error?.code === 'INVALID_MESSAGE';
++}
+ /** Mirrors WAWebSendRetryReceiptJob.getRetryReasonFromError, which reports no reason for other errors. */
+ function toRetryReason(error) {
+     if (isSignalError(error, 'NO_SESSION'))
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js b/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
+index 57f97a0..920c22c 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
+@@ -13,9 +13,11 @@ const getUserAgent = (config) => {
+             secondary: config.version[1],
+             tertiary: config.version[2]
+         },
+-        platform: config.browser[1].toLocaleLowerCase().includes('android')
+-            ? proto.ClientPayload.UserAgent.Platform.ANDROID
+-            : proto.ClientPayload.UserAgent.Platform.WEB,
++        platform: config.companionMode === 'android'
++            ? proto.ClientPayload.UserAgent.Platform.MACOS
++            : config.browser[1].toLocaleLowerCase().includes('android')
++                ? proto.ClientPayload.UserAgent.Platform.ANDROID
++                : proto.ClientPayload.UserAgent.Platform.WEB,
+         releaseChannel: proto.ClientPayload.UserAgent.ReleaseChannel.RELEASE,
+         osVersion: '0.1',
+         device: 'Desktop',
+@@ -46,7 +48,8 @@ const getClientPayload = (config) => {
+         connectReason: proto.ClientPayload.ConnectReason.USER_ACTIVATED,
+         userAgent: getUserAgent(config)
+     };
+-    if (!config.browser[1].toLocaleLowerCase().includes('android')) {
++    if (!config.browser[1].toLocaleLowerCase().includes('android') ||
++        config.companionMode === 'android') {
+         payload.webInfo = getWebInfo(config);
+     }
+     if (config.pushName) {
+@@ -82,8 +85,10 @@ export const generateRegistrationNode = ({ registrationId, signedPreKey, signedI
+         .update(config.version.join('.')) // join as string
+         .digest();
+     const companion = {
+-        os: config.browser[0],
+-        platformType: getPlatformType(config.browser[1]),
++        os: config.companionMode === 'android' ? 'Android' : config.browser[0],
++        platformType: config.companionMode === 'android'
++            ? proto.DeviceProps.PlatformType.ANDROID_PHONE
++            : getPlatformType(config.browser[1]),
+         requireFullSync: config.syncFullHistory,
+         historySyncConfig: {
+             storageQuotaMb: 10240,
