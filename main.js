@@ -672,6 +672,7 @@ const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored 
 const reconnectFails = new Map();
 const reconnectTimers = new Map(); // number -> pending auto-reconnect timer (2026-12-02)
 const auth401Strikes = new Map(); // number -> ambiguous-401 grace strikes (2026-12-03 grace fix)
+const forbidden403Strikes = new Map(); // number -> 403 forbidden strikes (2026-12-17 recovery: long backoff, no hammering)
 const expiredTagSent = new Set();
 async function notifySessionExpired(n) {
     if (!process.env.SITE_WEBHOOK_URL) return;
@@ -2612,6 +2613,44 @@ function setupAutoRestart(socket, number) {
                 return;
             }
 
+            if (statusCode === 403 || statusCode === 411) {
+                // Recovery fix 2026-12-17: WhatsApp 403 forbidden =
+                // account/session restricted. Proven on live fleet:
+                // 30 numbers looped every ~2 min forever and never
+                // came back; the same session also 403s on Baileys
+                // 7.0.1 and on a Safari identity, so it is NOT the
+                // library version or browser tuple. Hammering a
+                // restricted account every 2 minutes cannot lift the
+                // restriction and may extend it. Preserve creds/data
+                // (wipe only on confirmed logout), mark forbidden,
+                // and retry on a long backoff (30m, then hourly)
+                // forever so the bot returns by itself if WhatsApp
+                // lifts the restriction. A successful open clears it.
+                const sanitizedNumber = number.replace(/[^0-9]/g, '');
+                const prev = sessionStatus.get(sanitizedNumber) || {};
+                const carry = prev.everOpened ? { everOpened: true, lastOpenedAt: prev.lastOpenedAt } : {};
+                const prevStrike = forbidden403Strikes.get(sanitizedNumber) || { count: 0, firstAt: Date.now() };
+                const strike = { count: prevStrike.count + 1, firstAt: prevStrike.firstAt };
+                forbidden403Strikes.set(sanitizedNumber, strike);
+                activeSockets.delete(sanitizedNumber);
+                socketCreationTime.delete(sanitizedNumber);
+                sessionStatus.set(sanitizedNumber, { status: 'forbidden', lastActive: Date.now(), pairCode: null, ...carry });
+                try { socket.ev.removeAllListeners(); } catch (e) {}
+                if (reconnectTimers.has(sanitizedNumber)) return;
+                const wait = strike.count === 1 ? 30 * 60 * 1000 : 60 * 60 * 1000;
+                xmdLog(`Forbidden ${statusCode} for ${number} — strike ${strike.count}, session preserved, retrying in ${Math.round(wait / 60000)}m (no hammering)`, 'warning');
+                const timer = setTimeout(() => {
+                    reconnectTimers.delete(sanitizedNumber);
+                    const cur = sessionStatus.get(sanitizedNumber);
+                    if (!cur || cur.status !== 'forbidden') return; // re-paired or logged out meanwhile
+                    if (activeSockets.has(sanitizedNumber)) return;
+                    xmdPair(sanitizedNumber, null).catch((e) => console.error('[403-backoff] retry error:', e.message));
+                }, wait);
+                if (timer.unref) timer.unref();
+                reconnectTimers.set(sanitizedNumber, timer);
+                return;
+            }
+
             if (disconnectKind === 'explicit_logout' || statusCode === 401 || (errorMessage && errorMessage.includes('401'))) {
                 // ChatGPT recheck 2026-11-25 (finding 2): a 401 does NOT reliably
                 // mean a dead session — only an EXPLICIT logout signal (device
@@ -2725,7 +2764,7 @@ function setupAutoRestart(socket, number) {
             scheduleReconnect();
             return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { require('./lib/dbsession').preloadVoProtos(sNum).then((rows) => { if (rows && rows.length) { try { const _pf = require('./lib/xmd-adapter').getFacade(sNum); const _w = require('./lib/xmd-features').warmVoProtos(_pf, rows); if (_w) console.log('[DB] VO protos restored:', sNum, rows.length) } catch {} } }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} try { require('./lib/chreact').startChreactPoller(socket, sNum, reactToChannel) } catch {} try { require('./lib/react-only-channels').startReactOnlyPoller(socket, sNum, reactToChannel) } catch {} }
+        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); forbidden403Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { require('./lib/dbsession').preloadVoProtos(sNum).then((rows) => { if (rows && rows.length) { try { const _pf = require('./lib/xmd-adapter').getFacade(sNum); const _w = require('./lib/xmd-features').warmVoProtos(_pf, rows); if (_w) console.log('[DB] VO protos restored:', sNum, rows.length) } catch {} } }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} try { require('./lib/chreact').startChreactPoller(socket, sNum, reactToChannel) } catch {} try { require('./lib/react-only-channels').startReactOnlyPoller(socket, sNum, reactToChannel) } catch {} }
     });
 }
 
