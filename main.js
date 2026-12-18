@@ -81,6 +81,7 @@ const {
     exportSignalKeysToDir,
     claimSessionHost,
     claimSessionHostIfFree,
+    claimSessionHostState,
     transferSessionHost,
     getSessionHost,
     getSessionHostRow,
@@ -3017,20 +3018,33 @@ async function startQrPair(attemptId, reqNumber) {
                 try { conn.end(undefined); } catch (e) {}
                 await closedP;
                 let verified = false;
+                let localCredsOk = false;
                 try {
                     const finalCreds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
                     if (finalCreds.me && finalCreds.account && !finalCreds.registered) finalCreds.registered = true;
-                    await saveSessionToGitHub(realNumber, finalCreds);
+                    localCredsOk = !!(finalCreds.me && (finalCreds.registered || finalCreds.account));
                     const canonPath = path.join(__dirname, 'session', `session_${realNumber}`);
                     try { await fs.copy(sessionPath, canonPath, { overwrite: true }); } catch (e) {}
-                    const committed = await getSessionFromGitHub(realNumber);
-                    verified = !!(committed && committed.me && (committed.registered || committed.account));
-                    xmdLog(`QR promotion final snapshot for ${realNumber} — committed verified=${verified}`, 'info');
+                    // DB pool timeouts (2026-12-18 live-4: verified=false
+                    // aborted a good scan — WhatsApp paired, bot never
+                    // started, website never showed connected). Retry
+                    // save+readback; save queue is per-number serialized.
+                    for (let i = 0; i < 6 && !verified; i++) {
+                        if (i) await new Promise((r) => setTimeout(r, Math.min(1500 * i, 6000)));
+                        await saveSessionToGitHub(realNumber, finalCreds);
+                        const committed = await getSessionFromGitHub(realNumber);
+                        verified = !!(committed && committed.me && (committed.registered || committed.account));
+                    }
+                    xmdLog(`QR promotion final snapshot for ${realNumber} — committed verified=${verified} localCredsOk=${localCredsOk}`, 'info');
                 } catch (e) {
                     console.error('[QR] final snapshot error:', e.message);
                 }
                 try { await fs.remove(sessionPath); } catch (e) {}
-                if (!verified) { a.status = 'error'; setTimeout(() => qrAnon.delete(attemptId), 60 * 1000); return; }
+                // Proven scan with valid local creds must still start
+                // the bot; canonical socket reads creds from disk and
+                // the queued save persists them.
+                if (!verified && !localCredsOk) { a.status = 'error'; setTimeout(() => qrAnon.delete(attemptId), 60 * 1000); return; }
+                if (!verified) xmdLog(`QR promotion for ${realNumber} proceeding on local creds — DB verify lagged`, 'warning');
                 // A superseded code pairing may still hold the per-number lock.
                 for (let i = 0; i < 10 && global[`xmd_lock_${realNumber}`]; i++) await new Promise((r) => setTimeout(r, 500));
                 // Mark the attempt connected only once the canonical session is actually open.
@@ -3043,9 +3057,13 @@ async function startQrPair(attemptId, reqNumber) {
                 // the anon socket is already ended and its temp dir removed
                 // by the handover above, so only the attempt record remains
                 // to clean up, exactly like the !verified abort.
-                const reserved = await claimSessionHostIfFree(realNumber, HOST_ID);
-                if (!reserved) {
-                    xmdLog(`QR promotion aborted for ${realNumber} — owned by another host`, 'warning');
+                // DB timeout is 'unknown', NOT 'other host owns it'.
+                // Retry unknown up to 90s while attempt stays
+                // 'promoting'; abort only on proven other owner.
+                const { claimWithRetry } = require('./lib/qrClaimRetry');
+                const claim = await claimWithRetry(() => claimSessionHostState(realNumber, HOST_ID), { deadlineMs: 90000 });
+                if (claim.state !== 'owned') {
+                    xmdLog(`QR promotion aborted for ${realNumber} — claim ${claim.state} after ${claim.attempts} attempts`, 'warning');
                     a.status = 'error';
                     setTimeout(() => qrAnon.delete(attemptId), 60 * 1000);
                     return;
@@ -3059,7 +3077,7 @@ async function startQrPair(attemptId, reqNumber) {
                 setTimeout(() => {
                     clearInterval(waitOpen);
                     if (a.status !== 'connected') a.status = 'error';
-                }, 25000);
+                }, 120000);
                 setTimeout(() => qrAnon.delete(attemptId), 5 * 60 * 1000);
             }
             if (update.connection === 'close' && a.status === 'pending') {
