@@ -39,6 +39,28 @@ function toggle(pattern, key, label, emoji) {
   }
 }
 
+const autoStatusCmd = {
+  pattern: 'autostatus',
+  fromMe: true,
+  desc: 'Auto Status View on/off',
+  usage: '.autostatus on / .autostatus off',
+  type: 'owner',
+  handler: async (_sock, _msg, args, ctx) => {
+    const session = ctx.session
+    if ((await session.load()) !== true) return ctx.reply('Settings temporarily unavailable.')
+    const action = String(args || '').trim().toLowerCase()
+    if (action === 'on' || action === 'off') {
+      if (!(await session.setPrivateAutomation('autoStatusViewOptIn', action === 'on'))) {
+        return ctx.reply('Settings could not be saved. Please try again.')
+      }
+    }
+    return ctx.reply(box('Auto Status View', [
+      '👀 *Status:* ' + (session.settings.autoStatusViewOptIn === true ? 'ON' : 'OFF'),
+      '*Use:* ' + ctx.prefix + 'autostatus on / ' + ctx.prefix + 'autostatus off',
+    ]))
+  },
+}
+
 const BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`
 const FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
 
@@ -91,6 +113,6 @@ module.exports = {
     toggle('autotyping', 'autoTyping', 'Auto Typing', '⌨️'),
     toggle('autotype', 'autoTyping', 'Auto Typing', '⌨️'),
     toggle('autorecording', 'autoRecording', 'Auto Recording', '🎙️'),
-    toggle('autostatus', 'autoStatusView', 'Auto Status View', '👀'),
+    autoStatusCmd,
   ],
 }

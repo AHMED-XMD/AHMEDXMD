@@ -37,6 +37,7 @@
 const { downloadMediaMessage, getContentType } = require('@whiskeysockets/baileys')
 const sharp = require('sharp')
 const themePatch = require('../lib/chat-theme-patch')
+const { MiB, downloadMediaBounded, mediaSessionId, runMediaJob } = require('../lib/media-budget')
 
 const BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`
 const FOOTER = `> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
@@ -414,7 +415,8 @@ const commands = [
     handler: async (sock, msg, args, ctx) => {
       const q = ctx.quoted()
       const target = q && q.message ? q : msg && msg.message ? { key: msg.key, message: msg.message } : null
-      if (!target || getContentType(ctx.unwrap(target)) !== 'imageMessage') {
+      const image = target && ctx.unwrap(target)
+      if (!image || getContentType(image) !== 'imageMessage') {
         return ctx.reply('❌ *Use:* .setwallpaper — reply to an image')
       }
       if (ctx.isGroup && !ctx.isOwner && !(await ctx.senderIsAdmin())) return ctx.reply('🔒 This command is for group admins only.')
@@ -429,14 +431,20 @@ const commands = [
           )
         }
         if (await themeBlocked(sock, ctx)) return ctx.reply('🔒 This command is for group admins only.')
-        await ctx.reply('⏳ Setting the wallpaper…')
-        const img = await downloadMediaMessage(target, 'buffer', {}).catch(() => null)
-        if (!img) throw new Error('could not download that image')
-        // Toxic's fit: 1080x1920 cover over a blurred copy of itself
-        const bg = await sharp(img).resize(1080, 1920, { fit: 'cover' }).blur(30).toBuffer()
-        const fg = await sharp(img).resize(1080, 1920, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
-        const fitted = await sharp(bg).composite([{ input: fg, gravity: 'centre' }]).jpeg({ quality: 88 }).toBuffer()
-        const up = await themePatch.encryptAndUploadWallpaper(sock, fitted)
+        const up = await runMediaJob(mediaSessionId(sock), async () => {
+          await ctx.reply('⏳ Setting the wallpaper…')
+          const img = await downloadMediaBounded(
+            (signal) => downloadMediaMessage(target, 'stream', { options: { signal } }),
+            { byteLimit: 8 * MiB, fileLength: image.imageMessage.fileLength }
+          )
+          if (!img) throw new Error('could not download that image')
+          // Same layout; cap decompressed image size before resize.
+          const decode = { limitInputPixels: 16_000_000 }
+          const bg = await sharp(img, decode).resize(1080, 1920, { fit: 'cover' }).blur(30).toBuffer()
+          const fg = await sharp(img, decode).resize(1080, 1920, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
+          const fitted = await sharp(bg).composite([{ input: fg, gravity: 'centre' }]).jpeg({ quality: 88 }).toBuffer()
+          return themePatch.encryptAndUploadWallpaper(sock, fitted)
+        })
         await themePatch.sendChatTheme(sock, ctx.jid, {
           customImage: {
             directPath: up.directPath,
@@ -446,8 +454,11 @@ const commands = [
             dimLevel: 0,
           },
         })
-        return ctx.reply(box('𝐒𝐄𝐓 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑', ['✅ *Wallpaper set* for this chat.']))
+        return ctx.reply(box('𝐒𝐄𝐓 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑', ['✅ *Wallpaper request accepted.* Check this chat on your phone to confirm it applied.']))
       } catch (e) {
+        if (e?.code === 'MEDIA_BUSY') return ctx.reply('Media is busy. Try again in a moment.')
+        if (e?.code === 'MEDIA_TOO_LARGE') return ctx.reply('That image is too large. Try a smaller image.')
+        if (e?.code === 'MEDIA_TIMEOUT') return ctx.reply('The image took too long to load. Try again.')
         return fail(ctx, '𝐒𝐄𝐓 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑', e)
       }
     },
@@ -489,19 +500,19 @@ const commands = [
         const lower = a.toLowerCase()
         if (lower === 'clear' || lower === 'reset' || lower === 'default') {
           await themePatch.sendChatTheme(sock, ctx.jid, { clearTheme: true })
-          return ctx.reply(box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', ['✅ *Theme cleared* — back to default.']))
+          return ctx.reply(box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', ['✅ *Default theme requested.* Check this chat on your phone to confirm it applied.']))
         }
         if (/^\d+$/.test(a)) {
           const n = parseInt(a, 10)
           const preset = THEME_PRESETS[n - 1]
           if (!preset) return ctx.reply(`❌ Presets run 1-${THEME_PRESETS.length}. Send .settheme list to see them.`)
           await themePatch.sendChatTheme(sock, ctx.jid, { colorSchemeId: preset })
-          return ctx.reply(box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', [`✅ *Theme set:* ${preset.replace(/@Minimal/g, '')}`]))
+          return ctx.reply(box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', [`✅ *Theme requested:* ${preset.replace(/@Minimal/g, '')}`, 'Check this chat on your phone to confirm it applied.']))
         }
         const preset = matchPreset(a)
         if (preset) {
           await themePatch.sendChatTheme(sock, ctx.jid, { colorSchemeId: preset })
-          return ctx.reply(box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', [`✅ *Theme set:* ${preset.replace(/@Minimal/g, '')}`]))
+          return ctx.reply(box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', [`✅ *Theme requested:* ${preset.replace(/@Minimal/g, '')}`, 'Check this chat on your phone to confirm it applied.']))
         }
         // solid colour: "<light> [dark] [nodoodle]"
         const tokens = a.split(/\s+/).filter(Boolean)
@@ -516,8 +527,9 @@ const commands = [
         })
         return ctx.reply(
           box('𝐒𝐄𝐓 𝐓𝐇𝐄𝐌𝐄', [
-            `✅ *Colour theme set:* ${colors[0]}${colors[1] ? ` / ${colors[1]}` : ''}`,
-            `◦ Doodle pattern: ${nodoodle ? 'OFF' : 'ON'}`,
+            `✅ *Colour theme requested:* ${colors[0]}${colors[1] ? ` / ${colors[1]}` : ''}`,
+            `◦ Doodle pattern requested: ${nodoodle ? 'OFF' : 'ON'}`,
+            'Check this chat on your phone to confirm it applied.',
           ])
         )
       } catch (e) {

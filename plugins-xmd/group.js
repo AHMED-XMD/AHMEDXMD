@@ -415,22 +415,6 @@ module.exports = {
       },
     },
     {
-      pattern: 'welcome',
-      fromMe: false,
-      desc: 'welcome on/off — greet new members',
-      type: 'group',
-      handler: async (sock, msg, args, ctx) => {
-        if (!(await needGroup(ctx))) return
-        if (!(await needAdmin(ctx))) return
-        const gs = ctx.groupSettings()
-        if (args === 'on') gs.welcome = true
-        else if (args === 'off') gs.welcome = false
-        else return ctx.reply(`👋 Welcome is currently *${gs.welcome ? 'ON' : 'OFF'}*.\n◦ *Use:* .welcome on / .welcome off`)
-        ctx.saveSettings()
-        await ctx.reply(`👋 Welcome messages are now *${gs.welcome ? 'ON' : 'OFF'}*`)
-      },
-    },
-    {
       pattern: 'kick',
       fromMe: false,
       desc: 'remove member (admin)',
@@ -612,53 +596,57 @@ module.exports = {
       usage: '.cinfo <channel link> — or just .cinfo inside a channel',
       type: 'group',
       handler: async (sock, msg, args, ctx) => {
-        // Smart link search: the command text first (a link mixed
-        // into a sentence counts), then the quoted message, then —
-        // inside a channel — the current channel itself.
+        // Levanter-style .cinfo (owner order 2026-12-11, TEST ONLY):
+        // parse the channel invite link (args first, then the quoted
+        // message), fetch channel metadata, and show name / JID /
+        // subscribers / verification / creation / description.
+        // lib/channel-info.js adds the raw-mex fallback for channels
+        // where Baileys' newsletterMetadata throws on a binary payload.
         let code = ctx.findLink('channel')
         if (!code) {
-          // A bare invite code typed on its own still works.
           const bare = (args || '').trim()
           if (/^[A-Za-z0-9]{10,}$/.test(bare)) code = bare
         }
-        let meta = null
-        try {
-          if (code) {
-            meta = await sock.newsletterMetadata('invite', code)
-          } else if (ctx.jid.endsWith('@newsletter')) {
-            meta = await sock.newsletterMetadata('jid', ctx.jid)
-          } else {
-            return ctx.reply('❌ *Use:* .cinfo <channel link>')
+        if (!code && !ctx.jid.endsWith('@newsletter')) {
+          return ctx.reply('❌ *Use:* .cinfo <channel link>')
+        }
+        const { fetchChannelMetadata } = require('../lib/channel-info')
+        const meta = await fetchChannelMetadata(sock, {
+          inviteCode: code || null,
+          jid: code ? null : ctx.jid,
+        }).catch((e) => {
+          console.log('[cinfo] lookup failed', String((e && e.message) || e).slice(0, 200))
+          return null
+        })
+        if (!meta || !meta.id) {
+          console.log('[cinfo] no metadata', JSON.stringify({ code: code || null, jid: ctx.jid }))
+          return ctx.reply('❌ Could not fetch channel info. Check the link and try again.')
+        }
+        const lines = ['┌──── *ᴄʜᴀɴɴᴇʟ ɪɴꜰᴏ* ────┐']
+        if (meta.name) lines.push(`│ 📢 *Name:* ${meta.name}`)
+        lines.push(`│ 🆔 *JID:* ${meta.id}`)
+        if (meta.subscribers != null) {
+          lines.push(`│ 👥 *Subscribers:* ${meta.subscribers.toLocaleString('en-US')}`)
+        }
+        if (meta.verification) {
+          const verified = String(meta.verification).toUpperCase() === 'VERIFIED'
+          lines.push(`│ ${verified ? '✅' : '⚪'} *Verification:* ${meta.verification}`)
+        }
+        if (meta.creation_time) {
+          const created = new Date(meta.creation_time * 1000)
+          if (!Number.isNaN(created.getTime())) {
+            lines.push(`│ 📅 *Created:* ${created.toLocaleString('en-GB')}`)
           }
-        } catch (e) {
-          console.log('[cinfo] metadata failed', JSON.stringify({ code: code || null, jid: ctx.jid, err: String((e && e.message) || e).slice(0, 200) }))
-          meta = null
         }
-        if (!meta) {
-          console.log('[cinfo] no meta returned', JSON.stringify({ code: code || null, jid: ctx.jid }))
-          return ctx.reply('❌ Could not find that channel. Check the link and try again.')
+        if (meta.description) {
+          const desc = String(meta.description).slice(0, 500).replace(/\r/g, '')
+          desc.split('\n').forEach((line, i) => {
+            lines.push(i === 0 ? `│ 📝 *Description:* ${line}` : `│ ${line}`)
+          })
         }
-        // Baileys rc13 returns the raw mex object (thread_metadata.*),
-        // its declared type is the flat shape — read both defensively.
-        const tm = meta.thread_metadata || {}
-        const name =
-          (typeof meta.name === 'string' && meta.name) ||
-          (typeof tm.name === 'object' ? tm.name?.text : tm.name) ||
-          'Unknown'
-        const subsRaw =
-          meta.subscribers ??
-          (tm.subscribers_count != null ? parseInt(tm.subscribers_count, 10) : null)
-        const followers =
-          subsRaw == null || Number.isNaN(subsRaw)
-            ? 'unknown'
-            : Number(subsRaw).toLocaleString('en-US')
-        const verification = meta.verification || tm.verification
-        const verified = verification === 'VERIFIED'
-        const invite = meta.invite || tm.invite || code
-        const chanLink = invite ? `https://whatsapp.com/channel/${invite}` : '—'
-        await ctx.replyLink(
-          `┌──── *ᴄʜᴀɴɴᴇʟ ɪɴꜰᴏ* ────┐\n│ 📢 *${name}*\n│ 👥 *Followers:* ${followers}\n│ ${verified ? '✅' : '⚪'} *Status:* *${verified ? 'Verified' : 'Unverified'}*\n│ 🔗 ${chanLink}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
-        )
+        if (meta.invite) lines.push(`│ 🔗 https://whatsapp.com/channel/${meta.invite}`)
+        lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
+        await ctx.replyLink(lines.join('\n'))
       },
     },
     {
@@ -911,22 +899,6 @@ module.exports = {
           })
           .join('\n')
         await ctx.reply(`┌──── *ᴀᴅᴍɪɴs* ────┐\n${list}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
-      },
-    },
-    {
-      pattern: 'goodbye',
-      fromMe: false,
-      desc: 'goodbye on/off — say bye when a member leaves',
-      type: 'group',
-      handler: async (sock, msg, args, ctx) => {
-        if (!(await needGroup(ctx))) return
-        if (!(await needAdmin(ctx))) return
-        const gs = ctx.groupSettings()
-        if (args === 'on') gs.goodbye = true
-        else if (args === 'off') gs.goodbye = false
-        else return ctx.reply(`👋 Goodbye is currently *${gs.goodbye ? 'ON' : 'OFF'}*.\n◦ *Use:* .goodbye on / .goodbye off`)
-        ctx.saveSettings()
-        await ctx.reply(`👋 Goodbye messages are now *${gs.goodbye ? 'ON' : 'OFF'}*`)
       },
     },
     {
@@ -1422,6 +1394,70 @@ module.exports = {
         }
         if (status === '404') return ctx.reply(`❌ +${num} is not on WhatsApp.`)
         return ctx.reply(`❌ Could not add +${num} (status ${status || 'unknown'}).`)
+      },
+    },
+    {
+      // AHMED XMD: .addmeta (owner order 2026-12-18, TEST ONLY) — add
+      // Meta AI as a participant of THIS group. Stock Baileys has no
+      // aiGroupAddBot; the fork protocol is the same w:g2 'add' IQ
+      // groupParticipantsUpdate already sends, with the Meta AI bot
+      // participant JID. WhatsApp only allows this on some
+      // accounts/countries. A real group test (2026-12-18) proved
+      // status 200 adds Meta AI even when fresh metadata does not
+      // expose the @bot participant, so 200 is success; blocked
+      // statuses still get a clean message (no fake success).
+      pattern: 'addmeta',
+      fromMe: false,
+      desc: 'add Meta AI to this group (admin). .addmeta',
+      usage: '.addmeta — use inside a group (bot must be admin)',
+      type: 'group',
+      handler: async (sock, msg, args, ctx) => {
+        if (!(await needGroup(ctx))) return
+        if (!(await needAdmin(ctx, { bot: true }))) return
+        const META_AI_ID = '867051314767696'
+        const META_AI_JID = `${META_AI_ID}@bot`
+        const hasMetaAI = (meta) =>
+          (meta?.participants || []).some((p) =>
+            [p?.id, p?.lid, p?.phoneNumber, p?.username].some((value) => {
+              const normalized = String(value || '').trim().toLowerCase()
+              return (
+                normalized.endsWith('@bot') ||
+                normalized === META_AI_ID ||
+                normalized.startsWith(`${META_AI_ID}@`)
+              )
+            })
+          )
+        const freshMeta = async () =>
+          (await sock.groupMetadata(ctx.jid).catch(() => null)) ||
+          (await ctx.getGroupMeta().catch(() => null))
+        const box = (line) =>
+          `✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨\n┌──── *ᴀᴅᴅ ᴍᴇᴛᴀ ᴀɪ* ────┐\n│ ${line}\n└──────────────────────┘\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+        const before = await freshMeta()
+        if (hasMetaAI(before)) return ctx.reply(box('⚠️ Meta AI is already in this group.'))
+        const res = await sock
+          .groupParticipantsUpdate(ctx.jid, [META_AI_JID], 'add')
+          .catch((e) => {
+            console.log('[addmeta] add failed:', e?.message || e)
+            return null
+          })
+        const status = String(res?.[0]?.status || '')
+        if (status === '409') return ctx.reply(box('⚠️ Meta AI is already in this group.'))
+        if (status === '200') {
+          // WhatsApp confirmed the add. Fresh metadata may hide the
+          // Meta AI participant (proven in Ahmed's real group test),
+          // so do not turn a successful add into an error message.
+          if (!hasMetaAI(await freshMeta())) {
+            console.log('[addmeta] status 200; Meta AI participant not exposed in metadata', ctx.jid)
+          }
+          return ctx.reply(box('✅ Meta AI added to this group.'))
+        }
+        console.log('[addmeta] status', status || 'none', ctx.jid)
+        if (status === '403' || status === '404' || status === '401') {
+          return ctx.reply(
+            box('❌ WhatsApp does not allow Meta AI in this group on this account yet.')
+          )
+        }
+        return ctx.reply(box('❌ Could not add Meta AI right now. Try again in a bit.'))
       },
     },
     {

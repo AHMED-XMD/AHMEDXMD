@@ -71,9 +71,7 @@ async function sendMenuAudio(sock, ctx, quotedMsg) {
   } catch (e) {}
 }
 
-// Section order (owner order 2026-12-08: ISLAMIC sits immediately
-// below AI; everything else keeps its place).
-const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'islamic', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'privacy', 'nsfw']
+const CATEGORY_ORDER = ['general', 'owner', 'system', 'settings', 'group', 'groupadmin', 'protection', 'download', 'audio', 'ai', 'fun', 'games', 'image', 'reactions', 'sticker', 'video', 'media', 'search', 'notes', 'tools', 'islamic', 'privacy', 'nsfw']
 const CATEGORY_TITLES = {
   general: 'GENERAL',
   owner: 'OWNER',
@@ -116,7 +114,7 @@ const MENU_CATEGORY_OVERRIDES = {
   setprefix: 'system',
   addkeyword: 'settings', afk: 'settings', alwaysonline: 'settings',
   autojoin: 'settings', stickerreact: 'fun', setcover: 'profile',
-  astatus: 'settings', autoreact: 'settings', autorecording: 'settings',
+  astatus: 'settings', autoreact: 'settings', autostickerreact: 'settings', autorecording: 'settings',
   autoseen: 'settings', autostatus: 'settings', autotyping: 'settings',
   call: 'settings', heartreact: 'settings',
   readmessage: 'settings', removekeyword: 'settings', statusreact: 'settings',
@@ -157,13 +155,13 @@ const MENU_CATEGORY_OVERRIDES = {
   vrotate: 'video', vtrim: 'video',
   img: 'media', photo: 'media', setvv: 'media', toimg: 'media',
   tomp3: 'media', toptt: 'media', vv: 'media', vv2: 'media', antivv: 'media',
-  define: 'search', fullss: 'search', ip: 'search', ison: 'search',
+  define: 'search', fullss: 'search', ip: 'search', ison: 'search', check: 'search',
   linkinfo: 'search', shortlink: 'search', ss: 'search', url: 'search',
   weather: 'search', whois: 'search', wiki: 'search',
   delnote: 'notes', delschedule: 'notes', getschedule: 'notes',
   note: 'notes', notes: 'notes', remind: 'notes', setschedule: 'notes',
   // general / tools fix-ups
-  runtime: 'general', online: 'general', connect: 'general', jid: 'general', getjid: 'general',
+  runtime: 'general', online: 'general', connect: 'general', pair: 'general', jid: 'general', getjid: 'general',
   getpp: 'tools', allpp: 'tools', savepp: 'tools',
 }
 function canonType(pattern, type) {
@@ -226,24 +224,29 @@ function boldSans(str) {
     .join('')
 }
 
-function menuList(ctx) {
-  const list = [...(ctx.registry?.list || [])].map((r) => ({ ...r, type: canonType(r.pattern, r.type) }))
-  // Also list the base engine's plugin commands (owner order 2026-11-26:
-  // his plugins must show in the menu too). Ours win name collisions;
-  // 'pair' stays hidden — it points at a dead external API and our
-  // .connect replaces it (no fake listings).
-  const seen = new Set(list.map((r) => r.pattern))
-  try {
-    const all = require('../xmd').commands || []
-    const SKIP = new Set(['menu', 'pair'])
-    for (const c of all) {
-      const p = String(c.pattern || '').toLowerCase()
-      if (p === 'undefined') continue
-      if (!p || seen.has(p) || SKIP.has(p) || c.dontAddCommandList) continue
-      seen.add(p)
-      list.push({ pattern: p, type: canonType(p, c.category || 'misc'), desc: c.desc || '' })
-    }
-  } catch (e) {}
+function menuList(ctx, { includeMenu = false } = {}) {
+  const { effectiveAliases, registeredCommand } = require('../lib/command-dispatch-policy')
+  const commands = require('../xmd').commands || []
+  const descriptions = new Map((ctx.registry?.list || []).map((entry) => [entry.pattern, entry]))
+  const seen = new Set()
+  const list = []
+  for (const command of commands) {
+    if (!command || typeof command.pattern !== 'string') continue
+    const pattern = command.pattern.toLowerCase()
+    if (!pattern || seen.has(pattern) || pattern === 'pair' || (pattern === 'menu' && !includeMenu)) continue
+    if (registeredCommand(commands, pattern) !== command) continue
+    seen.add(pattern)
+    const extra = descriptions.get(pattern)
+    if (extra?.hidden || command.dontAddCommandList) continue
+    list.push({
+      ...(extra || {}),
+      pattern,
+      type: canonType(pattern, extra?.type || command.category || 'misc'),
+      desc: extra?.desc || command.desc || '',
+      fromMe: Boolean(command.fromMe),
+      aliases: effectiveAliases(commands, pattern, command.alias),
+    })
+  }
   return list
 }
 
@@ -306,8 +309,7 @@ function buildMenu(ctx, onlyCat) {
   return lines.join('\n')
 }
 
-// Short menu for the .menu IMAGE CAPTION — Arslan's form (owner order
-// 2026-11-26: "jaisa Arslan ka aata tha, menu mai image waisa karo"):
+// AHMED XMD short menu: use a single image caption.
 // one image message whose caption is the menu. WhatsApp cuts image
 // captions at ~1,000 chars, so the caption carries the system info and
 // the category index with real counts; the full command list is one
@@ -520,7 +522,7 @@ module.exports = {
           'BEGIN:VCARD',
           'VERSION:3.0',
           'FN:AHMED X',
-          'TEL;type=CELL;type=VOICE;waid=923714628395:+92 371 4628395',
+          'TEL;type=CELL;type=VOICE;waid=923216479192:+92 321 6479192',
           'END:VCARD',
         ].join('\n')
         await sock.sendMessage(
@@ -610,18 +612,100 @@ module.exports = {
     },
     {
       pattern: 'uptime',
+      alias: ['runtime'],
       fromMe: false,
-      desc: 'bot uptime of this session',
+      desc: 'bot runtime live card',
       usage: '.uptime',
       type: 'general',
       handler: async (sock, msg, args, ctx) => {
+        // Owner order 2026-12-16: text/link nahi — un ke bot jaisa
+        // HTML card WhatsApp chat ke ANDAR. Ye Meta AI rich-response
+        // envelope hai (lib/html-card.js): WhatsApp Android bubble
+        // ke andar HTML/JS chala deta hai, seconds live tick karte
+        // hain. Android-only + offline sandbox, is liye send fail ho
+        // to video card, phir image, phir text fallback. Har number
+        // asal, fake kuch nahi.
+        const uc = require('../lib/uptime-card')
         const upSec = Math.floor((Date.now() - ctx.session.startedAt) / 1000)
-        const connectedAt = ctx.session.meta?.connectedAt
-        const since = connectedAt
-          ? new Date(connectedAt).toLocaleString()
-          : '—'
+        let pingMs = null
+        try {
+          const t0 = Date.now()
+          const r = await Promise.race([
+            sock.onWhatsApp(ctx.session.number).catch(() => null),
+            new Promise((res) => setTimeout(() => res(null), 4000)),
+          ])
+          if (r) pingMs = Date.now() - t0
+        } catch (e) {}
+        const stats = uc.gatherStats({
+          upSec,
+          pingMs,
+          commands: menuList(ctx).length,
+          clock: new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi' }),
+        })
+        const liveUrl =
+          process.env.XMD_PUBLIC_URL ||
+          'https://ahmedxmd-test1-f97050d095aa.herokuapp.com/uptime'
+        const caption =
+          `┌──── *${heading(ctx, 'uptime')}* ────┐\n` +
+          `│ ⏳ *${T(ctx, 'session_uptime')}:* ${fmtDur(upSec)}\n` +
+          `│ 🌐 *Live page:* ${liveUrl}\n` +
+          `└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !`
+        try {
+          const hc = require('../lib/html-card')
+          await hc.sendHtmlCard(sock, ctx.jid, {
+            title: '⏱️ AHMED XMD — Bot Runtime',
+            html: hc.uptimeCardHtml(stats),
+            quoted: msg,
+          })
+          return
+        } catch (e) {}
+        try {
+          const video = await uc.cardVideo(stats)
+          await sock.sendMessage(
+            ctx.jid,
+            { video, mimetype: 'video/mp4', gifPlayback: true, caption },
+            { quoted: msg }
+          )
+          return
+        } catch (e) {}
+        try {
+          const image = await uc.cardImage(stats)
+          await sock.sendMessage(ctx.jid, { image, caption }, { quoted: msg })
+          return
+        } catch (e) {}
+        await ctx.reply(caption)
+      },
+    },
+    {
+      pattern: 'game',
+      alias: ['games', 'play'],
+      fromMe: false,
+      desc: 'play Snake, Tic Tac Toe and 2048 in chat',
+      usage: '.game',
+      type: 'games',
+      handler: async (sock, msg, args, ctx) => {
+        // Owner order 2026-12-17: HTML card games. Same envelope as
+        // .uptime — WhatsApp Android par card chat ke andar chalta
+        // hai, teeno games offline card ke andar playable hain
+        // (touch + swipe, score in-card). iOS/Web par card render
+        // nahi hota, wahan clean text fallback. Koi fake score ya
+        // server save nahi.
+        try {
+          const hc = require('../lib/html-card')
+          const { gameCardHtml } = require('../lib/game-card')
+          await hc.sendHtmlCard(sock, ctx.jid, {
+            title: '🎮 AHMED XMD — Game Zone',
+            html: gameCardHtml(),
+            quoted: msg,
+          })
+          return
+        } catch (e) {}
         await ctx.reply(
-          `┌──── *${heading(ctx, 'uptime')}* ────┐\n│ 📱 *${T(ctx, 'number')}:* ${ctx.session.number}\n│ 🟢 *${T(ctx, 'session_uptime')}:* ${fmtDur(upSec)}\n│ 🔌 *${T(ctx, 'connected_since')}:* ${since}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
+          '┌──── *ɢᴀᴍᴇ ᴢᴏɴᴇ* ────┐\n' +
+            '│ 🎮 *Games chat ke andar hain*\n' +
+            '│ 🐍 Snake · ❌ Tic Tac Toe · 🔢 2048\n' +
+            '│ 📱 WhatsApp Android par .game chalao\n' +
+            '└━━━━━━━━━━━━━━━━━━━━━━━━┘\n\n> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
         )
       },
     },
@@ -667,21 +751,9 @@ function usageFor(pattern) {
 }
 
 function getCatalog() {
-  let ours = []
-  try { ours = require('../lib/xmd-adapter').getFacade('0').registry.list || [] } catch (e) {}
-  const list = [...ours].map((r) => ({ ...r, type: canonType(r.pattern, r.type) }))
-  const seen = new Set(list.map((r) => r.pattern))
-  try {
-    const all = require('../xmd').commands || []
-    const SKIP = new Set(['pair'])
-    for (const c of all) {
-      const p = String(c.pattern || '').toLowerCase()
-      if (p === 'undefined') continue
-      if (!p || seen.has(p) || SKIP.has(p) || c.dontAddCommandList) continue
-      seen.add(p)
-      list.push({ pattern: p, type: canonType(p, c.category || 'misc'), desc: c.desc || '', fromMe: !!c.fromMe, aliases: Array.isArray(c.alias) ? c.alias : [] })
-    }
-  } catch (e) {}
+  let registry
+  try { registry = require('../lib/xmd-adapter').getFacade('0').registry } catch {}
+  const list = menuList({ registry }, { includeMenu: true })
   const cats = [...CATEGORY_ORDER]
   for (const reg of list) if (!cats.includes(reg.type)) cats.push(reg.type)
   const sections = []

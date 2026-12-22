@@ -40,6 +40,7 @@
   "statusreply": ".statusreply on / off",
   "admincheck": "Reply or tag: .admincheck",
   "cinfo": ".cinfo <channel link>",
+  "forward": "Reply to a message: .forward <number>",
   "del": "Reply to a message with .del",
   "gcpp": "In a group: .gcpp",
   "gcs": ".gcs <text>",
@@ -215,5 +216,6 @@
   "uploadurl": ".uploadurl <file url>",
   "pray": ".pray <city>",
   "zakat": ".zakat <amount>",
-  "video": ".video <name or YouTube link>"
+  "video": ".video <name or YouTube link>",
+  "pair": ".pair"
 }

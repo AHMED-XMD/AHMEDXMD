@@ -1,5 +1,6 @@
 'use strict'
 const i18n = require('../lib/i18n')
+const { runChatClear } = require('../lib/chat-clear')
 
 /*
  * AHMED XMD — owner commands plugin.
@@ -88,44 +89,9 @@ module.exports = {
       pattern: 'clear',
       fromMe: true,
       desc: 'clear all messages in a chat (owner) — this chat, a number, a JID, or a group by invite link',
-      usage: '.clear • .clear 92300xxxxxxx • .clear <group invite link> — add "keepstarred" to keep starred messages',
+      usage: '.clear • .clear 92300xxxxxxx • .clear <group invite link>',
       type: 'owner',
-      handler: async (sock, msg, args, ctx) => {
-        // Baileys rc13 ChatModification clear shape (verified in
-        // Types/Chat.d.ts + Utils/chat-utils.js): { clear: true,
-        // lastMessages } — the command message itself is the latest
-        // message, so its range covers everything up to now. This is
-        // a CLEAR (chat stays, messages go), never a chat delete.
-        // TEST BUILD (2026-11-29): Toxic's .clear targeting added —
-        // bare/.clear here keeps the original behaviour exactly;
-        // a number, JID or group invite link clears that chat, and
-        // "keepstarred" keeps starred messages.
-        const raw = (args || '').trim()
-        const keepStarred = /keepstarred/i.test(raw)
-        const targetArg = raw.replace(/keepstarred/gi, '').trim()
-        let target = ctx.jid
-        try {
-          if (targetArg && targetArg.toLowerCase() !== 'here') {
-            if (targetArg.includes('chat.whatsapp.com/')) {
-              const code = targetArg.split('chat.whatsapp.com/')[1].split(/[\s?#]/)[0]
-              const info = await sock.groupGetInviteInfo(code)
-              target = info.id
-            } else if (targetArg.includes('@')) {
-              target = targetArg
-            } else if (/^\d{7,15}$/.test(targetArg.replace(/\D/g, ''))) {
-              target = `${targetArg.replace(/\D/g, '')}@s.whatsapp.net`
-            } else {
-              return ctx.reply('❌ I could not read that target. Use .clear, a number, a JID, or a group invite link.')
-            }
-          }
-          const mod = { clear: true, lastMessages: [msg] }
-          if (keepStarred) mod.clear = { deleteStarredMessages: false }
-          await sock.chatModify(mod, target)
-        } catch {
-          return ctx.reply('❌ Could not clear this chat. Please try again.')
-        }
-        await ctx.reply(`🧹 *Chat cleared*${target !== ctx.jid ? `: ${target}` : ''}${keepStarred ? ' (starred messages kept)' : ''}`)
-      },
+      handler: (sock, msg, args, ctx) => runChatClear(sock, msg, args, ctx),
     },
     {
       pattern: 'setprefix',
@@ -401,3 +367,4 @@ module.exports = {
     },
   ],
 }
+

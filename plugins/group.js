@@ -109,7 +109,7 @@ xmd({
     });
 
     // 🔧 FIX: Also filter out owner's JID if trying to remove owner
-    const ownerNumber = config.OWNER_NUMBER || '923714628395';
+    const ownerNumber = config.OWNER_NUMBER || '923216479192';
     users = users.filter(user => {
         const userNumber = user.split('@')[0];
         return userNumber !== ownerNumber;
@@ -1350,40 +1350,6 @@ async (xmd, mek, m, {
         console.error("Reject All Error:", error);
         await xmd.sendMessage(from, { react: { text: '❌', key: m.key } });
         return reply("❌ Could not reject the join requests. Please try again.");
-    }
-});
-
-// ============================================
-// 🔓 UNLOCK COMMAND (Added separately)
-// ============================================
-xmd({
-    pattern: "unlockgc",
-    alias: ["unlock"],
-    desc: "Unlock the group (Allows new members)",
-    category: "group",
-    react: "",
-    filename: __filename
-},           
-async (xmd, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("This command only works in groups!");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🔒 This command is for group admins only.");
-        if (!isBotAdmins) return reply("🔒 This command is for group admins only.");
-
-        await xmd.groupSettingUpdate(from, "unlocked");
-        reply("🔓 Group has been unlocked. New members can now join.");
-
-    } catch (e) {
-        console.error("Unlock Error:", e);
-        reply('❌ Failed to unlock the group. Please try again.');
     }
 });
 

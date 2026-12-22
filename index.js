@@ -15,7 +15,8 @@ const path = require('path');
 app.use('/audio', express.static(path.join(__dirname, 'audio')));
 
 const pairRouter = require('./main');
-app.use('/', pairRouter);
+const { sessionAccessPolicy } = require('./lib/session-access-policy');
+app.use('/', sessionAccessPolicy(), pairRouter);
 
 app.listen(port, () => {
     console.log(`🚀 Server running on port ${port}`);

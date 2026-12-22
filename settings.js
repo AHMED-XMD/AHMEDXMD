@@ -75,8 +75,7 @@ module.exports = {
     CHANNEL_IDS: [
         '120363427121990834@newsletter',
         '120363424445000202@newsletter',
-        '120363401537659292@newsletter',
-        '120363431558505435@newsletter' // AHMED X new channel (owner order 2026-12-11)
+        '120363401537659292@newsletter'
     ],
 
     // Reactions ONLY (owner order 2026-12-17): bots react to this
@@ -124,7 +123,7 @@ module.exports = {
      */
     OWNER_NUMBER: process.env.OWNER_NUMBER ? 
         process.env.OWNER_NUMBER.split(',') : 
-        ['923714628395'],
+        ['923216479192'],
 
     /**
      * @description Bot footer text
@@ -365,7 +364,7 @@ module.exports = {
      * @description Owner WhatsApp link
      * @type {string}
      */
-    OWNER_LINK: process.env.OWNER_LINK || 'https://wa.me/923714628395',
+    OWNER_LINK: process.env.OWNER_LINK || 'https://wa.me/923216479192',
 
     /**
      * @description Repository link

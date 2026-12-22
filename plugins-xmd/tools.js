@@ -21,6 +21,7 @@ const {
   getContentType,
   generateWAMessageFromContent,
 } = require('@whiskeysockets/baileys')
+const { MiB, MediaBudgetError, downloadMediaBounded, mediaSessionId, runMediaJob } = require('../lib/media-budget')
 const sharp = require('sharp')
 const ffmpegPath = require('ffmpeg-static')
 const { injectStickerExif, STICKER_EXIF_META } = require('../lib/webpExif')
@@ -29,8 +30,43 @@ const { withMessageSecret } = require('../lib/relay-secret')
 const { getViewOnceCache, _shapes } = require('../lib/xmd-shim')
 const anyContextInfo = _shapes.anyContextInfo
 const { fetchLinkPreview } = require('../lib/linkpreview')
+const { calculateExpression, parseConversionInput, civilAge } = require('../lib/offline-utility-calculations')
+const { createMeteoClient, meteoUnavailable } = require('../lib/open-meteo')
+const { splitTtsText, buildTtsVoiceNote } = require('../lib/tts-voice-note')
+const meteo = createMeteoClient()
 
 const MAX_STICKER_BYTES = 500 * 1024
+const MAX_IMAGE_PIXELS = 16_000_000
+const imageDecode = { limitInputPixels: MAX_IMAGE_PIXELS }
+
+function downloadOrdinaryMedia(target, node, byteLimit) {
+  return downloadMediaBounded(
+    signal => downloadMediaMessage(target, 'stream', { options: { signal } }),
+    { byteLimit, fileLength: node?.fileLength }
+  )
+}
+
+async function processOrdinaryMedia(sock, ctx, work) {
+  try {
+    return await runMediaJob(mediaSessionId(sock), work)
+  } catch (error) {
+    const notice = error?.code === 'MEDIA_BUSY' ? 'Media is busy. Try again in a moment.' :
+      error?.code === 'MEDIA_TOO_LARGE' ? 'That file is too large. Try a smaller file.' :
+      error?.code === 'MEDIA_TIMEOUT' ? 'The media took too long to load. Try again.' :
+      'Could not process that media. Try another file.'
+    return ctx.reply(notice)
+  }
+}
+
+async function checkImageBudget(input, animated = false) {
+  const meta = await sharp(input, { ...imageDecode, animated }).metadata()
+  const pageHeight = meta.pageHeight || meta.height
+  const pages = animated ? (meta.pages || 1) : 1
+  if (![meta.width, pageHeight, pages].every(n => Number.isSafeInteger(n) && n > 0) ||
+      meta.width * pageHeight * pages > MAX_IMAGE_PIXELS) {
+    throw new MediaBudgetError('MEDIA_TOO_LARGE')
+  }
+}
 
 /*
  * .ocr engine (owner order 2026-11-27): tesseract.js, fully offline
@@ -121,15 +157,27 @@ function withStickerExif(webp) {
   }
 }
 
-function runFfmpeg(args) {
+function runFfmpeg(args, killSignal = 'SIGTERM') {
   return new Promise((resolve, reject) => {
     execFile(
       ffmpegPath,
       args,
-      { timeout: 120000, maxBuffer: 1024 * 1024 * 8 },
+      { timeout: 120000, killSignal, maxBuffer: 1024 * 1024 * 8 },
       (err) => (err ? reject(err) : resolve())
     )
   })
+}
+
+async function readBoundedOutput(file, maxBytes) {
+  let size
+  try {
+    size = (await fs.promises.stat(file)).size
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null
+    throw error
+  }
+  if (!size || size > maxBytes) return null
+  return fs.promises.readFile(file)
 }
 
 /**
@@ -138,11 +186,11 @@ function runFfmpeg(args) {
  * result fits the ~500 KB WhatsApp sticker limit. Null on failure.
  */
 async function videoToSticker(buf) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xmd-sticker-'))
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'xmd-sticker-'))
   const inFile = path.join(dir, 'in.bin')
   const outFile = path.join(dir, 'out.webp')
   try {
-    fs.writeFileSync(inFile, buf)
+    await fs.promises.writeFile(inFile, buf)
     const ladder = [
       { fps: 12, q: 55 },
       { fps: 10, q: 45 },
@@ -161,15 +209,13 @@ async function videoToSticker(buf) {
         '-c:v', 'libwebp',
         '-q:v', String(step.q),
         outFile,
-      ]).catch(() => null)
-      if (fs.existsSync(outFile)) {
-        const out = fs.readFileSync(outFile)
-        if (out.length && out.length <= MAX_STICKER_BYTES) return out
-      }
+      ], 'SIGKILL').catch(() => null)
+      const out = await readBoundedOutput(outFile, MAX_STICKER_BYTES)
+      if (out) return out
     }
     return null
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+    await fs.promises.rm(dir, { recursive: true, force: true })
   }
 }
 
@@ -263,13 +309,6 @@ function pktTimeString(epoch) {
   return `${s} PKT`
 }
 
-async function geocode(city) {
-  const d = await fetchJson(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
-  )
-  return d?.results?.[0] || null
-}
-
 const WMO = {
   0: '☀️ Clear sky', 1: '🌤️ Mainly clear', 2: '⛅ Partly cloudy', 3: '☁️ Overcast',
   45: '🌫️ Fog', 48: '🌫️ Fog', 51: '🌦️ Light drizzle', 53: '🌦️ Drizzle', 55: '🌦️ Drizzle',
@@ -279,90 +318,22 @@ const WMO = {
   85: '❄️ Snow showers', 86: '❄️ Snow showers', 95: '⛈️ Thunderstorm', 96: '⛈️ Thunderstorm + hail', 99: '⛈️ Thunderstorm + hail',
 }
 
-/* ---------------- safe calculator (recursive descent, no eval) ---------------- */
-function calc(expr) {
-  const s = String(expr).replace(/\s+/g, '')
-  if (!s || !/^[0-9+\-*/%^().]+$/.test(s)) throw new Error('bad expression')
-  let i = 0
-  function parseExpr() {
-    let v = parseTerm()
-    while (s[i] === '+' || s[i] === '-') {
-      const op = s[i++]
-      const r = parseTerm()
-      v = op === '+' ? v + r : v - r
-    }
-    return v
-  }
-  function parseTerm() {
-    let v = parseFactor()
-    while (s[i] === '*' || s[i] === '/' || s[i] === '%') {
-      const op = s[i++]
-      const r = parseFactor()
-      if (op === '*') v = v * r
-      else if (op === '/') {
-        if (r === 0) throw new Error('divide by zero')
-        v = v / r
-      } else v = v % r
-    }
-    return v
-  }
-  function parseFactor() {
-    let v = parseUnary()
-    while (s[i] === '^') {
-      i++
-      v = Math.pow(v, parseUnary())
-    }
-    return v
-  }
-  function parseUnary() {
-    if (s[i] === '-') {
-      i++
-      return -parseUnary()
-    }
-    if (s[i] === '+') {
-      i++
-      return parseUnary()
-    }
-    return parsePrimary()
-  }
-  function parsePrimary() {
-    if (s[i] === '(') {
-      i++
-      const v = parseExpr()
-      if (s[i] !== ')') throw new Error('missing )')
-      i++
-      return v
-    }
-    const m = /^[0-9]*\.?[0-9]+/.exec(s.slice(i))
-    if (!m) throw new Error('expected number')
-    i += m[0].length
-    return parseFloat(m[0])
-  }
-  const v = parseExpr()
-  if (i !== s.length) throw new Error('trailing characters')
-  return v
-}
-
 /**
  * Video buffer → MP3 audio buffer (ffmpeg-static, libmp3lame 128k).
  * Null on any failure; temp files are always cleaned up.
  */
 async function videoToMp3(buf) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xmd-tomp3-'))
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'xmd-tomp3-'))
   const inFile = path.join(dir, 'in.bin')
   const outFile = path.join(dir, 'out.mp3')
   try {
-    fs.writeFileSync(inFile, buf)
-    await runFfmpeg(['-y', '-i', inFile, '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', outFile])
-    if (fs.existsSync(outFile)) {
-      const out = fs.readFileSync(outFile)
-      if (out.length) return out
-    }
-    return null
+    await fs.promises.writeFile(inFile, buf)
+    await runFfmpeg(['-y', '-i', inFile, '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', outFile], 'SIGKILL')
+    return await readBoundedOutput(outFile, 20 * MiB)
   } catch {
     return null
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+    await fs.promises.rm(dir, { recursive: true, force: true })
   }
 }
 
@@ -502,7 +473,16 @@ const vvOpen = safe(async (sock, msg, args, ctx) => {
         // forwardOrBroadCast). The stored proto carries the original
         // key and the full media node; the quoted copy in the reply
         // is only the fallback source.
-        const voProto = ctx.session?._voProtos?.get(q.key.id)
+        let voProto = ctx.session?._voProtos?.get(q.key.id)
+        if (!voProto && store.getVoProto) {
+          // Restart-proof: boot preload can miss on a DB timeout;
+          // fetch this one proto from Postgres before saying Expired.
+          voProto = await store.getVoProto(ctx.session?.number, q.key.id).catch(() => null)
+          if (voProto && ctx.session) {
+            if (!ctx.session._voProtos) ctx.session._voProtos = new Map()
+            ctx.session._voProtos.set(q.key.id, { ...voProto, ts: Date.now() })
+          }
+        }
         const stored = voProto || getViewOnceCache(ctx.session, ctx.jid, q.key.id)
         if (!stored) vlog(false, 'store-miss')
         let source = stored ? { key: stored.key, message: stored.message } : q
@@ -654,26 +634,29 @@ module.exports = {
         if (t !== 'imageMessage' && t !== 'videoMessage') {
           return ctx.reply('❌ *Use:* .sticker — reply to an image or video')
         }
-        const buf = await downloadMediaMessage(target, 'buffer', {}).catch(() => null)
-        if (!buf) return ctx.reply('❌ Failed to download that media.')
-        let webp = null
-        if (t === 'imageMessage') {
-          webp = await sharp(buf, { animated: true })
-            .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-            .webp()
-            .toBuffer()
-            .catch(() => null)
-          if (!webp) return ctx.reply('❌ Failed to convert that image to a sticker.')
-        } else {
-          webp = await videoToSticker(buf).catch(() => null)
-          if (!webp) {
-            return ctx.reply('❌ Failed to convert that video to a sticker. Try a shorter or smaller video.')
+        return processOrdinaryMedia(sock, ctx, async () => {
+          const buf = await downloadOrdinaryMedia(target, tm[t], t === 'imageMessage' ? 8 * MiB : 20 * MiB)
+          if (!buf) return ctx.reply('❌ Failed to download that media.')
+          let webp = null
+          if (t === 'imageMessage') {
+            await checkImageBudget(buf, true)
+            webp = await sharp(buf, { ...imageDecode, animated: true })
+              .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+              .webp()
+              .toBuffer()
+              .catch(() => null)
+            if (!webp) return ctx.reply('❌ Failed to convert that image to a sticker.')
+          } else {
+            webp = await videoToSticker(buf).catch(() => null)
+            if (!webp) {
+              return ctx.reply('❌ Failed to convert that video to a sticker. Try a shorter or smaller video.')
+            }
           }
-        }
-        const sent = await sock
-          .sendMessage(ctx.jid, { sticker: withStickerExif(webp) }, { quoted: msg })
-          .catch(() => null)
-        if (!sent) return ctx.reply('❌ Failed to send the sticker.')
+          const sent = await sock
+            .sendMessage(ctx.jid, { sticker: withStickerExif(webp) }, { quoted: msg })
+            .catch(() => null)
+          if (!sent) return ctx.reply('❌ Failed to send the sticker.')
+        })
       },
     },
     {
@@ -686,11 +669,13 @@ module.exports = {
         if (!q) return ctx.reply('❌ Reply to a sticker with .toimg')
         const tm = ctx.unwrap(q)
         if (getContentType(tm) !== 'stickerMessage') return ctx.reply('❌ Reply to a sticker with .toimg')
-        const buf = await downloadMediaMessage(q, 'buffer', {}).catch(() => null)
-        if (!buf) return ctx.reply('❌ Failed to download that sticker.')
-        const png = await sharp(buf).png().toBuffer().catch(() => null)
-        if (!png) return ctx.reply('❌ Failed to convert that sticker.')
-        await sock.sendMessage(ctx.jid, { image: png, caption: '🖼️ AHMED XMD' }, { quoted: msg }).catch(() => {})
+        return processOrdinaryMedia(sock, ctx, async () => {
+          const buf = await downloadOrdinaryMedia(q, tm.stickerMessage, 4 * MiB)
+          if (!buf) return ctx.reply('❌ Failed to download that sticker.')
+          const png = await sharp(buf, imageDecode).png().toBuffer().catch(() => null)
+          if (!png) return ctx.reply('❌ Failed to convert that sticker.')
+          await sock.sendMessage(ctx.jid, { image: png, caption: '🖼️ AHMED XMD' }, { quoted: msg }).catch(() => {})
+        })
       },
     },
     {
@@ -745,8 +730,8 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         if (!args) return ctx.reply('❌ *Use:* .calc <expression>\n◦ *Example:* .calc 12*5+3')
         try {
-          const v = calc(args)
-          const out = Number.isInteger(v) ? String(v) : String(Math.round(v * 1e10) / 1e10)
+          const v = calculateExpression(args)
+          const out = Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(12)))
           await ctx.reply(`🧮 ${args} = *${out}*`)
         } catch {
           await ctx.reply('❌ Invalid expression. Use numbers and + - * / % ^ ( )')
@@ -767,7 +752,7 @@ module.exports = {
           )
         }
         try {
-          const place = await geocode(args)
+          const place = await meteo.geocode(args)
           if (!place) return ctx.reply(`❌ Could not find "${args}".`)
           const fmt = new Intl.DateTimeFormat('en-GB', {
             timeZone: place.timezone,
@@ -780,7 +765,7 @@ module.exports = {
           })
           await ctx.reply(`┌──── *ᴛɪᴍᴇ* ────┐\n│ 🕒 *${place.name}, ${place.country || ''}*\n│ ${fmt.format(now)}\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
         } catch {
-          await ctx.reply('❌ Time service is not responding right now.')
+          await ctx.reply(meteoUnavailable('time'))
         }
       },
     },
@@ -793,17 +778,14 @@ module.exports = {
       handler: async (sock, msg, args, ctx) => {
         if (!args) return ctx.reply('❌ *Use:* .weather <city>\n◦ *Example:* .weather Karachi')
         try {
-          const place = await geocode(args)
+          const place = await meteo.geocode(args)
           if (!place) return ctx.reply(`❌ Could not find "${args}".`)
-          const w = await fetchJson(
-            `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto`
-          )
-          const c = w.current
+          const c = await meteo.weather(place)
           await ctx.reply(
             `┌──── *ᴡᴇᴀᴛʜᴇʀ* ────┐\n│ 🌤️ *${place.name}, ${place.country || ''}*\n│ ${WMO[c.weather_code] || '—'}\n│ 🌡️ *Temperature:* ${c.temperature_2m}°C (feels ${c.apparent_temperature}°C)\n│ 💧 *Humidity:* ${c.relative_humidity_2m}%\n│ 💨 *Wind:* ${c.wind_speed_10m} km/h\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`
           )
         } catch {
-          await ctx.reply('❌ Weather service is not responding right now.')
+          await ctx.reply(meteoUnavailable('weather'))
         }
       },
     },
@@ -1212,15 +1194,17 @@ module.exports = {
         if (getContentType(tm) !== 'videoMessage') {
           return ctx.reply('❌ *Use:* reply to a video with .tomp3')
         }
-        const buf = await downloadMediaMessage(target, 'buffer', {}).catch(() => null)
-        if (!buf) return ctx.reply('❌ Failed to download that video.')
-        const mp3 = await videoToMp3(buf).catch(() => null)
-        if (!mp3) return ctx.reply('❌ Could not convert that video to audio.')
-        await sock.sendMessage(
-          ctx.jid,
-          { audio: mp3, mimetype: 'audio/mpeg', fileName: 'ahmed-xmd.mp3' },
-          { quoted: msg }
-        )
+        return processOrdinaryMedia(sock, ctx, async () => {
+          const buf = await downloadOrdinaryMedia(target, tm.videoMessage, 20 * MiB)
+          if (!buf) return ctx.reply('❌ Failed to download that video.')
+          const mp3 = await videoToMp3(buf).catch(() => null)
+          if (!mp3) return ctx.reply('❌ Could not convert that video to audio.')
+          await sock.sendMessage(
+            ctx.jid,
+            { audio: mp3, mimetype: 'audio/mpeg', fileName: 'ahmed-xmd.mp3' },
+            { quoted: msg }
+          )
+        })
       },
     },
     {
@@ -1436,17 +1420,16 @@ module.exports = {
       type: 'tools',
       handler: safe(async (sock, msg, args, ctx) => {
         const PAIRS = 'km↔mi, m↔ft, cm↔in, kg↔lb, g↔oz, l↔gal, c↔f, mb↔gb'
-        const parts = (args || '').trim().split(/\s+/)
-        const value = parseFloat(parts[0])
-        const from = UNIT_ALIASES[(parts[1] || '').toLowerCase()]
-        const to = UNIT_ALIASES[(parts[2] || '').toLowerCase()]
-        if (parts.length < 3 || !Number.isFinite(value) || !from || !to) {
+        const parsed = parseConversionInput(args, UNIT_ALIASES)
+        if (!parsed) {
           return ctx.reply(`❌ *Use:* .unit <value> <from> <to>\n◦ *Example:* .unit 10 km mi\n◦ *Supported:* ${PAIRS}`)
         }
+        const { value, from, to } = parsed
         const out = convertUnit(value, from, to)
         if (out == null) {
           return ctx.reply(`❌ Cannot convert ${from} to ${to}.\n◦ *Supported pairs:* ${PAIRS}`)
         }
+        if (!Number.isFinite(out)) return ctx.reply('❌ Conversion result is outside the supported range.')
         const fmt = (n) => String(parseFloat(n.toFixed(6)))
         await ctx.reply(`┌──── *ᴜɴɪᴛ* ────┐\n│ 🔁 *${fmt(value)} ${from}* = *${fmt(out)} ${to}*\n└━━━━━━━━━━━━━━━━━━━━━━━━┘`)
       }),
@@ -1495,27 +1478,10 @@ module.exports = {
         const day = Number(m[1])
         const month = Number(m[2])
         const year = Number(m[3])
-        const dob = new Date(year, month - 1, day)
-        if (
-          dob.getFullYear() !== year || dob.getMonth() !== month - 1 || dob.getDate() !== day ||
-          year < 1900
-        ) {
-          return ctx.reply(USAGE)
-        }
-        const now = new Date()
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-        if (dob > today) return ctx.reply('❌ That date is in the future.')
-        let y = today.getFullYear() - year
-        let mo = today.getMonth() - (month - 1)
-        let d = today.getDate() - day
-        if (d < 0) {
-          mo--
-          d += new Date(today.getFullYear(), today.getMonth(), 0).getDate()
-        }
-        if (mo < 0) { y--; mo += 12 }
-        let next = new Date(today.getFullYear(), month - 1, day)
-        if (next < today) next = new Date(today.getFullYear() + 1, month - 1, day)
-        const daysTo = Math.round((next - today) / 86400000)
+        const result = civilAge(day, month, year)
+        if (!result) return ctx.reply(USAGE)
+        if (result.future) return ctx.reply('❌ That date is in the future.')
+        const { years: y, months: mo, days: d, daysToBirthday: daysTo } = result
         const bdayLine =
           daysTo === 0 ? '🎂 *Today is the birthday!*' : `🎂 *Next birthday:* in ${daysTo} day(s)`
         await ctx.reply(
@@ -1543,6 +1509,67 @@ module.exports = {
           )
         }
         await ctx.reply(`❌ +${num} is not on WhatsApp.`)
+      }),
+    },
+    {
+      pattern: 'check',
+      aliases: ['checkban', 'bancheck'],
+      fromMe: false,
+      desc: 'check a number on WhatsApp (active or not). .check <number>',
+      usage: '.check <number with country code> — e.g. .check 923001234567',
+      type: 'tools',
+      handler: safe(async (sock, msg, args, ctx) => {
+        const num = (args || '').replace(/\D/g, '')
+        if (num.length < 7 || num.length > 15) {
+          return ctx.reply('❌ *Use:* .check <number with country code>\n◦ *Example:* .check 923001234567')
+        }
+        const withTimeout = (p, ms) =>
+          Promise.race([
+            Promise.resolve(p).catch(() => null),
+            new Promise((r) => setTimeout(() => r(null), ms)),
+          ])
+        const res = await withTimeout(sock.onWhatsApp(num), 15000)
+        const hit = Array.isArray(res) ? res[0] : res
+        if (!hit || typeof hit.exists !== 'boolean') {
+          return ctx.reply(
+            '┌──── *ɴᴜᴍʙᴇʀ ᴄʜᴇᴄᴋ* ────┐\n' +
+              `│ ⚠️ *+${num}*\n` +
+              '│ Could not check — WhatsApp did not reply.\n' +
+              '│ Please try again in a moment.\n' +
+              '└━━━━━━━━━━━━━━━━━━━━━━━━┘\n' +
+              '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
+          )
+        }
+        if (hit.exists) {
+          const jid = hit.jid || `${num}@s.whatsapp.net`
+          // Supporting signals only — privacy may hide both, never required.
+          const [dp, status] = await Promise.all([
+            withTimeout(sock.profilePictureUrl(jid, 'image'), 6000),
+            withTimeout(sock.fetchStatus(jid), 6000),
+          ])
+          const lines = [
+            '┌──── *ɴᴜᴍʙᴇʀ ᴄʜᴇᴄᴋ* ────┐',
+            `│ ✅ *+${num} — Active*`,
+            '│ This number is registered on WhatsApp,',
+            '│ no sign of a ban.',
+          ]
+          if (dp) lines.push('│ 🖼️ Profile picture: yes')
+          const statusText = status && (status.status || status.setAt ? status.status : null)
+          if (statusText) lines.push(`│ 💬 About: ${String(statusText).slice(0, 60)}`)
+          lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘', '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !')
+          return ctx.reply(lines.join('\n'))
+        }
+        await ctx.reply(
+          '┌──── *ɴᴜᴍʙᴇʀ ᴄʜᴇᴄᴋ* ────┐\n' +
+            `│ ❌ *+${num} — Not on WhatsApp*\n` +
+            '│ This number is not registered on WhatsApp.\n' +
+            '│ It may be banned, deleted, or never\n' +
+            '│ registered — any of these is possible.\n' +
+            '│ WhatsApp does not share permanent or\n' +
+            '│ temporary ban information.\n' +
+            '└━━━━━━━━━━━━━━━━━━━━━━━━┘\n' +
+            '> ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ ᴀʜᴍᴇᴅ !'
+        )
       }),
     },
     {
@@ -1657,36 +1684,17 @@ module.exports = {
           lang = tokens[0].toLowerCase()
           text = tokens.slice(1).join(' ')
         }
-        // Google Translate TTS caps each request at ~180 chars —
-        // split longer text at spaces and join the MP3 bytes.
-        const chunks = []
-        let cur = ''
-        for (const word of text.split(/\s+/)) {
-          if (word.length > 180) {
-            if (cur) { chunks.push(cur); cur = '' }
-            for (let i = 0; i < word.length; i += 180) chunks.push(word.slice(i, i + 180))
-            continue
-          }
-          if (!cur) cur = word
-          else if ((cur + ' ' + word).length <= 180) cur += ' ' + word
-          else { chunks.push(cur); cur = word }
+        const chunks = splitTtsText(text)
+        if (!chunks) return ctx.reply('❌ That text is too long for one voice note. Send it in smaller parts.')
+        try {
+          return await runMediaJob(mediaSessionId(sock), async () => {
+            const voice = await buildTtsVoiceNote({ lang, chunks, ffmpegPath })
+            await sock.sendMessage(ctx.jid, voice, { quoted: msg })
+          })
+        } catch (e) {
+          if (e?.code === 'MEDIA_BUSY') return ctx.reply('Media is busy. Try again in a moment.')
+          return ctx.reply('❌ Voice note could not be created right now. Please try again.')
         }
-        if (cur) chunks.push(cur)
-        const parts = []
-        for (const chunk of chunks.slice(0, 6)) {
-          const buf = await fetchBuf(
-            `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(chunk)}`,
-            20000,
-            { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-          )
-          if (!buf) return ctx.reply('❌ Text-to-speech failed. Please try again.')
-          parts.push(buf)
-        }
-        await sock.sendMessage(
-          ctx.jid,
-          { audio: Buffer.concat(parts), mimetype: 'audio/mpeg', ptt: true },
-          { quoted: msg }
-        )
       }),
     },
     {
@@ -1706,17 +1714,19 @@ module.exports = {
           return ctx.reply('❌ Schedule time must be between 10 seconds and 30 days.')
         }
         const text = m[3].trim()
-        const s = ctx.session.settings
-        if (!Array.isArray(s.schedules)) s.schedules = []
+        const { enqueueSchedule } = require('../lib/schedule-runner')
         const fireAt = Date.now() + ms
-        s.schedules.push({
-          id: `${Date.now().toString(36)}${s.schedules.length}`,
+        if (!text) return ctx.reply('❌ Enter the message you want to schedule.')
+        const saved = await enqueueSchedule(ctx.session, {
+          id: crypto.randomUUID(),
+          state: 'pending',
           chatJid: ctx.jid,
           fireAt,
           text,
-          by: ctx.sender,
         })
-        ctx.saveSettings()
+        if (!saved) {
+          return ctx.reply(`❌ Could not confirm that the message was scheduled. Check ${ctx.prefix}getschedule before trying again.`)
+        }
         await ctx.reply(`✅ *Message scheduled*\n◦ *At:* ${pktTimeString(fireAt)}\n◦ *Text:* ${text}`)
       }),
     },
@@ -1727,15 +1737,16 @@ module.exports = {
       usage: '.getschedule',
       type: 'tools',
       handler: safe(async (sock, msg, args, ctx) => {
-        const list = (ctx.session.settings.schedules || [])
-          .filter((x) => x && x.chatJid === ctx.jid)
-          .sort((a, b) => a.fireAt - b.fireAt)
+        const { visibleSchedules } = require('../lib/schedule-runner')
+        const list = visibleSchedules(ctx.session.settings, ctx.jid)
         if (!list.length) {
           return ctx.reply(`🗓️ No scheduled messages in this chat.\n◦ *Set one:* ${ctx.prefix}setschedule 2h <text>`)
         }
         const lines = ['┌──── *sᴄʜᴇᴅᴜʟᴇᴅ* ────┐']
         list.forEach((x, i) => {
-          lines.push(`│ ${i + 1}. *${pktTimeString(x.fireAt)}* — ${String(x.text).slice(0, 60)}`)
+          const status = x.state === 'unknown' ? ' [delivery unconfirmed; not retried]' :
+            x.state === 'failed' ? ' [not sent]' : x.state === 'sending' ? ' [sending]' : ''
+          lines.push(`│ ${i + 1}. *${pktTimeString(x.fireAt)}* — ${String(x.text).slice(0, 60)}${status}`)
         })
         lines.push('└━━━━━━━━━━━━━━━━━━━━━━━━┘')
         lines.push(`◦ *Cancel:* ${ctx.prefix}delschedule <number>`)
@@ -1749,19 +1760,18 @@ module.exports = {
       usage: '.delschedule <number> — see numbers with .getschedule',
       type: 'tools',
       handler: safe(async (sock, msg, args, ctx) => {
-        const s = ctx.session.settings
-        if (!Array.isArray(s.schedules)) s.schedules = []
-        const mine = s.schedules
-          .filter((x) => x && x.chatJid === ctx.jid)
-          .sort((a, b) => a.fireAt - b.fireAt)
+        const { cancelSchedule, visibleSchedules } = require('../lib/schedule-runner')
+        const mine = visibleSchedules(ctx.session.settings, ctx.jid)
         const n = parseInt((args || '').trim(), 10)
         if (!mine.length) return ctx.reply('🗓️ No scheduled messages in this chat.')
         if (!Number.isInteger(n) || n < 1 || n > mine.length) {
           return ctx.reply(`❌ *Use:* .delschedule <1-${mine.length}>`)
         }
         const target = mine[n - 1]
-        s.schedules = s.schedules.filter((x) => x !== target)
-        ctx.saveSettings()
+        const outcome = await cancelSchedule(ctx.session, target)
+        if (outcome === 'sending') return ctx.reply('❌ This message is already being sent and cannot be cancelled.')
+        if (outcome === 'missing') return ctx.reply('❌ That scheduled message is no longer in this chat’s queue.')
+        if (outcome === 'unconfirmed') return ctx.reply('❌ Could not confirm the cancellation.')
         await ctx.reply(`🗑️ *Schedule cancelled:* ${String(target.text).slice(0, 60)}`)
       }),
     },
@@ -1778,12 +1788,15 @@ module.exports = {
         if (getContentType(tm) !== 'imageMessage') {
           return ctx.reply('❌ *Use:* .ocr — reply to an *image*')
         }
-        const buf = await withTimeout(downloadMediaMessage(target, 'buffer', {}), 30000).catch(() => null)
-        if (!buf) return ctx.reply('❌ Failed to download that image.')
-        await ctx.reply('🔎 Reading the text in that image…')
-        const text = await ocrImage(buf).catch(() => null)
-        if (!text) return ctx.reply('❌ I could not read any text from that image.')
-        return ctx.reply(`📝 *Text found:*\n\n${text.slice(0, 3500)}`)
+        return processOrdinaryMedia(sock, ctx, async () => {
+          const buf = await downloadOrdinaryMedia(target, tm.imageMessage, 8 * MiB)
+          if (!buf) return ctx.reply('❌ Failed to download that image.')
+          await checkImageBudget(buf)
+          await ctx.reply('🔎 Reading the text in that image…')
+          const text = await ocrImage(buf).catch(() => null)
+          if (!text) return ctx.reply('❌ I could not read any text from that image.')
+          return ctx.reply(`📝 *Text found:*\n\n${text.slice(0, 3500)}`)
+        })
       }),
     },
   ],

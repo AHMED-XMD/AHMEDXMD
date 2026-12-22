@@ -55,7 +55,7 @@ xmd({
     category: "main",
     react: "🕐",
     filename: __filename
-}, async (xmd, mek, m, { from, reply, pushname }) => {
+}, async (xmd, mek, m, { from, reply, pushname, prefix: effectivePrefix }) => {
     try {
         // ── Reactions ──────────────────────────────────────────
         const reactions = ['⏳', '🔄', '✅'];
@@ -70,7 +70,7 @@ xmd({
         const memory = (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(2);
         const botName = config.BOT_NAME || "AHMED XMD";
         const ownerName = config.OWNER_NAME || "AHMED X ";
-        const prefix = config.PREFIX || ".";
+        const prefix = effectivePrefix ?? config.PREFIX ?? ".";
         const pushName = pushname || 'User';
         const pakTime = moment().tz('Asia/Karachi').format('hh:mm:ss A');
         const pakDate = moment().tz('Asia/Karachi').format('DD/MM/YYYY');
@@ -138,28 +138,28 @@ xmd({
                     name: 'quick_reply',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🚀 Ping',
-                        id: `${prefix}ping`
+                        id: 'ping'
                     })
                 },
                 {
                     name: 'quick_reply',
                     buttonParamsJson: JSON.stringify({
                         display_text: '👑 Owner',
-                        id: `${prefix}owner`
+                        id: 'owner'
                     })
                 },
                 {
                     name: 'quick_reply',
                     buttonParamsJson: JSON.stringify({
                         display_text: '📜 Menu',
-                        id: `${prefix}menu`
+                        id: 'menu'
                     })
                 },
                 {
                     name: 'quick_reply',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🕐 Refresh',
-                        id: `${prefix}runtime`
+                        id: 'runtime'
                     })
                 },
                 // ── URL Buttons ──────────────────────────
@@ -181,58 +181,20 @@ xmd({
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '👑 🄾🅆🄽🄴🅁',
-                        url: config.OWNER_LINK || 'https://wa.me/923714628395'
+                        url: config.OWNER_LINK || 'https://wa.me/923216479192'
                     })
                 }
             ]
         });
 
-        // ── LISTENER FOR SINGLE SELECT ─────────────────────────
-        const menuHandler = async (update) => {
-            const incoming = update.messages?.[0];
-            if (!incoming?.message || incoming.key.remoteJid !== from) return;
-
-            const msg = incoming.message;
-            let selectedId = null;
-
-            if (msg.listResponseMessage?.singleSelectReply?.selectedRowId) {
-                selectedId = msg.listResponseMessage.singleSelectReply.selectedRowId;
-            }
-
-            if (!selectedId) return;
-
-            xmd.ev.off("messages.upsert", menuHandler);
-
-            if (selectedId === 'menu') {
-                await xmd.sendMessage(from, {
-                    text: `📜 *Opening Menu...*\n\nType \`${prefix}menu\` to see full menu.`
-                }, { quoted: incoming });
-            } else if (selectedId === 'runtime') {
-                await xmd.sendMessage(from, {
-                    text: `🕐 *Refreshing...*\n\n⏳ Uptime: ${uptime}\n🕰️ Time: ${pakTime}\n📅 Date: ${pakDate}`
-                }, { quoted: incoming });
-            } else if (selectedId === 'owner') {
-                await xmd.sendMessage(from, {
-                    text: `👑 *Owner Info*\n\n📱 Number: 923714628395\n Name: AHMED X`
-                }, { quoted: incoming });
-            } else if (selectedId === 'ping') {
-                const start = Date.now();
-                await xmd.sendMessage(from, { text: '🏓 Pinging...' }, { quoted: incoming });
-                const latency = Date.now() - start;
-                await xmd.sendMessage(from, {
-                    text: `🏓 *Pong!*\n\n⚡ Latency: ${latency}ms\n⏱️ Uptime: ${uptime}`
-                }, { quoted: incoming });
-            }
-        };
-
-        xmd.ev.on("messages.upsert", menuHandler);
-        setTimeout(() => xmd.ev.off("messages.upsert", menuHandler), 60000);
+        // The central dispatcher handles list and quick replies under the
+        // same current-prefix and authorization policy as typed commands.
 
         // ── Reaction ───────────────────────────────────────────
         await xmd.sendMessage(from, { react: { text: '', key: mek.key } });
 
     } catch (error) {
-        console.error('🕐 Runtime Error:', error);
+        console.error('[runtime] Interactive reply unavailable');
         
         // ── Fallback: Simple message ──────────────────────────
         try {
@@ -244,7 +206,7 @@ xmd({
                 `│ ◦ ⏳ *Uptime:* ${uptime}`,
                 `│ ◦ 🕰️ *Time:* ${pakTime}`,
                 `│ ◦ 📊 *Commands:* ${commands ? commands.length : 0}`,
-                `│ ◦ 📌 *Prefix:* ${config.PREFIX || '.'}`
+                `│ ◦ 📌 *Prefix:* ${effectivePrefix ?? config.PREFIX ?? '.'}`
             ]);
             await reply(fallbackText);
         } catch (fallbackError) {

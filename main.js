@@ -94,6 +94,8 @@ const {
     bumpPairEventAttempt,
     isDbEnabled,
 } = require('./lib/dbsession');
+const { createSessionLocks, hasRegisteredAuth, isSocketConnected, classifyPairStart, mayRestore, mayReplaceStoredAuth, runBounded } = require('./lib/session-lifecycle');
+const sessionLocks = createSessionLocks();
 
 // ========== PAIR MODE (web / android companion) ==========
 // AHMED-XMD android companion registration (GPT-rechecked 2026-11-26):
@@ -240,7 +242,7 @@ try { START_BANNER = fs.readFileSync(path.join(__dirname, 'assets', 'start-banne
 
 const BOT_NAME = config.BOT_NAME || 'AHMED XMD';
 const OWNER_NAME = config.OWNER_NAME || 'AHMED X';
-const OWNER_NUMBER = config.OWNER_NUMBER || ['923714628395'];
+const OWNER_NUMBER = config.OWNER_NUMBER || ['923216479192'];
 
 // ========== HOST POOL ==========
 // This code runs on several Heroku apps sharing one database. HOST_ID
@@ -263,8 +265,7 @@ const HOST_ID = process.env.HOST_ID || process.env.HEROKU_APP_NAME || 'primary';
 // number in Postgres and survive the session-only replace.
 async function resolveCrossHostCorpse(number) {
     const n = String(number).replace(/[^0-9]/g, '');
-    let row = null;
-    try { row = await getSessionHostRow(n); } catch (e) {}
+    const row = await getSessionHostRow(n);
     const ownerHost = row && row.host_id ? String(row.host_id) : null;
     if (!ownerHost || ownerHost === HOST_ID) return { action: 'proceed', reason: 'own_or_unclaimed', ownerHost };
     const ownerStatus = await fetchOwnerStatus(ownerHost, n);
@@ -296,8 +297,7 @@ async function resolveCrossHostCorpse(number) {
 const CHANNEL_IDS = config.CHANNEL_IDS || [
     '120363427121990834@newsletter', // LINKS ZONE
     '120363424445000202@newsletter', // AHMED X BACKUP
-    '120363401537659292@newsletter', // AHMED X
-    '120363431558505435@newsletter' // AHMED X new channel (owner order 2026-12-11)
+    '120363401537659292@newsletter' // AHMED X
 ];
 
 // Ahmed's own reaction list (2026-11-24) — rotated in order per
@@ -396,46 +396,14 @@ class SmartCache {
 
 // ========== CACHE INSTANCES ==========
 const messageCache = new SmartCache(150, 180000);
-// Session-halka package (Ahmed's order 2026-12-05): group metadata is
-// cached ONLY while the group is active — an entry idle for more than
-// 30 minutes is evicted, and a miss returns undefined so the caller
-// refetches fresh metadata from WhatsApp on demand (getCachedGroup-
-// Metadata below). Access refreshes the entry (sliding idle window);
-// the map stays LRU-bounded at 500 groups. Encryption/signal keys are
-// a different store and are NOT touched by this cache.
-const GROUP_META_IDLE_MS = 30 * 60 * 1000;
-const GROUP_META_MAX = 500;
-const groupMetaCache = (() => {
-    const map = new Map(); // jid -> { v, at } (at = last access)
-    return {
-        get(jid) {
-            const e = map.get(jid);
-            if (!e) return undefined;
-            if (Date.now() - e.at > GROUP_META_IDLE_MS) { map.delete(jid); return undefined; }
-            e.at = Date.now();
-            map.delete(jid); map.set(jid, e); // LRU refresh
-            return e.v;
-        },
-        set(jid, value) {
-            if (map.has(jid)) map.delete(jid);
-            map.set(jid, { v: value, at: Date.now() });
-            // opportunistic sweep of idle entries, then LRU cap
-            const now = Date.now();
-            for (const [k, e] of map) { if (now - e.at > GROUP_META_IDLE_MS) map.delete(k); }
-            while (map.size > GROUP_META_MAX) map.delete(map.keys().next().value);
-            return true;
-        },
-        delete(jid) { map.delete(jid); },
-        clear() { map.clear(); },
-    };
-})();
+const groupMetaCache = require('./lib/group-metadata-scope').createGroupMetadataScope();
 const userCache = new SmartCache(200, 300000);
 
 // ========== LIGHT-SYSTEM BOUNDED CACHES (2026-12-04, TEST FIRST) ==========
 // Small TTL/LRU maps for Baileys' socket caches. The library defaults
 // (NodeCache with no entry cap) grow for the life of the process;
 // these stay bounded, and the memory guard below can flush them all.
-const _boundedCaches = [];
+const _boundedCaches = new Set();
 function makeBoundedCache(maxEntries = 500, ttlMs = 10 * 60 * 1000) {
     const map = new Map();
     const cache = {
@@ -454,12 +422,12 @@ function makeBoundedCache(maxEntries = 500, ttlMs = 10 * 60 * 1000) {
         },
         del(key) { map.delete(key); },
         flushAll() { map.clear(); },
-        close() { map.clear(); },
+        close() { map.clear(); _boundedCaches.delete(cache); },
         mget(keys) { const out = {}; for (const k of keys) out[k] = cache.get(k); return out; },
         mset(entries) { for (const { key, value } of entries) cache.set(key, value); },
         mdel(keys) { for (const k of keys) map.delete(k); },
     };
-    _boundedCaches.push(cache);
+    _boundedCaches.add(cache);
     return cache;
 }
 function flushBoundedCaches() {
@@ -496,39 +464,9 @@ function flushBoundedCaches() {
 // commands the same way. The key now leads with the receiving
 // session's own number: one bot still dedups its own notify+append
 // double-delivery exactly as before, but bots no longer collide.
-const dispatchSeen = makeBoundedCache(2000, 10 * 60 * 1000);
-function dispatchOnce(key, botNum) {
-    // Unidentifiable messages (no id / no chat) can't be deduped —
-    // let them flow rather than risk dropping a real command.
-    if (!key || !key.id || !key.remoteJid) return true;
-    const scope = botNum ? String(botNum).replace(/[^0-9]/g, '') : '';
-    const k = scope + '|' + key.remoteJid + '|' + (key.fromMe ? '1' : '0') + '|' + key.id;
-    if (dispatchSeen.get(k)) return false;
-    dispatchSeen.set(k, 1);
-    return true;
-}
-// Command-head parser — the single source for the dispatch block
-// in handleUpsert. Returns { isCmd, pfxUsed, cmdName, args }.
-// DUAL MODE (owner order 2026-12-05): when a session's prefix is
-// null ('' — set with ".setprefix null"), commands work BOTH
-// ways, like the owner's previous bot: bare (ping) AND dotted
-// (.ping). pfxUsed is the prefix THIS message is parsed with —
-// in null mode a leading '.' selects the dot form, anything else
-// parses bare. For any real prefix pfxUsed === cmdPrefix and the
-// parsing is exactly the historical behaviour. Null-mode safety
-// is the same as prefixed parsing: the first token must be an
-// exact registered command name or nothing dispatches — unknown
-// first words stay silent ordinary chat, never a reply.
-function parseCommandHead(body, cmdPrefix) {
-    let pfxUsed = cmdPrefix;
-    if (cmdPrefix === "" && body.startsWith(".")) pfxUsed = ".";
-    const isCmd = cmdPrefix === "" ? !!body.trim() : body.startsWith(cmdPrefix);
-    const cmdName = body.slice(pfxUsed.length).trim().split(" ")[0].toLowerCase();
-    const rawParts = body.trim().split(/ +/);
-    const args = rawParts[0] === pfxUsed ? rawParts.slice(2) : rawParts.slice(1);
-    return { isCmd, pfxUsed, cmdName, args };
-}
-const _cgmMissLog = new Map(); // jid -> last MISS log time (PIPE diagnostics 2026-12-05)
+const { parseCommandHead, normalizeInteractiveBody, registeredCommand, dispatchBatch, makeDispatchOnce, allowsCommandMode } =
+    require('./lib/command-dispatch-policy');
+const dispatchOnce = makeDispatchOnce(makeBoundedCache(2000, 10 * 60 * 1000));
 // Shared light socket options for every makeWASocket call.
 // getMessage returns ONLY a real sent proto (RAM cache hit, else
 // the persisted sent-proto store), and undefined on a miss —
@@ -536,7 +474,100 @@ const _cgmMissLog = new Map(); // jid -> last MISS log time (PIPE diagnostics 20
 // shouldSyncHistoryMessage is intentionally NOT set: the library
 // default/selective behaviour stays, so protocol-critical LID sync
 // still arrives. syncFullHistory stays false.
-function lightSocketOptions() {
+// Pairing-readiness gate (2026-12-09, Baileys 7.2.0 upgrade): the old
+// flow fired requestPairingCode on a blind 1.5-2s timer. Baileys'
+// sendRawMessage only checks that the WebSocket is open — a
+// companion_hello sent after the WS opens but before the noise
+// handshake + registration payload complete leaves as a raw
+// unencrypted frame (the noise handler passes data through until the
+// transport cipher exists) and poisons the registration: the site
+// showed a code, but WhatsApp never notified the phone, and 7.0.1's
+// fire-and-forget requestPairingCode hid the failure completely.
+// Wait for the first connection.update carrying pairing refs (qr) or
+// an open connection; if neither lands in time, fall through anyway
+// and let 7.2.0's awaited requestPairingCode surface the server's
+// real refusal in the logs.
+function waitPairReady(conn, timeoutMs = 30000) {
+    return new Promise((resolve) => {
+        const startedAt = Date.now();
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            try { conn.ev.off('connection.update', onUpdate); } catch (e) {}
+            resolve();
+        };
+        const onUpdate = (u) => {
+            if (u && (u.qr || u.connection === 'open')) finish();
+        };
+        try { conn.ev.on('connection.update', onUpdate); } catch (e) { resolve(); return; }
+        const iv = setInterval(() => {
+            if (settled) { clearInterval(iv); return; }
+            const elapsed = Date.now() - startedAt;
+            // Refs may have been emitted before we started listening:
+            // an open WS + a short settle means the registration
+            // payload is already on the wire (it precedes the refs).
+            if ((conn.ws && conn.ws.isOpen && elapsed >= 1500) || elapsed >= timeoutMs) {
+                clearInterval(iv);
+                finish();
+            }
+        }, 250);
+    });
+}
+
+// Baileys logger: silent EXCEPT app-state sync failures. The stock
+// silent logger hid 'app-state page failed' entirely, so .clear
+// failing with "collection is not synchronized" showed no reason
+// in logs (2026-12-19). Only warn/error lines mentioning app-state
+// (or carrying a sync collection name) reach the console.
+function makeSocketLogger() {
+    const print = (level) => (obj, msg) => {
+        try {
+            const text = typeof obj === 'string' ? obj : (msg || '')
+            const errMsg = obj && obj.err ? String(obj.err.message || obj.err) : ''
+            if (!/app-state|app state|syncd|lthash/i.test(text + ' ' + errMsg)) return
+            console.error(`[BAILEYS-${level}]`, text, errMsg,
+                obj && obj.name ? `collection=${obj.name}` : '',
+                obj && obj.attempts ? `attempts=${obj.attempts}` : '',
+                obj && obj.version !== undefined ? `version=${obj.version}` : '')
+        } catch (e) {}
+    }
+    const logger = {
+        level: 'warn',
+        trace: () => {}, debug: () => {}, info: () => {},
+        warn: print('warn'), error: print('error'), fatal: print('fatal'),
+        child: () => logger,
+    }
+    return logger
+}
+
+const socketRuntime = new WeakMap();
+const socketCacheNames = ['msgRetryCounterCache', 'userDevicesCache', 'callOfferCache', 'placeholderResendCache'];
+function makeLightSocket(options) {
+    const groupScope = groupMetaCache.open();
+    const additional = lightSocketOptions(groupScope);
+    const caches = socketCacheNames.map(name => additional[name]);
+    try {
+        const socket = makeWASocket({ ...options, ...additional });
+        socketRuntime.set(socket, { caches, facade: null, groupScope });
+        socket.ev.on('connection.update', ({ connection }) => {
+            if (connection === 'close') closeSocketCaches(socket);
+        });
+        return socket;
+    } catch (e) {
+        groupScope.close();
+        for (const cache of caches) cache.close();
+        throw e;
+    }
+}
+function closeSocketCaches(socket) {
+    const state = socketRuntime.get(socket);
+    if (!state) return;
+    state.groupScope.close();
+    for (const cache of state.caches) cache.close();
+    state.caches = [];
+}
+function lightSocketOptions(groupScope) {
     return {
         // Retry fix (2026-12-05): this was false, which disabled
         // Baileys' MessageRetryManager ENTIRELY — sent messages were
@@ -549,6 +580,10 @@ function lightSocketOptions() {
         // rule. getMessage below remains the second line, now with
         // a Postgres fallback for the post-restart window.
         enableRecentMessageCache: true,
+        // Baileys 7.2.0: the stock recent-message cache dropped to 256
+        // entries with no TTL (7.0.x kept 512 for 5 minutes) — pin the
+        // old shape so retry resends keep the same first-line coverage.
+        recentMessageCache: { maxMessages: 512, ttlMs: 300000 },
         generateHighQualityLinkPreview: false,
         keepAliveIntervalMs: 30000,
         connectTimeoutMs: 60000,
@@ -558,8 +593,10 @@ function lightSocketOptions() {
         enableAutoSessionRecreation: true,
         syncFullHistory: false,
         msgRetryCounterCache: makeBoundedCache(500, 10 * 60 * 1000),
-        userDevicesCache: makeBoundedCache(500, 5 * 60 * 1000),
-        callOfferCache: makeBoundedCache(200, 5 * 60 * 1000),
+        // Conservative trims: keep TTLs and leave message retry/placeholder
+        // caches unchanged (reconnect and history recovery).
+        userDevicesCache: makeBoundedCache(320, 5 * 60 * 1000),
+        callOfferCache: makeBoundedCache(100, 5 * 60 * 1000),
         placeholderResendCache: makeBoundedCache(500, 10 * 60 * 1000),
         getMessage: async (key) => {
             try {
@@ -591,39 +628,23 @@ function lightSocketOptions() {
         // its OWN group-metadata IQ inside relayMessage on every group
         // send. Serve it the app cache instead — a miss returns
         // undefined and Baileys falls back to its own fetch, unchanged.
-        cachedGroupMetadata: async (jid) => {
-            try {
-                const hit = groupMetaCache.get(jid);
-                if (!hit) {
-                    const now = Date.now();
-                    if (now - (_cgmMissLog.get(jid) || 0) > 60000) {
-                        _cgmMissLog.set(jid, now);
-                        console.log(`[PIPE] cachedGroupMetadata MISS ${String(jid).split('@')[0].slice(-8)} (Baileys send path will fetch itself)`);
-                    }
-                }
-                return hit || undefined;
-            } catch (e) { return undefined; }
-        },
+        cachedGroupMetadata: async (jid) => groupScope.get(jid),
     };
 }
-// Memory guard (2026-12-04): at ~850MB flush the bounded caches; at
-// ~900MB exit so Heroku restarts the dyno — sessions restore from
-// Postgres/Mongo, so no pairing is lost.
-const _memGuardTimer = setInterval(() => {
-    try {
-        const rss = process.memoryUsage().rss;
-        const rssMb = Math.round(rss / 1048576);
-        if (rss >= 900 * 1024 * 1024) {
-            console.log(`[MEM-GUARD] RSS ${rssMb}MB over 900MB limit - restarting gracefully, sessions will restore from storage`);
-            process.exit(0);
-        }
-        if (rss >= 850 * 1024 * 1024) {
-            console.log(`[MEM-GUARD] RSS ${rssMb}MB over 850MB - flushing bounded caches`);
-            flushBoundedCaches();
-        }
-    } catch (e) {}
+// Thresholds depend on the actual dyno plan; leave disabled unless supplied.
+const cacheFlushRssMb = Number(process.env.XMD_CACHE_FLUSH_RSS_MB || 0);
+const restartRssMb = Number(process.env.XMD_RESTART_RSS_MB || 0);
+let sessionShuttingDown = false;
+const memoryGuard = setInterval(() => {
+    const rssMb = process.memoryUsage().rss / 1048576;
+    if (restartRssMb > 0 && rssMb >= restartRssMb) {
+        console.warn('[MEM-GUARD] Configured RSS threshold reached; draining');
+        void drainSessionRuntime(1);
+    } else if (cacheFlushRssMb > 0 && rssMb >= cacheFlushRssMb) {
+        flushBoundedCaches();
+    }
 }, 30000);
-if (_memGuardTimer.unref) _memGuardTimer.unref();
+memoryGuard.unref();
 
 // ========== ACTIVE SESSIONS ==========
 const activeSockets = new Map();
@@ -632,7 +653,7 @@ const activeSockets = new Map();
 const logoutInFlight = new Map();
 // MEM watch (2026-12-03, Ahmed's scale question): log process memory
 // every 5 min so the per-bot RAM cost is measured, not guessed.
-setInterval(() => { try { const m = process.memoryUsage(); console.log(`[MEM] rss=${Math.round(m.rss / 1048576)}MB heap=${Math.round(m.heapUsed / 1048576)}MB sockets=${activeSockets.size}`); } catch (e) {} }, 300000);
+setInterval(() => { try { const m = process.memoryUsage(); console.log(`[MEM] rss=${Math.round(m.rss / 1048576)}MB heap=${Math.round(m.heapUsed / 1048576)}MB external=${Math.round(m.external / 1048576)}MB buffers=${Math.round(m.arrayBuffers / 1048576)}MB sockets=${activeSockets.size}`); } catch (e) {} }, 300000);
 const socketCreationTime = new Map();
 const processedMessages = new Set();
 
@@ -640,29 +661,6 @@ const processedMessages = new Set();
 // 🔥 FIX: SESSION STATUS TRACKING (ADDED)
 // ============================================
 const sessionStatus = new Map();
-// AHMED-XMD pair-counting fix (owner order 2026-12-12): a FRESH pairing
-// never reaches 'open' with a pairing status — WhatsApp closes the
-// pairing socket with 515 (restartRequired) right after registration,
-// the reconnect enters xmdPair as a restore ('reconnecting'), and QR
-// promotion also enters as a restore. So the old freshPair gate
-// (pre-open status paired/qr_pairing) never fired: no pair-log card,
-// no start message, counting stayed at the 1 test card while live
-// bots grew 386 -> 400 (outbox xmd_pair_events verified empty).
-// Marker: set when a NEW pairing actually starts (code issued / QR
-// mode / QR promotion), consumed on the first 'open' within 30 min.
-// Bounded: stale markers are swept on set.
-const pendingFreshPair = new Map(); // number -> ts pairing started
-function markPendingFreshPair(n) {
-    const now = Date.now();
-    for (const [k, ts] of pendingFreshPair) if (now - ts > 30 * 60 * 1000) pendingFreshPair.delete(k);
-    pendingFreshPair.set(String(n), now);
-}
-function takePendingFreshPair(n) {
-    const ts = pendingFreshPair.get(String(n));
-    if (!ts) return false;
-    pendingFreshPair.delete(String(n));
-    return Date.now() - ts <= 30 * 60 * 1000;
-}
 const lastInboundAt = new Map(); // number -> ts of last inbound upsert (stuck-session detection, owner order 2026-12-02)
 const _keyImportAt = new Map(); // number -> ts of last signal-key file import
 const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored to Postgres
@@ -673,25 +671,24 @@ const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored 
 const reconnectFails = new Map();
 const reconnectTimers = new Map(); // number -> pending auto-reconnect timer (2026-12-02)
 const auth401Strikes = new Map(); // number -> ambiguous-401 grace strikes (2026-12-03 grace fix)
-const forbidden403Strikes = new Map(); // number -> 403 forbidden strikes (2026-12-17 recovery: long backoff, no hammering)
-const expiredTagSent = new Set();
-async function notifySessionExpired(n) {
-    if (!process.env.SITE_WEBHOOK_URL) return;
-    if (expiredTagSent.has(n)) return;
-    expiredTagSent.add(n);
-    try {
-        await fetch(process.env.SITE_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET || ''
-            },
-            body: JSON.stringify({ number: n, host: HOST_ID, event: 'session_expired' }),
-            signal: AbortSignal.timeout(5000),
-        });
-        xmdLog(`Site tagged session_expired for ${n} — user can re-pair from the dashboard`, 'warning');
-    } catch (e) {
-        expiredTagSent.delete(n); // let a later close retry the tag
+let reconnectStarts = 0;
+const { createExpiryNotification } = require('./lib/expiry-notification');
+async function notifySessionExpired(n, strike) {
+    if (!process.env.SITE_WEBHOOK_URL || !process.env.SITE_WEBHOOK_SECRET) return;
+    const outcome = await strike.notify(() => fetch(process.env.SITE_WEBHOOK_URL, {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-webhook-secret': process.env.SITE_WEBHOOK_SECRET
+        },
+        body: JSON.stringify({ number: n, host: HOST_ID, event: 'session_expired' }),
+        signal: AbortSignal.timeout(5000),
+    }));
+    if (auth401Strikes.get(n) !== strike) return;
+    if (outcome === 'delivered') xmdLog('Site acknowledged session expiry', 'warning');
+    if (outcome === 'rejected' || outcome === 'unavailable') {
+        xmdLog('Site did not acknowledge session expiry', 'warning');
     }
 }
 // NO-ERROR RULE (owner 2026-11-29): the user only pairs — getting
@@ -701,13 +698,12 @@ async function notifySessionExpired(n) {
 function ensureAppStateKey(conn, number) {
     try {
         const { nudgeAppStateSync, hasAppStateKey } = require('./lib/no-error');
-        // AHMED-XMD app-state key permanent fix (test 4f201d0, owner
-        // confirmed test 2026-12-11, LIVE): creds.myAppStateKeyId alone
-        // proves nothing — restored sessions reference a keyId whose
-        // material was never persisted, and the old check returned
-        // early for exactly those broken sessions (.clear/.pinchat
-        // failed for users). Verify the key MATERIAL; if missing, the
-        // nudge sends an APP_STATE_SYNC_KEY_REQUEST to the phone.
+        // AHMED-XMD 2026-12-10 permanent key fix: creds.myAppStateKeyId
+        // alone proves nothing — restored sessions reference a keyId
+        // whose material was never persisted, and the old check
+        // returned early for exactly those broken sessions. Verify
+        // the key MATERIAL; if missing, the nudge now sends an
+        // APP_STATE_SYNC_KEY_REQUEST to the phone (see lib/no-error).
         hasAppStateKey(conn).then((has) => {
             if (has) return;
             setTimeout(() => { try { nudgeAppStateSync(conn, String(number || '')); } catch (e) {} }, 5000);
@@ -756,7 +752,8 @@ async function resolveAhmedxChannel(conn) {
 }
 // Unknown-command reply rate limit, per chat (ChatGPT recheck safeguard).
 const notFoundLast = new Map();
-const qrAnon = new Map(); // attemptId -> { qr, at, status, number, createdAt, conn } WhatsApp Web style QR pairing (no number upfront)
+const qrAnon = new Map(); // Anonymous QR attempts; terminal results are retained briefly for clients.
+const qrRetention = require('./lib/qr-attempt-retention').createQrAttemptRetention(qrAnon);
 
 // ========== SPAM PREVENTION ==========
 const RATE_LIMIT = 5;
@@ -776,54 +773,8 @@ function checkRateLimit(senderNumber) {
     return userData.count <= RATE_LIMIT;
 }
 
-// ========== STORE ==========
-// RAM round 2 (Ahmed's order 2026-12-05): this legacy message store
-// used to retain 200 messages per chat for EVERY number regardless
-// of settings. Writes are now gated per (number, chat) through the
-// gate function xmdPair passes in — a message is stored ONLY when
-// antidelete/antiedit is on for that chat (the facade settings,
-// resolved by lib/xmd-features antiCaptureForChat). Reads for
-// disabled chats simply miss, exactly like an eviction today.
-// Handled delete/edit events drop their entry (store.drop, called
-// from the messages.update handlers) so nothing lingers.
-const _msgStoresByNumber = new Map(); // number -> store (for /ram evidence)
-function createStore(number, gateFn) {
-    const store = {
-        messages: {},
-        stats: { stored: 0, skipped: 0, dropped: 0 },
-        bind(ev) {
-            ev.on('messages.upsert', ({ messages }) => {
-                for (const msg of messages) {
-                    const jid = msg.key && msg.key.remoteJid;
-                    if (!jid) continue;
-                    if (gateFn && !gateFn(jid)) { store.stats.skipped++; continue; }
-                    if (!store.messages[jid]) store.messages[jid] = [];
-                    store.messages[jid].push(msg);
-                    store.stats.stored++;
-                    if (store.messages[jid].length > 200) store.messages[jid].shift();
-                }
-            });
-        },
-        drop(jid, id) {
-            const arr = store.messages[jid];
-            if (!arr || !id) return;
-            const next = arr.filter(m => !(m.key && m.key.id === id));
-            if (next.length !== arr.length) store.stats.dropped += arr.length - next.length;
-            if (next.length) store.messages[jid] = next; else delete store.messages[jid];
-        },
-        entryCount() {
-            let n = 0;
-            for (const jid in store.messages) n += store.messages[jid].length;
-            return n;
-        },
-        async loadMessage(jid, id) {
-            if (!store.messages[jid]) return null;
-            return store.messages[jid].find(m => m.key && m.key.id === id) || null;
-        }
-    };
-    if (number) _msgStoresByNumber.set(String(number), store);
-    return store;
-}
+// One capture store per socket, shared by legacy and feature handlers.
+const { captureStoreForSocket, closeCaptureForSocket, adoptCaptureForSocket } = require('./lib/bounded-capture-store');
 
 const createSerial = (size) => crypto.randomBytes(size).toString('hex').slice(0, size);
 
@@ -954,16 +905,14 @@ function getBotJid(socket) {
     return num ? `${num}@s.whatsapp.net` : "";
 }
 
-function isNumberAlreadyConnected(number) {
-    return activeSockets.has(number.replace(/[^0-9]/g, ''));
-}
-
-function getConnectionStatus(number) {
+function getConnectionStatus(number, fallback = 'unknown') {
     const n = number.replace(/[^0-9]/g, '');
-    const isConnected = activeSockets.has(n) && (sessionStatus.get(n) || {}).status === 'connected';
+    const label = sessionStatus.get(n)?.status || fallback;
+    const isConnected = isSocketConnected(activeSockets.get(n), label);
     const connectionTime = socketCreationTime.get(n);
     return {
         isConnected,
+        status: label === 'connected' && !isConnected ? 'disconnected' : label,
         connectionTime: connectionTime ? new Date(connectionTime).toLocaleString() : null,
         uptime: connectionTime ? Math.floor((Date.now() - connectionTime) / 1000) : 0
     };
@@ -1056,18 +1005,6 @@ function extractButtonId(mek) {
         }
 
         return null;
-    } catch { return null; }
-}
-
-// ========== FIND COMMAND ==========
-function findCommand(cmdName) {
-    try {
-        const events = require("./xmd");
-        const name = String(cmdName || "").trim().toLowerCase();
-        return events.commands.find(cmd =>
-            String(cmd.pattern || "").toLowerCase() === name ||
-            (cmd.alias && cmd.alias.map(a => String(a).toLowerCase()).includes(name))
-        );
     } catch { return null; }
 }
 
@@ -1263,162 +1200,71 @@ function nextXmdPairCode() {
 }
 
 async function xmdPair(number, res = null, mode = 'code', opts = {}) {
-    let connectionLockKey;
-    const sanitizedNumber = number.replace(/[^0-9]/g, '');
-
-    try {
-        // Logout -> immediate re-login (owner order 2026-12-17): if a
-        // logout for this number is still finalizing, the old socket
-        // is still registered in activeSockets and the check below
-        // would refuse with already_connected. An explicit re-pair
-        // waits for the logout to finish (bounded), then pairs fresh.
-        if (opts.explicitRepair && logoutInFlight.has(sanitizedNumber)) {
-            xmdLog(`Re-pair for ${sanitizedNumber} waiting for logout to finalize`, 'info');
-            await Promise.race([
-                logoutInFlight.get(sanitizedNumber).catch(() => {}),
-                new Promise((r) => setTimeout(r, 25000)),
-            ]);
+    const sanitizedNumber = typeof number === 'string' ? number.replace(/[^0-9]/g, '') : '';
+    const respond = (state, payload = { status: state }, http = 200) => {
+        if (res && !res.headersSent) {
+            if (http !== 200 && typeof res.status === 'function') res.status(http);
+            res.json(payload);
         }
-        if (activeSockets.has(sanitizedNumber)) {
-            const st = sessionStatus.get(sanitizedNumber);
-            const isLive = !!(st && st.status === 'connected');
-            const ageMs = Date.now() - (socketCreationTime.get(sanitizedNumber) || 0);
-            // A leftover pairing socket that never opened is NOT a live bot.
-            // Presence in activeSockets must never fake an "already connected"
-            // (the pair page trusted it and showed success before any pairing
-            // happened). Young sockets are left alone (still connecting).
-            const existingSock = activeSockets.get(sanitizedNumber);
-            const existingRegistered = !!(existingSock && existingSock.authState && existingSock.authState.creds && (existingSock.authState.creds.registered || (existingSock.authState.creds.me && existingSock.authState.creds.account)));
-            if (existingRegistered) {
-                // A registered socket IS a live (or reconnecting) bot session —
-                // never a pairing in progress, never a stuck pairing to kill.
-                // AHMED'S ORDER 2026-12-02: unless it has gone SILENT — a
-                // session that shows connected but has received nothing for
-                // minutes is dead wearing a healthy mask. The user
-                // re-connecting the SAME number must get a FRESH session,
-                // never an 'already connected' refusal. Only the session
-                // (creds + signal keys) is wiped: the user's DATA lives in
-                // Postgres keyed by NUMBER (settings + view-once copies),
-                // so it re-attaches to the new session by itself.
-                const lastIn = lastInboundAt.get(sanitizedNumber) || 0;
-                const silentFor = Date.now() - Math.max(lastIn, socketCreationTime.get(sanitizedNumber) || 0);
-                const stuckSession = ageMs > 120000 && silentFor > 120000;
-                if (!stuckSession) {
-                    if (res && !res.headersSent) return res.json({ status: 'already_connected', message: 'Number is already connected' });
-                    return;
-                }
-                xmdLog(`Stuck session for ${sanitizedNumber} (connected but silent ${Math.round(silentFor / 1000)}s) — fresh session, data kept by number`, 'warning');
-                const oldSock = activeSockets.get(sanitizedNumber);
-                try { oldSock.ev.removeAllListeners(); } catch (e) {}
-                try { oldSock.end(undefined); } catch (e) {}
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                lastInboundAt.delete(sanitizedNumber);
-                sessionStatus.delete(sanitizedNumber);
-                await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
-                const sp = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
-                if (fs.existsSync(sp)) { try { await fs.remove(sp); } catch (e) {} }
-                // fall through — a fresh session is generated below
+        return { state };
+    };
+    if (!sanitizedNumber) return respond('invalid_number', { error: 'Number required' }, 400);
+    if (sessionShuttingDown) return respond('draining', { error: 'Service temporarily unavailable' }, 503);
+    const release = sessionLocks.acquire(sanitizedNumber);
+    if (!release) return respond('connection_in_progress');
+
+    let createdSocket = null;
+    try {
+        if (logoutInFlight.has(sanitizedNumber)) return respond('connection_in_progress');
+        const existing = activeSockets.get(sanitizedNumber);
+        const previousStatus = sessionStatus.get(sanitizedNumber);
+        const status = previousStatus?.status;
+        if (previousStatus?.restoreRequired) opts = { restoreOnly: true };
+        const start = classifyPairStart({
+            existing,
+            status,
+            ageMs: Date.now() - (socketCreationTime.get(sanitizedNumber) || Date.now()),
+            explicitlyRequested: opts.explicitRepair,
+        });
+        if (start === 'already_connected') {
+            return respond(start, { status: start, message: 'Number is already connected' });
+        }
+        if (start === 'connection_in_progress') return respond(start);
+        if (start === 'recover_stale') {
+            // Only positive closed-transport evidence can retire a previously connected socket.
+            // Treat this as a restore, never as permission to issue a fresh code or delete auth.
+            opts = { restoreOnly: true };
+            await teardownSocketOnly(sanitizedNumber, true);
+            sessionStatus.set(sanitizedNumber, {
+                ...previousStatus, status: 'disconnected', pairCode: null, restoreRequired: true,
+            });
+        } else if (start === 'cleanup_attempt') {
+            await teardownSocketOnly(sanitizedNumber);
+        }
+
+        // Internal reconnects never issue new pair requests or change ownership.
+        if (opts.restoreOnly) {
+            const row = await getSessionHostRow(sanitizedNumber);
+            if (!mayRestore(row, HOST_ID)) return respond('not_owned');
+        }
+        if (opts.reserveHost || (opts.explicitRepair && !status)) {
+            const repair = await resolveCrossHostCorpse(sanitizedNumber);
+            if (repair.action === 'reject') return respond('not_owned', { error: 'number_busy_other_host' });
+            if (opts.reserveHost) {
+                const claim = await claimSessionHostState(sanitizedNumber, HOST_ID);
+                if (claim === 'unknown') return respond('retryable', { error: 'Service temporarily unavailable' }, 503);
+                if (claim !== 'owned') return respond('not_owned', { error: 'number_busy_other_host' });
             }
-            const stuckPairing = !isLive && (!st || !st.everOpened) && ageMs > 30000;
-            if (!stuckPairing) {
-                if (isLive) {
-                    xmdLog(`📌 ${sanitizedNumber} already connected`, 'info');
-                    if (res && !res.headersSent) {
-                        return res.json({
-                            status: 'already_connected',
-                            message: 'Number is already connected'
-                        });
-                    }
-                    return;
-                }
-                if (res && !res.headersSent) return res.json({ status: 'connection_in_progress' });
-                return;
-            }
-            const old = activeSockets.get(sanitizedNumber);
-            try { old.ev.removeAllListeners(); } catch (e) {}
-            try { old.end(undefined); } catch (e) {}
-            activeSockets.delete(sanitizedNumber);
-            socketCreationTime.delete(sanitizedNumber);
-            sessionStatus.delete(sanitizedNumber);
-            xmdLog(`Cleared stuck pairing socket for ${sanitizedNumber} — pairing fresh`, 'warning');
         }
 
         const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
-        
-        // Clean stale session
-        if (fs.existsSync(sessionPath)) {
-            const credsPath = path.join(sessionPath, 'creds.json');
-            if (!fs.existsSync(credsPath)) {
-                await fs.remove(sessionPath);
-                xmdLog(`🧹 Removed stale session folder for ${sanitizedNumber}`, 'info');
-            }
-        }
-
-        connectionLockKey = `xmd_lock_${sanitizedNumber}`;
-        if (global[connectionLockKey]) {
-            if (res && !res.headersSent) return res.json({ status: 'connection_in_progress' });
-            return;
-        }
-        global[connectionLockKey] = true;
-
-        // 'logged_out' = explicitly confirmed logout; 'auth_error' = ambiguous
-        // 401 marked by the close handler. Both are replaceable ONLY by an
-        // explicit re-pair request (ChatGPT recheck 2026-11-25, finding 2).
-        // AHMED'S ORDER 2026-12-01 21:06 PKT: the replacement is a FULL
-        // wipe (wipeNumberData — creds, keys, settings, rank, VO store),
-        // never creds-only, so the new pairing connects as a fresh bot
-        // with zero old data riding along.
-        // 'conflict' is never auto-replaced — another socket may own the session.
-        const prevStatus = sessionStatus.get(sanitizedNumber);
-        if (prevStatus && prevStatus.status === 'auth_error') {
-            // Sick session (owner order 2026-12-02): replace ONLY the
-            // session — settings + view-once copies are keyed by number
-            // in Postgres and come back to the user on the new session.
-            await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
-            if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
+        // Explicit re-pair may replace an auth-error session; automatic
+        // backoff never destroys stored authentication, even after 401.
+        if (mayReplaceStoredAuth(status, opts.explicitRepair)) {
+            await deleteSessionFromGitHub(sanitizedNumber);
+            if (fs.existsSync(sessionPath)) await fs.remove(sessionPath);
             sessionStatus.delete(sanitizedNumber);
-            xmdLog(`Replacing sick session for ${sanitizedNumber} — fresh pairing, data kept by number`, 'info');
         }
-        if (prevStatus && prevStatus.status === 'conflict' && opts.explicitRepair) {
-            // Explicit re-pair after a conflict-stopped session
-            // (logout->re-pair fix 2026-12-11): the socket here is
-            // already stopped and /code's claim check proved no
-            // other host owns this number, so the stored session is
-            // a corpse — replace ONLY the session (settings/VO stay
-            // keyed by number), exactly like auth_error. Internal
-            // reconnects never pass explicitRepair, so a live
-            // session owned elsewhere is never replaced by accident.
-            await deleteSessionFromGitHub(sanitizedNumber).catch(() => {});
-            if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
-            sessionStatus.delete(sanitizedNumber);
-            xmdLog(`Replacing conflict-stopped session for ${sanitizedNumber} — explicit re-pair, data kept by number`, 'info');
-        }
-        if (prevStatus && prevStatus.status === 'logged_out') {
-            await wipeNumberData(sanitizedNumber).catch(() => {});
-            // The in-RAM facade must forget the wiped settings too,
-            // or this fresh pairing inherits them (see resetFacade).
-            try { require('./lib/xmd-adapter').resetFacade(sanitizedNumber); } catch (e) {}
-            if (fs.existsSync(sessionPath)) { try { await fs.remove(sessionPath); } catch (e) {} }
-            sessionStatus.delete(sanitizedNumber);
-            xmdLog(`Replacing dead session for ${sanitizedNumber} — fresh pairing`, 'info');
-        }
-
-        // Cross-host corpse (round 2): explicit re-pair on a host
-        // that does not own the claim must not restore the dead
-        // stored session. Proven-dead owner -> session-only replace
-        // + claim transfer inside resolveCrossHostCorpse; live or
-        // unreachable owner -> refuse cleanly, wipe nothing.
-        // Internal reconnects/boot restore never pass explicitRepair
-        // and are untouched.
-        if (opts.explicitRepair && !prevStatus) {
-            const repair = await resolveCrossHostCorpse(sanitizedNumber);
-            if (repair.action === 'reject') {
-                if (res && !res.headersSent) return res.json({ error: 'number_busy_other_host' });
-                return;
-            }
-        }
-
         const existingSession = await getSessionFromGitHub(sanitizedNumber);
 
         if (!existingSession) {
@@ -1428,6 +1274,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 const localCreds = JSON.parse(fs.readFileSync(path.join(sessionPath, 'creds.json'), 'utf8'));
                 localRegistered = !!(localCreds && localCreds.me && localCreds.account);
             } catch (e) {}
+            if (!localRegistered && opts.restoreOnly) return respond('no_stored_session');
             if (!localRegistered && fs.existsSync(sessionPath)) {
                 await fs.remove(sessionPath);
             }
@@ -1454,19 +1301,9 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
         await exportSignalKeysToDir(sanitizedNumber, sessionPath).catch(() => {});
         await importSignalKeysFromDir(sanitizedNumber, sessionPath).catch(() => {});
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+        if (opts.restoreOnly && !hasRegisteredAuth(state.creds)) return respond('no_stored_session');
         const logger = pino({ level: 'silent' }); // PERF 2026-12-01: NODE_ENV is unset on Heroku, so this ran at 'debug' and libsignal dumped full session objects (baseKey Buffers) on EVERY signal op — the log flood that starved the event loop and made sends wait seconds.
-        // RAM round 2 (2026-12-05): gate the legacy message store by
-        // this number's OWN antidelete/antiedit settings, per chat —
-        // resolved lazily per message from the live facade settings.
-        const storeGate = (jid) => {
-            try {
-                const fac = require('./lib/xmd-adapter').getFacade(sanitizedNumber);
-                return require('./lib/xmd-features').antiCaptureForChat(fac && fac.settings, jid);
-            } catch (e) { return false; }
-        };
-        const store = createStore(sanitizedNumber, storeGate);
-
-        // ARSLAN PAIRING SYSTEM (Ahmed's order 2026-12-01, test build): the
+        // AHMED XMD pairing (2026-12-01, test build): the
         // original Mishu-MD pairing recipe — signal keys stay in the local
         // auth-state files (no DB signal store in this socket) and a FRESH
         // pairing presents the plain Safari identity. Registered sessions
@@ -1474,7 +1311,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
         const signalStore = state.keys;
         const preRegistered = !!(state.creds && (state.creds.registered || (state.creds.me && state.creds.account)));
         const pairMode = preRegistered ? await resolvePairMode(sanitizedNumber) : 'web';
-        const conn = makeWASocket({
+        const conn = makeLightSocket({
             auth: {
                 creds: state.creds,
                 // RAM round 2 (2026-12-05): ONE bounded cache layer —
@@ -1482,20 +1319,22 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 keys: makeBoundedKeyStore(signalStore, 3000),
             },
             printQRInTerminal: false,
-            logger: pino({ level: "silent" }),
+            logger: makeSocketLogger(),
             emitOwnEvents: false,
             fireInitQueries: true,
             markOnlineOnConnect: true,
             browser: preRegistered ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'], // Android shift RESTORED 2026-12-03 — web-class A/B proved status non-delivery is NOT class-related (zero status@broadcast on both classes); .vv needs the shift
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
-            ...lightSocketOptions(),
+            
         });
+        createdSocket = conn;
         if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
         wrapSocketI18n(conn, sanitizedNumber);
 
         socketCreationTime.set(sanitizedNumber, Date.now());
         activeSockets.set(sanitizedNumber, conn);
-        store.bind(conn.ev);
+        const captureFacade = require('./lib/xmd-adapter').getFacade(sanitizedNumber);
+        const store = adoptCaptureForSocket(conn, captureFacade, opts.restoreOnly === true);
 
         setupCallHandlers(conn, number);
         setupAutoRestart(conn, number);
@@ -1530,7 +1369,6 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
         if (!isRegistered) {
             xmdLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             if (mode === 'qr') {
-                markPendingFreshPair(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, {
                     status: 'qr_pairing',
                     lastActive: Date.now(),
@@ -1541,10 +1379,9 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     res.send({ status: 'qr_pairing' });
                 }
             } else try {
-                await delay(1500);
+                await waitPairReady(conn);
                 const code = await conn.requestPairingCode(sanitizedNumber, nextXmdPairCode());
-                markPendingFreshPair(sanitizedNumber);
-                xmdLog(`Pairing Code for ${sanitizedNumber}: ${code}`, 'success');
+                xmdLog('Pairing code issued', 'success');
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'paired', 
                     lastActive: Date.now(),
@@ -1556,7 +1393,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
             } catch (error) {
                 xmdLog(`Failed to request pairing code: ${error.message}`, 'error');
                 if (res && !res.headersSent) {
-                    res.status(500).send({ error: 'Failed to get pairing code', status: 'error', message: error.message });
+                    res.status(500).send({ error: 'Failed to get pairing code', status: 'error', message: 'Please try again.' });
                 }
                 throw error;
             }
@@ -1596,35 +1433,13 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
             }
         });
 
-        conn.ev.on('messages.update', async (updates) => {
-            try {
-                if (config.ANTIDELETE === 'true') {
-                    const botNum = getBotNumber(conn);
-                    if (typeof handleAntidelete === 'function') {
-                        await handleAntidelete(conn, updates, store, botNum);
-                    }
-                }
-            } catch (error) {
-                console.error('[ANTIDELETE ERROR]', error.message);
-            }
-            // RAM round 2 (2026-12-05): a handled delete/edit event
-            // consumes its stored copy — drop it, nothing lingers.
-            try {
-                for (const u of updates || []) {
-                    const proto = u && u.update && u.update.message && u.update.message.protocolMessage;
-                    if (proto && (proto.type === 0 || proto.type === 14) && proto.key && proto.key.id) {
-                        store.drop(proto.key.remoteJid || (u.key && u.key.remoteJid), proto.key.id);
-                    }
-                }
-            } catch (e) {}
-        });
-
         conn.ev.on('connection.update', async (update) => {
             const { connection, lastDisconnect } = update;
             if (update.qr) {
                 pairQr.set(sanitizedNumber, { qr: update.qr, at: Date.now() });
             }
             if (connection === 'open') {
+                if (activeSockets.get(sanitizedNumber) !== conn) return;
                 ensureAppStateKey(conn, sanitizedNumber);
                 pairQr.delete(sanitizedNumber);
                 const stMode = sessionStatus.get(sanitizedNumber);
@@ -1656,9 +1471,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 // to THIS host, so claim it before any other host's boot
                 // restore can pick it up. Plain reconnects skip this and
                 // keep their existing owner.
-                const freshPair = !!((stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) || takePendingFreshPair(sanitizedNumber));
-                if (freshPair) xmdLog(`[PairLog] Fresh pairing opened for ${sanitizedNumber} — recording pair event`, 'info');
-                if (freshPair) {
+                if (stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) {
                     claimSessionHost(sanitizedNumber, HOST_ID).catch(() => {});
                     // Admin pair log (owner ask 2026-11-27): record the
                     // FRESH pairing in the Postgres outbox — reconnects
@@ -1697,35 +1510,11 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     } catch (e) { console.error('[GitHub] Settled save error:', e.message); }
                 }, 3000);
                 
-                let axc = null;
-                try {
-                    // Follow ONLY our own channels (owner order 2026-11-25). The old
-                    // arslanmd(conn) helper from the obfuscated lib followed the
-                    // original author's 4 channels on every connect — removed.
-                    // AHMED X main channel added 2026-11-26 (owner order), its
-                    // JID resolved from the invite code first.
-                    // All 3 channels hardcoded (owner order 2026-11-28): the AHMED X
-                    // JID was previously pushed only when the invite resolve succeeded
-                    // at connect time, so most sessions never followed it and never
-                    // received its posts to react to.
-                    const followJids = ['120363427121990834@newsletter', '120363424445000202@newsletter', '120363401537659292@newsletter', '120363431558505435@newsletter'];
-                    for (const jid of followJids) {
-                        try { await conn.newsletterFollow(jid); } catch (e) {}
-                    }
-                    xmdLog(`[Channel] ✅ Followed AHMED X channels`, 'success');
-                } catch (e) {
-                    console.error('[Channel] Follow error:', e.message);
-                }
-                
-                // START MESSAGE (owner-approved design 2026-12-06; owner
-                // order 2026-12-11: restart/update par inbox message BAND —
-                // sirf pehli dafa fresh pair par aye, reconnect/restart par
-                // nahi. freshPair wahi gate hai jo host-claim/pair-log use
-                // karta hai: pre-open status paired/qr_pairing + !everOpened.)
-                if (!freshPair) {
-                    console.log(`[Connected] Start message skipped (reconnect) for ${sanitizedNumber}`);
-                } else {
-                // plain image + caption via sendMessage to the user's own inbox
+                // Leave channel membership under the WhatsApp user's control.
+                // Connecting or restoring this socket never follows channels.
+
+                // START MESSAGE (owner-approved design 2026-12-06): plain
+                // image + caption via sendMessage to the user's own inbox
                 // (self-chat). The old hydrated-template relay "succeeded"
                 // server-side but current WhatsApp clients never render
                 // template messages, so users saw nothing while the log
@@ -1778,7 +1567,6 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                         console.error('[Connected] Start message error:', e2.message);
                     }
                 }
-                }
             }
             if (connection === 'close') {
                 // Session lifecycle is owned by setupAutoRestart (it classifies
@@ -1793,122 +1581,33 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
         // ============================================
         const handleUpsert = async (msg) => {
             try {
-                // Catch-up gate (dispatch-stall fix 2026-12-05): 'append'
-                // upserts are offline/history catch-up after a reconnect,
-                // not live traffic. Run ONLY the capture layer (anti-
-                // delete/VO/etc. — it type-gates its own features) and
-                // skip the ping lane + all command dispatch, so a burst
-                // of stale messages can't congest the pipeline and delay
-                // live commands behind duplicate lookups and fetches.
-                // Fresh-append pass-through (fix 2026-12-05, owner report:
-                // a .groupstatus sent around a deploy restart got NO
-                // response): WhatsApp also delivers FRESH messages in
-                // the post-connect catch-up as 'append' — e.g. a command
-                // sent while the socket was down for a restart. Age is
-                // the only thing separating those from true history, so
-                // append messages younger than 120s are re-fed through
-                // normal dispatch; only genuinely old history stays
-                // capture-only.
-                if (msg && msg.type === 'append') {
-                    try { require('./lib/xmd-features').onUpsert(conn, msg); } catch {}
-                    const all = Array.isArray(msg.messages) ? msg.messages : [];
-                    const nowMs = Date.now();
-                    const fresh = all.filter((mm) => {
-                        const ts = Number((mm && mm.messageTimestamp) || 0);
-                        return !ts || (nowMs - ts * 1000) <= 120000;
-                    });
-                    if (fresh.length) {
-                        console.log(`[append-gate] dispatching ${fresh.length} fresh append message(s); ${all.length - fresh.length} stale kept capture-only`);
-                        for (const mm of fresh) {
-                            handleUpsert({ ...msg, type: 'notify', messages: [mm] }).catch(() => {});
-                        }
+                if (activeSockets.get(sanitizedNumber) !== conn || !Array.isArray(msg?.messages) || msg.messages.length === 0) return;
+                if (msg.messages.length > 1) return await dispatchBatch(msg, handleUpsert);
+                const first = msg.messages[0];
+                if (!first) return;
+                // History backfill must not trigger visible status receipts or replies.
+                if (first.key?.remoteJid === 'status@broadcast' &&
+                    (msg.type !== 'notify' || activeSockets.get(sanitizedNumber) !== conn)) return;
+                if (msg.type === 'append') {
+                    const ts = Number(first.messageTimestamp || 0);
+                    if (!ts || Date.now() - ts * 1000 <= 120000) {
+                        return await handleUpsert({ ...msg, type: 'notify' });
                     }
+                    // Older history remains capture-only. Do not mark its
+                    // identity as dispatched in case a real notify follows.
+                    try { require('./lib/xmd-features').onUpsert(conn, msg); } catch {}
                     return;
                 }
-                // Dispatch dedup (2026-12-05): this call carries ONE
-                // message into dispatch (the batch fan-out below
-                // re-feeds messages[1..] through here one by one, and
-                // the append gate re-feeds as 'notify'), so checking
-                // messages[0] here covers every dispatch path. A
-                // message ID that already dispatched FOR THIS BOT is
-                // dropped whole — no second reply, no second feature
-                // pass. The check is scoped by sanitizedNumber (this
-                // session's own number): the dedup cache is shared by
-                // every socket on the dyno and message IDs repeat
-                // across receivers (channel posts, shared groups), so
-                // an unscoped key let one bot's dispatch silently
-                // swallow every other bot's copy (fix 2026-12-06).
-                {
-                    const mFirst = msg.messages && msg.messages[0];
-                    if (mFirst && !dispatchOnce(mFirst.key, sanitizedNumber)) return;
-                }
-                // PING FAST LANE (2026-12-01): .ping answers before the
-                // feature layer and both command pipelines — the measured
-                // number must reflect raw socket speed, not queue time.
-                // Light gate only (all in-memory): owner / sudo / public
-                // mode, same rule as the normal pipeline's private gate.
-                try {
-                    const m0 = msg.messages && msg.messages[0];
-                    let mm0 = m0?.message || {};
-                    for (let w = 0; w < 3; w++) {
-                        const inner = mm0.ephemeralMessage?.message || mm0.viewOnceMessage?.message || mm0.viewOnceMessageV2?.message || mm0.documentWithCaptionMessage?.message?.message || null;
-                        if (!inner) break;
-                        mm0 = inner;
-                    }
-                    const b0 = (mm0.conversation || mm0.extendedTextMessage?.text || '').trim();
-                    if (m0 && b0 && /^[.!#$/\\]?ping$/i.test(b0.replace(/\s+/g, ''))) {
-                        const num0 = (conn.user?.id || '').split(':')[0].split('@')[0];
-                        const fac0 = require('./lib/xmd-adapter').getFacade(num0);
-                        await fac0.load();
-                        const s0 = fac0.settings || {};
-                        const snd0 = (m0.key.participant || m0.key.remoteJid || '').split('@')[0].split(':')[0];
-                        const alt0 = (m0.key.participantAlt || m0.key.remoteJidAlt || '').split('@')[0].split(':')[0];
-                        const sudoHit0 = Array.isArray(s0.sudo) && s0.sudo.some((x) => { const d = String(x).replace(/\D/g, ''); return d === snd0 || (alt0 && d === alt0); });
-                        if (m0.key.fromMe || snd0 === num0 || alt0 === num0 || sudoHit0 || s0.mode === 'public') {
-                            const jid0 = m0.key.remoteJid;
-                            const queueMs = Date.now() - Number(m0.messageTimestamp || 0) * 1000;
-                            const t0 = Date.now();
-                            const sent0 = await conn.sendMessage(jid0, { text: '⚡ Pinging...' }, { quoted: m0 }).catch(() => null);
-                            const sendMs = Date.now() - t0;
-                            if (sent0) await conn.sendMessage(jid0, { text: '⚡ *Pong!* ' + sendMs + ' ms', edit: sent0.key }).catch(() => {});
-                            return;
-                        }
-                    }
-                } catch {}
-                // TEMP [RAW-UP] (2026-11-30, .vv hunt): log the raw
-                // shape of EVERY upsert message — the view-once tests
-                // leave no trace in the feature layer, so either the
-                // photo arrives with no body (placeholder) or it never
-                // arrives at all. This line settles which. Remove
-                // once .vv is proven.
-                // AHMED XMD (2026-12-02, owner order): the old
-                // placeholder-resend + history-on-demand asking
-                // block was REMOVED. After every restart it fired
-                // dozens of resend/history requests at WhatsApp for
-                // body-less shells, and that traffic jammed the
-                // connection half-open — the bot showed active but
-                // stopped answering (7 freezes on 2026-12-02, each
-                // right behind [VO-RESEND]/[VO-HIST] log lines).
-                // .vv no longer needs it: on the Android-class
-                // connection, view-onces arrive WITH their body and
-                // are captured at arrival (RAM + Postgres store).
-                // Nothing may fire requests at WhatsApp for
-                // body-less shells again.
+                if (!dispatchOnce(first.key, sanitizedNumber)) return;
+                const responseKeys = Object.keys(first.message || {});
+                const isInteractive = responseKeys.some((k) =>
+                    /ResponseMessage$/.test(k) || k === 'templateButtonReplyMessage');
+                // All menu, ping, interactive and typed entries now use
+                // the normal session policy and command registry below.
                 // AHMED XMD feature layer (anti-delete/edit capture,
                 // auto-react, status view, group moderation) — sees
                 // every message before the command pipeline runs.
                 try { require('./lib/xmd-features').onUpsert(conn, msg); } catch {}
-                // Batch fan-out (fix 2026-11-26): one upsert can carry
-                // SEVERAL messages (busy chats, primary-phone self-sync).
-                // This pipeline used to read only messages[0] — a command
-                // sitting later in the batch was silently dropped, which
-                // is why commands randomly got no response. Run every
-                // message in the batch through the full pipeline.
-                if (msg.messages && msg.messages.length > 1) {
-                    for (let i = 1; i < msg.messages.length; i++) {
-                        handleUpsert({ ...msg, messages: [msg.messages[i]] }).catch(() => {});
-                    }
-                }
                 let mek = msg.messages[0];
                 if (!mek.message) return;
 
@@ -2007,35 +1706,8 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     }
                 }
 
-                if (mek.key && mek.key.remoteJid === 'status@broadcast') {
-                    if (config.AUTO_STATUS_SEEN === 'true') {
-                        try {
-                            await conn.readMessages([mek.key]);
-                            console.log('[Status] ✅ Viewed status');
-                        } catch (e) {
-                            // log the failure while Ahmed tests status seen.
-                        }
-                    }
-                    
-                    // Status REACT removed from here (Batch-8 wiring
-                    // 2026-12-05): it read the global RAM-only
-                    // config.AUTO_STATUS_REACT that Arslan's old
-                    // .statusreact wrote — shared across numbers and
-                    // lost on restart. The ONE reactor now lives in
-                    // lib/xmd-features.js, driven by the per-number
-                    // facade setting `autoStatusReact`, which the
-                    // rewired .statusreact toggles.
-
-                    if (config.AUTO_STATUS_REPLY === 'true') {
-                        try {
-                            const user = mek.key.participant;
-                            const replyMsg = config.AUTO_STATUS_MSG || '❤️ Nice status!';
-                            await conn.sendMessage(user, { text: replyMsg }, { quoted: mek });
-                            console.log('[Status] ✅ Replied to status');
-                        } catch (e) {}
-                    }
-                    return;
-                }
+                // The per-session feature layer handles live status preferences once.
+                if (mek.key?.remoteJid === 'status@broadcast') return;
 
                 if (mek.message && mek.key?.id && mek.key.remoteJid !== 'status@broadcast') {
                     // Session-halka (2026-12-05): sent-proto cache for
@@ -2056,85 +1728,11 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     }
                 }
 
-                if (config.READ_MESSAGE === 'true') {
-                    await conn.readMessages([mek.key]);
-                }
-
                 const m = sms(conn, mek);
                 if (quoted) {
                     m.quoted = quoted;
                     m.isReply = isReply;
                     m.repliedType = repliedType;
-                }
-
-                const buttonId = extractButtonId(mek);
-                if (buttonId) {
-                    console.log(chalk.yellow(`[ 🔘 ] Button clicked: ${buttonId}`));
-                    const cmd = findCommand(buttonId);
-                    if (cmd) {
-                        const from = mek.key.remoteJid;
-                        const isGroup = from.endsWith("@g.us");
-                        const botJid = getBotJid(conn);
-                        const sender = mek.key.fromMe ? botJid : (mek.key.participant || from);
-                        const botNumber = getBotNumber(conn);
-                        const isOwner = OWNER_NUMBER.includes(cleanNumber(sender)) || mek.key.fromMe;
-
-                        let groupMetadata = {};
-                        let groupName = '';
-                        let participants = [];
-                        let groupAdmins = [];
-                        let isBotAdmins = false;
-                        let isAdmins = false;
-
-                        if (isGroup) {
-                            try {
-                                groupMetadata = await getCachedGroupMetadata(conn, from);
-                                groupName = groupMetadata.subject || 'Unknown Group';
-                                participants = groupMetadata.participants || [];
-                                groupAdmins = participants.filter(p => p.admin === 'admin' || p.admin === 'superadmin').map(p => p.id);
-                                const botRawNum = conn.user.id.split(':')[0].split('@')[0];
-                                isBotAdmins = groupAdmins.some(a => a.split('@')[0] === botRawNum);
-                                isAdmins = groupAdmins.includes(sender) || groupAdmins.some(a => a.split('@')[0] === sender.split('@')[0]);
-                            } catch (err) {}
-                        }
-
-                        try {
-                            await cmd.function(conn, mek, m, {
-                                from,
-                                body: buttonId,
-                                isCmd: true,
-                                command: buttonId,
-                                args: [],
-                                q: "",
-                                text: "",
-                                isGroup,
-                                sender,
-                                senderNumber: cleanNumber(sender),
-                                botNumber,
-                                pushname: mek.pushName || "User",
-                                isMe: mek.key.fromMe,
-                                isOwner,
-                                isCreator: isOwner,
-                                groupMetadata,
-                                groupName,
-                                participants,
-                                groupAdmins,
-                                isBotAdmins,
-                                isAdmins,
-                                reply: (text) => conn.sendMessage(from, { text: trReplyFor(botNumber, text) }, { quoted: mek }),
-                                isReply: isReply,
-                                quoted: quoted,
-                                quotedMessage: quotedMessage,
-                                repliedType: repliedType
-                            });
-                        } catch (e) {
-                            console.error('[Button] Command execution error:', e.message);
-                            await conn.sendMessage(from, {
-                                text: `❌ Error: ${e.message}`
-                            }, { quoted: mek });
-                        }
-                        return;
-                    }
                 }
 
                 const from = mek.key.remoteJid;
@@ -2145,22 +1743,39 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 const senderNumber = cleanNumber(sender);
                 const botNumber = getBotNumber(conn);
                 const isMe = mek.key.fromMe || sender === botJid;
-                // Resolved phone number for permission checks (sender is
-                // usually a LID under rc14 addressing — see resolver).
-                const _pd0 = Date.now();
-                const senderPn = await resolveSenderPn(conn, mek, sender);
-                const isOwner = OWNER_NUMBER.includes(senderNumber) || (senderPn ? OWNER_NUMBER.includes(senderPn) : false) || isMe;
-                // Sudo: per-number list the owner manages with .setsudo.
-                let sudoHit = false;
-                if (senderPn && !isOwner) {
-                    try {
-                        const facade = require("./lib/xmd-adapter").getFacade(botNumber);
-                        await facade.load();
-                        sudoHit = Array.isArray(facade.settings.sudo) &&
-                            facade.settings.sudo.some((s) => cleanNumber(s) === senderPn);
-                    } catch {}
+                const facade = require('./lib/xmd-adapter').getFacade(botNumber);
+                const rawBody = extractMessageBody(mek);
+                // A slow DB never strands commands indefinitely. If access policy
+                // is unknown, do not guess a public mode or run a command.
+                if (await raceTimeout(facade.load(), 2500) !== true) {
+                    if (isMe && (isInteractive || rawBody?.startsWith(prefix))) {
+                        await conn.sendMessage(from, { text: 'Bot settings are temporarily unavailable. Please try again.' }, { quoted: mek }).catch(() => {});
+                    }
+                    return;
                 }
+                const settings = facade.settings;
+                const sp = settings.prefix;
+                const cmdPrefix = typeof sp === 'string' && sp.length <= 10 ? sp : prefix;
+                const selection = isInteractive ? (extractButtonId(mek) || rawBody || ' ') : null;
+                const body = normalizeInteractiveBody(rawBody, selection, cmdPrefix, events.commands);
+                const _head = parseCommandHead(body, cmdPrefix);
+                const isCmd = _head.isCmd;
+
+                if (!mek.key.fromMe && settings.autoReadMessages === true) {
+                    // Receipts are optional background work, not a command gate.
+                    Promise.resolve().then(() => conn.readMessages([mek.key])).catch(() => {});
+                }
+                const senderPn = isMe ? null : await resolveSenderPn(conn, mek, sender);
+                const isOwner = OWNER_NUMBER.includes(senderNumber) || (senderPn ? OWNER_NUMBER.includes(senderPn) : false) || isMe;
+                const sudoHit = Boolean(senderPn && Array.isArray(settings.sudo)
+                    && settings.sudo.some(s => cleanNumber(s) === senderPn));
                 const isPrivileged = isOwner || sudoHit;
+                if (!allowsCommandMode(settings.mode, { isGroup, isPrivileged })) return;
+                const pBanned = Array.isArray(settings.banned) ? settings.banned : [];
+                if (!isPrivileged && pBanned.some(b => {
+                    const d = cleanNumber(String(b));
+                    return d && (d === senderNumber || (senderPn && d === senderPn));
+                })) return;
 
                 let groupMetadata = {};
                 let groupName = '';
@@ -2171,7 +1786,6 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
 
                 if (isGroup) {
                     try {
-                        if (!_metaWarmed.has(conn)) { _metaWarmed.add(conn); warmGroupMeta(conn); }
                         groupMetadata = await getCachedGroupMetadata(conn, from);
                         groupName = groupMetadata.subject || 'Unknown Group';
                         participants = groupMetadata.participants || [];
@@ -2196,37 +1810,6 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                         groupMetadata = { participants: [], subject: "Unknown" };
                     }
                 }
-
-                const _pdMs = Date.now() - _pd0;
-                if (_pdMs >= 400) console.log(`[PIPE] predispatch ms=${_pdMs} group=${isGroup ? 1 : 0} from=${String(from).split('@')[0].slice(-8)}`);
-                const body = extractMessageBody(mek);
-                // TEMP diagnostic (2026-12-03, .video button hunt): log any
-                // button/list/interactive response reaching dispatch, so a
-                // tap that arrives but maps wrong is visible in the logs.
-                try {
-                    const _mk = mek.message && Object.keys(mek.message);
-                    if (_mk && _mk.some((k) => /ResponseMessage/.test(k))) console.log('[btn] response msg keys:', _mk.join(','), 'body:', JSON.stringify(body || '').slice(0, 80));
-                } catch (e) {}
-                // Per-number prefix (bug found by the owner 2026-11-30:
-                // .setprefix saved the new prefix and replied success,
-                // but command detection below used only the static
-                // config prefix, so the new prefix never worked and
-                // "." kept working). Resolve THIS session's prefix
-                // from its own settings; fall back to the static one.
-                let cmdPrefix = prefix;
-                try {
-                    const fac = require("./lib/xmd-adapter").getFacade(botNumber);
-                    await fac.load();
-                    const sp = fac.settings && fac.settings.prefix;
-                    // Any string up to 10 chars is a valid prefix —
-                    // INCLUDING '' (".setprefix null": no prefix —
-                    // commands then work BOTH bare and dotted, see
-                    // parseCommandHead). Only a missing/non-string
-                    // value falls back to the static default.
-                    if (typeof sp === "string" && sp.length <= 10) cmdPrefix = sp;
-                } catch {}
-                const _head = parseCommandHead(body, cmdPrefix);
-                const isCmd = _head.isCmd;
 
                 if (!mek.message?.reactionMessage && config.CUSTOM_REACT === "true") {
                     const reactions = (config.CUSTOM_REACT_EMOJIS || "🥲,😂,👍🏻,🙂,😔").split(",");
@@ -2254,56 +1837,14 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     return;
                 }
 
-                // Per-number ban list (the .ban command) — enforced HERE so
-                // it covers EVERY command, ours and the base set alike.
-                // (Bug found 2026-11-30: the list was only checked inside
-                // adapter-wrapped commands, so a banned user still got
-                // replies from all base commands.)
-                try {
-                    const fac = require("./lib/xmd-adapter").getFacade(botNumber);
-                    await fac.load();
-                    const pBanned = (fac.settings && fac.settings.banned) || [];
-                    if (
-                        !isPrivileged &&
-                        pBanned.some((b) => {
-                            const d = cleanNumber(String(b));
-                            return d && (d === senderNumber || (senderPn && d === senderPn));
-                        })
-                    ) {
-                        return;
-                    }
-                } catch {}
-
-                if (from !== "status@broadcast") {
-                    const mode = config.MODE || "private";
-                    // Per-number mode wins: .mode public opens THIS bot to
-                    // everyone even though the global default stays private
-                    // (bug found 2026-11-30: the global gate ignored the
-                    // owner's .mode public and dropped every user message).
-                    let ownerPublic = false;
-                    try {
-                        const fac = require("./lib/xmd-adapter").getFacade(botNumber);
-                        await fac.load();
-                        ownerPublic = fac.settings && fac.settings.mode === "public";
-                    } catch {}
-                    if (!ownerPublic) {
-                        if (mode === "private" && !isPrivileged) return;
-                        if (mode === "inbox" && !isGroup && !isPrivileged) return;
-                        if (mode === "groups" && !isGroup && !isPrivileged) return;
-                    }
-                }
-
+                if (activeSockets.get(sanitizedNumber) !== conn) return;
                 if (isCmd) {
                     const cmdName = _head.cmdName;
-                    const events = require("./xmd");
-
-                    const cmd = events.commands.find(cmd =>
-                        cmd.pattern === cmdName || (cmd.alias && cmd.alias.includes(cmdName))
-                    );
+                    const cmd = registeredCommand(events.commands, cmdName);
 
                     if (cmd) {
                         if (cmd.react) {
-                            conn.sendMessage(from, { react: { text: cmd.react, key: mek.key } });
+                            Promise.resolve().then(() => conn.sendMessage(from, { react: { text: cmd.react, key: mek.key } })).catch(() => {});
                         }
 
                         try {
@@ -2317,6 +1858,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
 
                             const context = {
                                 from,
+                                prefix: cmdPrefix,
                                 body,
                                 isCmd,
                                 command: cmdName,
@@ -2356,7 +1898,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                             // Raw errors never go to chat (owner order + ChatGPT
                             // recheck 2026-11-26): generic line for the user,
                             // the full error stays in the logs.
-                            console.error("[ ❌ ] Command error", cmdName, e && e.stack ? e.stack : e);
+                            console.error("[command] An authorized handler failed");
                             await m.reply(`❌ Something went wrong with that command.`).catch(() => {});
                         }
                     } else {
@@ -2375,7 +1917,6 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                     }
                 }
 
-                const events = require("./xmd");
                 events.commands.forEach(async (command) => {
                     if (body && command.on === "body") {
                         try {
@@ -2406,8 +1947,21 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 console.error("[ ❌ ] Message handler error:", e.message);
             }
         };
+        const { observeChatClearAnchors } = require('./lib/chat-clear');
+        conn.ev.on('messages.upsert', event => observeChatClearAnchors(conn, event));
         conn.ev.on('messages.upsert', handleUpsert);
         conn.ev.on('messages.upsert', () => { try { const n = (conn.user?.id || '').split(':')[0].split('@')[0]; if (n) lastInboundAt.set(n, Date.now()); } catch {} });
+        // Toxic LID seeding (owner order 2026-12-17): learn every
+        // LID<->PN pair riding on message keys + lidMapping update
+        // events, so .lookup shows the number like Toxic-MD does.
+        try {
+            const lidResolver = require('./lib/lid-resolver');
+            lidResolver.wireLidMappingUpdates(conn);
+            lidResolver.wireAllSurfaces(conn);
+            conn.ev.on('messages.upsert', ({ messages }) => {
+                try { for (const m of messages || []) lidResolver.seedFromKey(conn, m && m.key); } catch {}
+            });
+        } catch {}
 
         // History-sync sets (initial sync + on-demand responses) can
         // carry message bodies the live delivery stripped (view-once
@@ -2427,7 +1981,12 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
         // Group participant events (welcome/goodbye + .adminlock
         // enforcement). GroupEvents was required but never wired —
         // found 2026-11-29 when .adminlock did nothing on a live test.
+        conn.ev.on('groups.update', updates => {
+            const local = socketRuntime.get(conn)?.groupScope;
+            for (const update of updates || []) if (update?.id) local?.invalidate(update.id);
+        });
         conn.ev.on('group-participants.update', async (update) => {
+            if (update?.id) socketRuntime.get(conn)?.groupScope?.invalidate(update.id);
             try { await GroupEvents(conn, update); } catch (e) {}
         });
 
@@ -2437,112 +1996,30 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
             } catch (error) {
                 console.error('[ANTIDELETE ERROR]', error.message);
             }
-            // AHMED XMD per-session anti-delete/edit capture (facade scopes).
-            try { require('./lib/xmd-features').onUpdate(conn, updates); } catch {}
-            // RAM round 2 (2026-12-05): a handled delete/edit event
-            // consumes its stored copy — drop it, nothing lingers.
-            try {
-                for (const u of updates || []) {
-                    const proto = u && u.update && u.update.message && u.update.message.protocolMessage;
-                    if (proto && (proto.type === 0 || proto.type === 14) && proto.key && proto.key.id) {
-                        store.drop(proto.key.remoteJid || (u.key && u.key.remoteJid), proto.key.id);
-                    }
-                }
-            } catch (e) {}
+            // Keep legacy lookup before the feature layer consumes the same original.
+            try { await require('./lib/xmd-features').onUpdate(conn, updates); } catch {}
         });
+        return { state: 'started' };
     } catch (err) {
-        xmdLog(`AHMED XMD Pair error: ${err.message}`, 'error');
-        if (res && !res.headersSent) return res.json({ error: 'Internal Server Error', details: err.message });
+        xmdLog('Session start failed', 'error');
+        if (createdSocket && activeSockets.get(sanitizedNumber) === createdSocket) {
+            await teardownSocketOnly(sanitizedNumber);
+        }
+        return respond('retryable', { error: 'Service temporarily unavailable' }, 503);
     } finally {
-        if (connectionLockKey) global[connectionLockKey] = false;
+        release();
     }
 }
 
 // ========== GET CACHED GROUP METADATA ==========
-const groupMetaInflight = new Map(); // jid -> { p, since } (deleted on settle)
-// Pre-warm (2026-12-05): the metadata cache used to fill ONLY lazily,
-// one group at a time, off the back of a live message — so after every
-// restart the first command in every group was exposed to the fetch
-// window (and, across a reconnect, to a stuck fetch: see the corpse
-// guard in getCachedGroupMetadata). Once per socket, on its first
-// group message, pull ALL participating groups' metadata in ONE IQ
-// (groupFetchAllParticipating) in the background and fill the cache,
-// so group commands find it warm. Fire-and-forget: never blocks the
-// message that triggered it.
-const _metaWarmed = new WeakSet();
-async function warmGroupMeta(conn) {
-    const t0 = Date.now();
-    try {
-        const all = await conn.groupFetchAllParticipating();
-        let n = 0;
-        for (const [jid, md] of Object.entries(all || {})) {
-            if (md && Array.isArray(md.participants)) { groupMetaCache.set(jid, md); n++; }
-        }
-        console.log(`[PIPE] meta prewarm groups=${n} ms=${Date.now() - t0}`);
-    } catch (e) {
-        console.log(`[PIPE] meta prewarm failed ms=${Date.now() - t0} err=${(e && e.message) || e}`);
-    }
-}
 async function getCachedGroupMetadata(conn, jid) {
-    try {
-        let metadata = groupMetaCache.get(jid);
-        if (metadata) return metadata;
-        if (!conn.groupMetadata) {
-            return { participants: [], subject: "Unknown Group", id: jid };
-        }
-        // In-flight dedup + ~3s budget (dispatch-stall fix 2026-12-05):
-        // concurrent messages in one group share ONE metadata IQ
-        // instead of one each, and a slow IQ (60s library timeout)
-        // degrades to the empty shape instead of parking the command.
-        // The fetch itself continues and fills the cache for the next
-        // message even when this caller stopped waiting.
-        let slot = groupMetaInflight.get(jid);
-        if (slot && Date.now() - slot.since > 10000) {
-            // Corpse guard (2026-12-05): a metadata IQ issued across a
-            // socket reconnect can stay unsettled until the 60s query
-            // timeout; while it sits in this map EVERY group message
-            // races the same dead promise and pays the full ~3s budget
-            // (the consistent 3s delay Ahmed reported). Replace a
-            // >10s-old in-flight entry with a fresh fetch.
-            console.log(`[PIPE] meta corpse replaced ${jid.split('@')[0].slice(-8)} age=${Date.now() - slot.since}ms`);
-            groupMetaInflight.delete(jid);
-            slot = null;
-        }
-        if (!slot) {
-            const pending = (async () => {
-                const _mt0 = Date.now();
-                let md;
-                try {
-                    md = await conn.groupMetadata(jid);
-                } catch (e) {
-                    console.log(`[PIPE] meta fetch ${jid.split('@')[0].slice(-8)} FAILED ms=${Date.now() - _mt0} err=${(e && e.message) || e}`);
-                    throw e;
-                }
-                console.log(`[PIPE] meta fetch ${jid.split('@')[0].slice(-8)} landed ms=${Date.now() - _mt0} participants=${(md && md.participants || []).length}`);
-                if (!md.participants || !Array.isArray(md.participants)) {
-                    md.participants = [];
-                }
-                groupMetaCache.set(jid, md, 300000);
-                if (config.DEBUG === "true") {
-                    console.log(chalk.gray(`[ 📁 ] Group metadata cached: ${md.subject || jid}`));
-                }
-                return md;
-            })();
-            slot = { p: pending, since: Date.now() };
-            groupMetaInflight.set(jid, slot);
-            const clear = () => { if (groupMetaInflight.get(jid) === slot) groupMetaInflight.delete(jid); };
-            pending.then(clear, clear);
-        }
-        const raced = await raceTimeout(slot.p, 3000);
-        if (raced === RACE_TIMEOUT) {
-            console.log(`[PIPE] meta race-ended ${jid.split('@')[0].slice(-8)} after ~3000ms (caller degraded, fetch may still land)`);
-            return { participants: [], subject: "Unknown Group", id: jid };
-        }
-        return raced;
-    } catch (error) {
-        console.error(`[ ❌ ] Failed to fetch group metadata for ${jid}:`, error.message);
-        return { participants: [], subject: "Unknown Group", id: jid };
-    }
+    const local = socketRuntime.get(conn)?.groupScope;
+    const fallback = { participants: [], subject: 'Unknown Group', id: jid };
+    if (!local || typeof conn.groupMetadata !== 'function') return fallback;
+    const cached = local.get(jid);
+    if (cached) return cached;
+    const value = await raceTimeout(local.fetch(jid, () => conn.groupMetadata(jid)), 1800);
+    return value === RACE_TIMEOUT || !value ? fallback : value;
 }
 
 // ========== CALL HANDLERS ==========
@@ -2571,201 +2048,140 @@ async function setupCallHandlers(socket, number) {
     });
 }
 
-// ========== AUTO RESTART ==========
+// ========== SOCKET LIFECYCLE ==========
+function cancelSessionReconnect(number) {
+    const timer = reconnectTimers.get(number);
+    if (timer) clearTimeout(timer);
+    reconnectTimers.delete(number);
+}
+
+function queueSessionReconnect(number, delayMs) {
+    if (sessionShuttingDown || reconnectTimers.has(number)) return;
+    const attempt = (reconnectFails.get(number) || 0) + 1;
+    const wait = delayMs ?? (Math.min(120000, 10000 * attempt) + Math.floor(Math.random() * 15000));
+    const timer = setTimeout(async () => {
+        if (reconnectTimers.get(number) !== timer) return;
+        reconnectTimers.delete(number);
+        if (sessionShuttingDown || activeSockets.has(number)) return;
+        if (reconnectStarts >= 2) return queueSessionReconnect(number, 2000 + Math.floor(Math.random() * 3000));
+        reconnectStarts++;
+        try {
+            const result = await xmdPair(number, null, 'code', { restoreOnly: true });
+            if (result.state === 'retryable' || result.state === 'connection_in_progress') {
+                reconnectFails.set(number, attempt);
+                queueSessionReconnect(number);
+            } else if (result.state !== 'started') {
+                reconnectFails.delete(number);
+            }
+        } finally {
+            reconnectStarts--;
+        }
+    }, wait);
+    timer.unref();
+    reconnectTimers.set(number, timer);
+}
+
+function stopSocketRuntime(number, socket, preserveCapture = false) {
+    closeSocketCaches(socket);
+    const runtime = socketRuntime.get(socket);
+    const facade = runtime?.facade;
+    closeCaptureForSocket(socket, facade, preserveCapture);
+    if (facade) {
+        try {
+            const shim = require('./lib/xmd-shim');
+            Promise.resolve(shim.stopScheduleRunner?.(facade, socket)).catch(() => {});
+            if (facade.sock === socket) {
+                shim.stopAlwaysOnline?.(facade);
+                facade.sock = null;
+            }
+        } catch {}
+    }
+    socketRuntime.delete(socket);
+    if (activeSockets.get(number) === socket) {
+        pairQr.delete(number);
+        lastInboundAt.delete(number);
+    }
+}
+
 function setupAutoRestart(socket, number) {
-    const sNum = number.replace(/[^0-9]/g, '');
-    let restartAttempts = reconnectFails.get(sNum) || 0;
-    const maxRestartAttempts = 5;
-
-    socket.ev.on('connection.update', async (update) => {
+    const n = number.replace(/[^0-9]/g, '');
+    socket.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect } = update;
-        if (connection === 'close') {
-            const statusCode = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
-            const errorMessage = lastDisconnect && lastDisconnect.error && lastDisconnect.error.message;
-            xmdLog(`Connection closed for ${number}: ${statusCode} - ${errorMessage}`, 'warning');
+        if (activeSockets.get(n) !== socket || sessionShuttingDown) return;
 
-            let errBlob = errorMessage || '';
+        if (connection === 'open') {
+            cancelSessionReconnect(n);
+            reconnectFails.delete(n);
+            auth401Strikes.delete(n);
+            ensureAppStateKey(socket, n);
+            const db = require('./lib/dbsession');
+            db.preloadVoCopies(n).catch(() => {});
+            db.preloadVoProtos(n).then(rows => {
+                if (activeSockets.get(n) !== socket || !rows?.length) return;
+                const f = require('./lib/xmd-adapter').getFacade(n);
+                require('./lib/xmd-features').warmVoProtos(f, rows);
+            }).catch(() => {});
             try {
-                const errData = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data;
-                if (errData) errBlob += ' ' + (typeof errData === 'string' ? errData : JSON.stringify(errData));
-            } catch (e) {}
-            // Logout->re-pair fix 2026-12-11: a phone device-removal
-            // arrives as "Stream Errored (conflict)" with data
-            // {tag:'conflict',attrs:{type:'device_removed'}} — the
-            // old /conflict/i test filed that CONFIRMED logout as a
-            // mere conflict, preserving dead creds + host claim and
-            // breaking every re-pair. classifyDisconnect checks the
-            // explicit removal signal FIRST.
-            const disconnectKind = classifyDisconnect(statusCode, errorMessage, lastDisconnect && lastDisconnect.error && lastDisconnect.error.data);
-            // Round 4: payload type hamesha log — agli dafa wipe/conflict
-            // ki wajah andazay se nahi, log se pakki hogi.
-            xmdLog(`Disconnect classified for ${number}: kind=${disconnectKind} type=${disconnectType(lastDisconnect && lastDisconnect.error && lastDisconnect.error.data) || 'none'} status=${statusCode}`, 'warning');
-            const isConflict = disconnectKind === 'conflict';
-            if (isConflict) {
-                // Another socket won this session (duplicate connect / restore race).
-                // ChatGPT recheck 2026-11-25: NEVER delete creds on a conflict —
-                // stop this socket, preserve the stored session, do not reconnect.
-                xmdLog(`Connection conflict for ${number} — stopping this socket, session preserved`, 'warning');
-                const sanitizedNumber = number.replace(/[^0-9]/g, '');
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.set(sanitizedNumber, { status: 'conflict', lastActive: Date.now(), pairCode: null });
-                socket.ev.removeAllListeners();
-                return;
-            }
-
-            if (statusCode === 403 || statusCode === 411) {
-                // Recovery fix 2026-12-17: WhatsApp 403 forbidden =
-                // account/session restricted. Proven on live fleet:
-                // 30 numbers looped every ~2 min forever and never
-                // came back; the same session also 403s on Baileys
-                // 7.0.1 and on a Safari identity, so it is NOT the
-                // library version or browser tuple. Hammering a
-                // restricted account every 2 minutes cannot lift the
-                // restriction and may extend it. Preserve creds/data
-                // (wipe only on confirmed logout), mark forbidden,
-                // and retry on a long backoff (30m, then hourly)
-                // forever so the bot returns by itself if WhatsApp
-                // lifts the restriction. A successful open clears it.
-                const sanitizedNumber = number.replace(/[^0-9]/g, '');
-                const prev = sessionStatus.get(sanitizedNumber) || {};
-                const carry = prev.everOpened ? { everOpened: true, lastOpenedAt: prev.lastOpenedAt } : {};
-                const prevStrike = forbidden403Strikes.get(sanitizedNumber) || { count: 0, firstAt: Date.now() };
-                const strike = { count: prevStrike.count + 1, firstAt: prevStrike.firstAt };
-                forbidden403Strikes.set(sanitizedNumber, strike);
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.set(sanitizedNumber, { status: 'forbidden', lastActive: Date.now(), pairCode: null, ...carry });
-                try { socket.ev.removeAllListeners(); } catch (e) {}
-                if (reconnectTimers.has(sanitizedNumber)) return;
-                const wait = strike.count === 1 ? 30 * 60 * 1000 : 60 * 60 * 1000;
-                xmdLog(`Forbidden ${statusCode} for ${number} — strike ${strike.count}, session preserved, retrying in ${Math.round(wait / 60000)}m (no hammering)`, 'warning');
-                const timer = setTimeout(() => {
-                    reconnectTimers.delete(sanitizedNumber);
-                    const cur = sessionStatus.get(sanitizedNumber);
-                    if (!cur || cur.status !== 'forbidden') return; // re-paired or logged out meanwhile
-                    if (activeSockets.has(sanitizedNumber)) return;
-                    xmdPair(sanitizedNumber, null).catch((e) => console.error('[403-backoff] retry error:', e.message));
-                }, wait);
-                if (timer.unref) timer.unref();
-                reconnectTimers.set(sanitizedNumber, timer);
-                return;
-            }
-
-            if (disconnectKind === 'explicit_logout' || statusCode === 401 || (errorMessage && errorMessage.includes('401'))) {
-                // ChatGPT recheck 2026-11-25 (finding 2): a 401 does NOT reliably
-                // mean a dead session — only an EXPLICIT logout signal (device
-                // removed / logged out, no replaced payload) earns 'logged_out'.
-                // Anything else is quarantined as 'auth_error': creds preserved,
-                // no reconnect; an explicit re-pair replaces it (see xmdPair).
-                const sanitizedNumber = number.replace(/[^0-9]/g, '');
-                const prev = sessionStatus.get(sanitizedNumber) || {};
-                const carry = prev.everOpened ? { everOpened: true, lastOpenedAt: prev.lastOpenedAt } : {};
-                let dataStr = '';
-                try { const d = lastDisconnect && lastDisconnect.error && lastDisconnect.error.data; if (d) dataStr = typeof d === 'string' ? d : JSON.stringify(d); } catch (e) {}
-                const explicitLogout = disconnectKind === 'explicit_logout';
-                if (explicitLogout) {
-                    // Shared logout finalizer (GPT recheck 2026-11-27):
-                    // fenced teardown + host release + site webhook.
-                    // AHMED'S ORDER 2026-12-01 21:06 PKT (supersedes the
-                    // 2026-11-25 quarantine): logout = FULL data wipe —
-                    // deleteCreds:true routes through wipeNumberData, so
-                    // a re-pair after a logout starts 100% fresh.
-                    xmdLog(`Logged out for ${number} — wiping all data (fresh start on re-pair)`, 'warning');
-                    finalizeLogout(sanitizedNumber, socket, { deleteCreds: true, notifySite: true, skipProtocolLogout: true }).catch(() => {});
-                    return;
-                }
-                const st = 'auth_error';
-                // AHMED'S RULE (2026-12-03, his own words): data is
-                // wiped ONLY on a confirmed logout — never on a
-                // WhatsApp bug. An ambiguous 401 therefore NEVER
-                // wipes: the session is preserved and the connect is
-                // retried with backoff (30s / 2m / 5m / 10m, then every
-                // 10m, forever — the bot never gives up). A successful
-                // open clears the strikes. If the session is still
-                // unreachable after 24h of trying, the site is told
-                // ONCE (session_expired tag) so the user knows to
-                // re-pair — the data STILL stays; the re-pair itself
-                // replaces the session. (Supersedes the same-day grace
-                // design that wiped once the retries ran out, and the
-                // 2026-12-01 wipe-on-any-401 rule.)
-                const prevStrike = auth401Strikes.get(sanitizedNumber) || { count: 0, firstAt: Date.now(), tagged: false };
-                const strike = { count: prevStrike.count + 1, firstAt: prevStrike.firstAt, tagged: prevStrike.tagged };
-                auth401Strikes.set(sanitizedNumber, strike);
-                const GRACE_DELAYS = [30000, 120000, 300000, 600000];
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.set(sanitizedNumber, { status: st, lastActive: Date.now(), pairCode: null, ...carry });
-                socket.ev.removeAllListeners();
-                if (!strike.tagged && Date.now() - strike.firstAt > 24 * 3600 * 1000) {
-                    strike.tagged = true;
-                    notifySessionExpired(sanitizedNumber).catch(() => {});
-                }
-                const wait = GRACE_DELAYS[Math.min(strike.count - 1, GRACE_DELAYS.length - 1)];
-                xmdLog(`Ambiguous 401 for ${number} — strike ${strike.count}, session preserved (wipe only on confirmed logout), retrying in ${Math.round(wait / 1000)}s`, 'warning');
-                setTimeout(() => {
-                    const cur = sessionStatus.get(sanitizedNumber);
-                    if (!cur || cur.status !== st) return; // re-paired or logged out meanwhile
-                    xmdPair(sanitizedNumber, null).catch((e) => console.error('[401-grace] retry error:', e.message));
-                }, wait);
-                return;
-            }
-
-            const isNormalError = statusCode === 408 || (errorMessage && errorMessage.includes('QR refs attempts ended'));
-            // ChatGPT recheck 2026-11-25: a 408 on a session that was LIVE means
-            // the connection dropped — retry with backoff, keep the creds. A 408
-            // on a socket that never opened (pairing) is a normal closure — but
-            // its corpse must be removed, or it fakes a live bot forever.
-            if (isNormalError) {
-                const sanitizedNumber = number.replace(/[^0-9]/g, '');
-                const prev = sessionStatus.get(sanitizedNumber) || {};
-                if (!prev.everOpened) {
-                    xmdLog(`Normal closure for ${number}, no restart needed.`, 'info');
-                    if (activeSockets.get(sanitizedNumber) === socket) {
-                        activeSockets.delete(sanitizedNumber);
-                        socketCreationTime.delete(sanitizedNumber);
-                        sessionStatus.delete(sanitizedNumber);
-                    }
-                    return;
-                }
-                xmdLog(`Live session dropped for ${number} (408) — retrying with backoff`, 'warning');
-            }
-
-            // AHMED'S ORDER 2026-12-02 (~09:10 PKT): a live bot NEVER goes
-            // off on its own. Only a WhatsApp logout/ban (401 \u2014 handled
-            // above) ends a session. Every other drop (408, 500, 515,
-            // network/stream errors) retries FOREVER with capped backoff
-            // + jitter: no wipe, no give-up, no manual restart needed.
-            // (Supersedes the 2026-12-01 "5 failed reconnects = wipe" rule
-            // for recoverable drops.)
-            const sanitizedNumber = number.replace(/[^0-9]/g, '');
-            activeSockets.delete(sanitizedNumber);
-            socketCreationTime.delete(sanitizedNumber);
-            sessionStatus.delete(sanitizedNumber);
-            try { socket.ev.removeAllListeners(); } catch (e) {}
-            if (reconnectTimers.has(sanitizedNumber)) return;
-            const scheduleReconnect = () => {
-                const attempt = (reconnectFails.get(sNum) || 0) + 1;
-                reconnectFails.set(sNum, attempt);
-                const backoffSec = Math.min(10 * attempt, 120) + Math.floor(Math.random() * 15);
-                xmdLog(`Reconnecting ${number} (attempt ${attempt}, unlimited) in ${backoffSec}s...`, 'warning');
-                const timer = setTimeout(async () => {
-                    reconnectTimers.delete(sanitizedNumber);
-                    if (activeSockets.has(sanitizedNumber)) return; // already back another way
-                    try {
-                        const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {}, __internal: true };
-                        await xmdPair(number, mockRes);
-                    } catch (e) {
-                        xmdLog(`Reconnection failed for ${number}: ${e.message} \u2014 will retry`, 'error');
-                        if (!activeSockets.has(sanitizedNumber) && !reconnectTimers.has(sanitizedNumber)) scheduleReconnect();
-                    }
-                }, backoffSec * 1000);
-                reconnectTimers.set(sanitizedNumber, timer);
-            };
-            scheduleReconnect();
+                const f = require('./lib/xmd-adapter').getFacade(n);
+                const runtime = socketRuntime.get(socket);
+                if (runtime) runtime.facade = f;
+                f.sock = socket;
+                const shim = require('./lib/xmd-shim');
+                // The scheduler independently loads settings and can recover
+                // from an initial DB outage without creating another socket.
+                shim.startScheduleRunner?.(f, socket);
+                f.load().then(loaded => {
+                    if (loaded !== true || activeSockets.get(n) !== socket || f.sock !== socket) return;
+                    if (f.settings.alwaysOnline) shim.startAlwaysOnline(f);
+                }).catch(() => {});
+            } catch {}
+            try { require('./lib/chreact').startChreactPoller(socket, n, reactToChannel); } catch {}
+            try { require('./lib/react-only-channels').startReactOnlyPoller(socket, n, reactToChannel); } catch {}
             return;
         }
-        if (connection === 'open') { restartAttempts = 0; reconnectFails.delete(sNum); auth401Strikes.delete(sNum); forbidden403Strikes.delete(sNum); expiredTagSent.delete(sNum); ensureAppStateKey(socket, sNum); const _rt = reconnectTimers.get(sNum); if (_rt) { clearTimeout(_rt); reconnectTimers.delete(sNum); } try { require('./lib/dbsession').preloadVoCopies(sNum).then((n) => { if (n) console.log('[DB] VO copies restored:', sNum, n) }).catch(() => {}) } catch {} try { require('./lib/dbsession').preloadVoProtos(sNum).then((rows) => { if (rows && rows.length) { try { const _pf = require('./lib/xmd-adapter').getFacade(sNum); const _w = require('./lib/xmd-features').warmVoProtos(_pf, rows); if (_w) console.log('[DB] VO protos restored:', sNum, rows.length) } catch {} } }).catch(() => {}) } catch {} try { const _f = require('./lib/xmd-adapter').getFacade(sNum); _f.sock = socket; _f.load().then(() => { if (_f.settings.alwaysOnline) { try { require('./lib/xmd-shim').startAlwaysOnline(_f) } catch {} } }).catch(() => {}) } catch {} try { require('./lib/chreact').startChreactPoller(socket, sNum, reactToChannel) } catch {} try { require('./lib/react-only-channels').startReactOnlyPoller(socket, sNum, reactToChannel) } catch {} }
+
+        if (connection !== 'close') return;
+        const error = lastDisconnect?.error;
+        const statusCode = error?.output?.statusCode;
+        const kind = classifyDisconnect(statusCode, error?.message, error?.data);
+        const previous = sessionStatus.get(n) || {};
+        const carried = { everOpened: !!previous.everOpened, lastOpenedAt: previous.lastOpenedAt };
+        const remember = status => sessionStatus.set(n, { ...carried, status, lastActive: Date.now(), pairCode: null });
+        const hasStoredIdentity = hasRegisteredAuth(socket.authState?.creds);
+        stopSocketRuntime(n, socket, hasStoredIdentity &&
+            kind !== 'explicit_logout' && kind !== 'conflict' && statusCode !== 403 && statusCode !== 411);
+        if (kind === 'explicit_logout') {
+            finalizeLogout(n, socket, { deleteCreds: true, notifySite: true, skipProtocolLogout: true }).catch(() => {});
+            return;
+        }
+
+        activeSockets.delete(n);
+        socketCreationTime.delete(n);
+        try { socket.ev.removeAllListeners(); } catch {}
+        xmdLog(`Session closed (kind=${kind}, status=${statusCode || 'unknown'})`, 'warning');
+
+        if (kind === 'conflict') { remember('conflict'); return; }
+        // Respect a platform restriction. Keep data, no automated retry.
+        if (statusCode === 403 || statusCode === 411) { remember('forbidden'); return; }
+        if (!previous.everOpened && !hasStoredIdentity) {
+            sessionStatus.delete(n);
+            return;
+        }
+        if (statusCode === 401 || String(error?.message || '').includes('401')) {
+            remember('auth_error');
+            const strike = auth401Strikes.get(n) || { count: 0, firstAt: Date.now(), notify: createExpiryNotification() };
+            strike.count++;
+            auth401Strikes.set(n, strike);
+            if (Date.now() - strike.firstAt > 24 * 3600 * 1000) {
+                notifySessionExpired(n, strike).catch(() => {});
+            }
+            const delays = [30000, 120000, 300000, 600000];
+            queueSessionReconnect(n, delays[Math.min(strike.count - 1, delays.length - 1)] + Math.floor(Math.random() * 15000));
+            return;
+        }
+        reconnectFails.set(n, (reconnectFails.get(n) || 0) + 1);
+        remember('reconnecting');
+        queueSessionReconnect(n);
     });
 }
 
@@ -2800,39 +2216,15 @@ function stashDeployPicks(req, number) {
 }
 
 router.get('/code', async (req, res) => {
-    if (!req.query.number) return res.json({ error: 'Number required' });
-    // Host pool: reserve the number for THIS host BEFORE the pairing
-    // socket exists — if another host already owns it, pairing here
-    // would only create a rival socket. Atomic (INSERT ... DO NOTHING).
-    // Round 2: a proven-dead claim on the owner host is repaired
-    // (session-only replace + claim transfer) instead of bouncing
-    // the user to a corpse; a live/unreachable owner still bounces.
-    const n = req.query.number.replace(/[^0-9]/g, '');
-    const repair = await resolveCrossHostCorpse(n);
-    if (repair.action === 'reject') {
-        return res.json({ error: 'number_busy_other_host' });
-    }
-    if (!(await claimSessionHostIfFree(n, HOST_ID))) {
-        return res.json({ error: 'number_busy_other_host' });
-    }
-    stashDeployPicks(req, n);
-    await xmdPair(req.query.number, res, 'code', { explicitRepair: true });
+    if (typeof req.query.number !== 'string') return res.status(400).json({ error: 'Number required' });
+    stashDeployPicks(req, req.query.number);
+    await xmdPair(req.query.number, res, 'code', { explicitRepair: true, reserveHost: true });
 });
 
 router.get('/qr-start', async (req, res) => {
-    if (!req.query.number) return res.json({ error: 'Number required' });
-    // Same host-pool reservation as /code (see above), including the
-    // round-2 cross-host dead-claim repair.
-    const n = req.query.number.replace(/[^0-9]/g, '');
-    const repair = await resolveCrossHostCorpse(n);
-    if (repair.action === 'reject') {
-        return res.json({ error: 'number_busy_other_host' });
-    }
-    if (!(await claimSessionHostIfFree(n, HOST_ID))) {
-        return res.json({ error: 'number_busy_other_host' });
-    }
-    stashDeployPicks(req, n);
-    await xmdPair(req.query.number, res, 'qr', { explicitRepair: true });
+    if (typeof req.query.number !== 'string') return res.status(400).json({ error: 'Number required' });
+    stashDeployPicks(req, req.query.number);
+    await xmdPair(req.query.number, res, 'qr', { explicitRepair: true, reserveHost: true });
 });
 
 router.get('/qr', async (req, res) => {
@@ -2864,49 +2256,70 @@ router.get('/qr', async (req, res) => {
 // ============================================
 async function startQrPair(attemptId, reqNumber) {
     const sessionPath = path.join(__dirname, 'session', `session_qr_${attemptId}`);
-    try { await fs.remove(sessionPath); } catch (e) {}
-    fs.ensureDirSync(sessionPath);
+    const attempt = qrAnon.get(attemptId);
+    if (!attempt) return;
     const delayMs = (ms) => new Promise((r) => setTimeout(r, ms));
     let reconnects = 0;
     const MAX_RECONNECTS = 5;
-    const pairMode = await resolvePairMode(reqNumber);
     const wantNumber = (reqNumber || '').replace(/[^0-9]/g, '');
     let cur = null; // { conn, saveCreds, state } of the current generation
+    let loadingAuth = null;
+    const pendingSaves = new Set();
 
     const finishDead = async (status) => {
-        const a = qrAnon.get(attemptId);
-        if (a) { a.status = status; a.phase = status; }
-        try { if (cur && cur.conn) { cur.conn.ev.removeAllListeners(); try { cur.conn.end(undefined); } catch (e) {} } } catch (e) {}
-        try { await fs.remove(sessionPath); } catch (e) {}
+        if (!qrRetention.finish(attemptId, status)) return;
+        const closing = cur?.conn;
+        cur = null;
+        if (closing) {
+            try { closeSocketCaches(closing); } catch {}
+            try { closing.ev.removeAllListeners(); } catch {}
+            try { closing.end(undefined); } catch {}
+        }
+        // Do not remove the temporary directory underneath queued local writes.
+        await Promise.allSettled([loadingAuth, ...pendingSaves]);
+        try { await fs.remove(sessionPath); } catch {}
     };
 
+    attempt.expire = finishDead;
+    try { await fs.remove(sessionPath); } catch {}
+    if (attempt.terminal) return;
+    fs.ensureDirSync(sessionPath);
+    const pairMode = await resolvePairMode(reqNumber);
+
     const connectSocket = async () => {
-        const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+        if (attempt.terminal) return;
+        loadingAuth = useMultiFileAuthState(sessionPath);
+        const { state, saveCreds } = await loadingAuth;
+        loadingAuth = null;
+        if (attempt.terminal) return;
         const logger = pino({ level: 'silent' });
-        const conn = makeWASocket({
+        const conn = makeLightSocket({
             auth: {
                 creds: state.creds,
                 // RAM round 2 (2026-12-05): bounded key cache (see xmdPair).
                 keys: makeBoundedKeyStore(state.keys, 3000),
             },
             printQRInTerminal: false,
-            logger: pino({ level: 'silent' }),
+            logger: makeSocketLogger(),
             emitOwnEvents: false,
             fireInitQueries: true,
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
-            ...lightSocketOptions(),
+            
         });
         wrapSocketI18n(conn, wantNumber);
         cur = { conn, saveCreds, state };
         const att = qrAnon.get(attemptId);
         if (att) att.conn = conn;
         conn.ev.on('creds.update', async () => {
-            try { await saveCreds(); } catch (e) {}
+            if (attempt.terminal) return;
+            const saving = Promise.resolve().then(saveCreds);
+            pendingSaves.add(saving);
+            try { await saving; } catch {} finally { pendingSaves.delete(saving); }
             try {
                 const a = qrAnon.get(attemptId);
-                if (a && state.creds && state.creds.registered && a.phase === 'qr_pending') {
+                if (a && !a.terminal && state.creds && state.creds.registered && a.phase === 'qr_pending') {
                     a.phase = 'credentials_received';
                     a.scanned = true;
                 }
@@ -2914,7 +2327,7 @@ async function startQrPair(attemptId, reqNumber) {
         });
         conn.ev.on('connection.update', async (update) => {
             const a = qrAnon.get(attemptId);
-            if (!a || a.promoting) return;
+            if (!a || a.terminal || a.promoting) return;
             if (update.qr) {
                 a.qr = update.qr;
                 a.at = Date.now();
@@ -2923,162 +2336,97 @@ async function startQrPair(attemptId, reqNumber) {
                 a.promoting = true;
                 const realNumber = ((conn.user && conn.user.id) || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
                 if (!realNumber) {
-                    a.status = 'error';
+                    await finishDead('error');
                     return;
                 }
+                if (wantNumber && wantNumber !== realNumber) {
+                    await finishDead('error');
+                    return;
+                }
+                const releasePromotion = sessionLocks.acquire(realNumber);
+                if (!releasePromotion) { await finishDead('error'); return; }
                 a.number = realNumber;
-                ensureAppStateKey(conn, realNumber);
                 a.qr = null;
-                // GUARD (ChatGPT recheck 2026-11-25): never overwrite a live or valid
-                // stored session. If this number already has a bot, reject the attempt
-                // and unlink the duplicate device this scan just created on the phone.
-                // A session marked logged_out/auth_error is known-dead or quarantined
-                // and IS replaceable by this explicit re-pair. 'conflict' joins
-                // that list (2026-12-03): a conflict-stopped socket is NOT a live
-                // bot — and the usual cause of the conflict is this very re-pair
-                // replacing the old device server-side. Without it, the guard
-                // protected the corpse and logged out the user's brand-new
-                // pairing seconds after the scan (Ahmed's live test: logout →
-                // re-pair → instant logout). Cross-host takeovers stay gated
-                // by the promotion's claim check below.
-                const st = sessionStatus.get(realNumber);
-                const stDead = !!(st && (st.status === 'logged_out' || st.status === 'auth_error' || st.status === 'conflict'));
-                // A stuck pairing socket is NOT an existing bot: if this number
-                // only has a pairing attempt that never opened, this fresh scan
-                // (the user's newest explicit action) supersedes it. Without
-                // this, the guard rejected a good scan because of a dead code
-                // pairing (hit live 2026-11-25).
-                let superseded = false;
-                const exSock = activeSockets.get(realNumber);
-                if (exSock && !(st && st.status === 'connected')) {
-                    const ageMs = Date.now() - (socketCreationTime.get(realNumber) || 0);
-                    const pairingState = !!(st && (st.status === 'qr_pairing' || st.status === 'paired'));
-                    const stuckRestore = !!(st && st.status === 'reconnecting' && !st.everOpened && ageMs > 30000);
-                    if (pairingState || stuckRestore || (!st && ageMs > 30000)) {
-                        try { exSock.ev.removeAllListeners(); } catch (e) {}
-                        try { exSock.end(undefined); } catch (e) {}
-                        activeSockets.delete(realNumber);
-                        socketCreationTime.delete(realNumber);
-                        sessionStatus.delete(realNumber);
-                        superseded = true;
-                        xmdLog(`QR scan superseded a stuck pairing socket for ${realNumber}`, 'warning');
-                    }
-                }
-                let hasStored = false;
-                if (!stDead && !superseded) { try { hasStored = !!(await getSessionFromGitHub(realNumber)); } catch (e) {} }
-                // Cross-host corpse (round 2): the stored session may
-                // belong to a dead claim on ANOTHER host (this host's
-                // RAM has no dead status for it). Verify with the
-                // owner before logging this fresh scan out — a proven
-                // dead owner state is replaced session-only and the
-                // claim transfers here; anything else keeps the guard.
-                let crossHostReplaced = false;
-                if (!superseded && hasStored && !activeSockets.has(realNumber)) {
-                    const repair = await resolveCrossHostCorpse(realNumber);
-                    crossHostReplaced = repair.action === 'replaced';
-                    if (crossHostReplaced) hasStored = false;
-                }
-                if (!superseded && (activeSockets.has(realNumber) || hasStored)) {
-                    a.status = 'connected';
-                    a.already = true;
-                    try { await conn.logout(); } catch (e) {}
-                    try { conn.end(undefined); } catch (e) {}
-                    try { await fs.remove(sessionPath); } catch (e) {}
-                    setTimeout(() => qrAnon.delete(attemptId), 60 * 1000);
-                    return;
-                }
-                try {
-                    const creds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
-                    // 'open' is proof of registration; rc14 can leave the flag false
-                    if (creds.me && creds.account && !creds.registered) creds.registered = true;
-                    await saveSessionToGitHub(realNumber, creds);
-                    if (pairMode === 'android' && (!wantNumber || wantNumber === realNumber)) persistPairMode(realNumber, 'android');
-                    xmdLog(`QR pairing success for ${realNumber} — promoting to full session`, 'success');
-                } catch (e) {
-                    console.error('[QR] promote save error:', e.message);
-                }
-                // ORDERED HANDOVER (ChatGPT recheck 2026-11-25): the old code
-                // ended the anon socket and instantly created a rival canonical
-                // socket with the same creds — WhatsApp saw two live connections
-                // for one device and killed the registration (401 conflict at
-                // 18:20:35, device then logged out; a 90-second conflict retry
-                // was REJECTED by the recheck, so there is no automatic retry).
-                // Now: end the anon socket, AWAIT its real WS close (bounded
-                // 4s), copy its final auth state (creds + signal keys) into the
-                // canonical dir, push the final snapshot to Postgres, verify the
-                // committed row, wait for any in-flight pairing lock to clear,
-                // and only then create exactly one canonical socket.
                 a.phase = 'promoting';
-                const closedP = new Promise((resolve) => {
-                    const to = setTimeout(resolve, 4000);
-                    try {
-                        conn.ev.on('connection.update', (u) => { if (u.connection === 'close') { clearTimeout(to); resolve(); } });
-                    } catch (e) { clearTimeout(to); resolve(); }
-                });
-                try { conn.end(undefined); } catch (e) {}
-                await closedP;
-                let verified = false;
-                let localCredsOk = false;
                 try {
-                    const finalCreds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
-                    if (finalCreds.me && finalCreds.account && !finalCreds.registered) finalCreds.registered = true;
-                    localCredsOk = !!(finalCreds.me && (finalCreds.registered || finalCreds.account));
-                    const canonPath = path.join(__dirname, 'session', `session_${realNumber}`);
-                    try { await fs.copy(sessionPath, canonPath, { overwrite: true }); } catch (e) {}
-                    // DB pool timeouts (2026-12-18 live-4: verified=false
-                    // aborted a good scan — WhatsApp paired, bot never
-                    // started, website never showed connected). Retry
-                    // save+readback; save queue is per-number serialized.
-                    for (let i = 0; i < 6 && !verified; i++) {
-                        if (i) await new Promise((r) => setTimeout(r, Math.min(1500 * i, 6000)));
-                        await saveSessionToGitHub(realNumber, finalCreds);
-                        const committed = await getSessionFromGitHub(realNumber);
-                        verified = !!(committed && committed.me && (committed.registered || committed.account));
+                    if (sessionShuttingDown || logoutInFlight.has(realNumber)) {
+                        await finishDead('error');
+                        return;
                     }
-                    xmdLog(`QR promotion final snapshot for ${realNumber} — committed verified=${verified} localCredsOk=${localCredsOk}`, 'info');
-                } catch (e) {
-                    console.error('[QR] final snapshot error:', e.message);
+                    const current = activeSockets.get(realNumber);
+                    const currentStatus = sessionStatus.get(realNumber)?.status;
+                    if (current) {
+                        if (isSocketConnected(current, currentStatus)) {
+                            await finishDead('connected');
+                            a.already = true;
+                        } else {
+                            await finishDead('error');
+                        }
+                        return;
+                    }
+
+                    let stored = await getSessionFromGitHub(realNumber);
+                    const repair = await resolveCrossHostCorpse(realNumber);
+                    if (repair.action === 'reject') { await finishDead('error'); return; }
+                    if (repair.action === 'replaced') stored = null;
+                    if (hasRegisteredAuth(stored) && !mayReplaceStoredAuth(currentStatus, true)) {
+                        await finishDead('error');
+                        return;
+                    }
+
+                    // Ownership comes first: neither disk nor shared session data
+                    // may be overwritten if another host wins or DB is unavailable.
+                    const { claimWithRetry } = require('./lib/qrClaimRetry');
+                    const claim = await claimWithRetry(() => claimSessionHostState(realNumber, HOST_ID), { deadlineMs: 90000 });
+                    if (claim.state !== 'owned') { await finishDead('error'); return; }
+                    ensureAppStateKey(conn, realNumber);
+                    const closed = new Promise(resolve => {
+                        const t = setTimeout(() => resolve(false), 4000);
+                        conn.ev.on('connection.update', (u) => {
+                            if (u.connection === 'close') { clearTimeout(t); resolve(true); }
+                        });
+                    });
+                    try { conn.end(undefined); } catch {}
+                    if (!await closed) { await finishDead('error'); return; }
+                    await saveCreds();
+                    const creds = JSON.parse(await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8'));
+                    if (!hasRegisteredAuth(creds)) { await finishDead('error'); return; }
+                    if (creds.me && creds.account && !creds.registered) creds.registered = true;
+                    const canonPath = path.join(__dirname, 'session', `session_${realNumber}`);
+                    if (stored && mayReplaceStoredAuth(currentStatus, true)) {
+                        await deleteSessionFromGitHub(realNumber);
+                        if (fs.existsSync(canonPath)) await fs.remove(canonPath);
+                    }
+                    await fs.copy(sessionPath, canonPath, { overwrite: true });
+                    if (!(await saveSessionToGitHub(realNumber, creds))) throw new Error('QR session save failed');
+                    if (pairMode === 'android') persistPairMode(realNumber, 'android');
+                    sessionStatus.delete(realNumber);
+                    try { await fs.remove(sessionPath); } catch {}
+                } catch {
+                    await finishDead('error');
+                    return;
+                } finally {
+                    releasePromotion();
                 }
-                try { await fs.remove(sessionPath); } catch (e) {}
-                // Proven scan with valid local creds must still start
-                // the bot; canonical socket reads creds from disk and
-                // the queued save persists them.
-                if (!verified && !localCredsOk) { a.status = 'error'; setTimeout(() => qrAnon.delete(attemptId), 60 * 1000); return; }
-                if (!verified) xmdLog(`QR promotion for ${realNumber} proceeding on local creds — DB verify lagged`, 'warning');
-                // A superseded code pairing may still hold the per-number lock.
-                for (let i = 0; i < 10 && global[`xmd_lock_${realNumber}`]; i++) await new Promise((r) => setTimeout(r, 500));
-                // Mark the attempt connected only once the canonical session is actually open.
-                if (stDead) sessionStatus.delete(realNumber);
-                // Host pool: this fresh QR pairing belongs to THIS host —
-                // reserve it atomically before the canonical session starts
-                // (the promote enters xmdPair as a restore, so the
-                // pairing-state claim in the open handler would not fire
-                // for it). If another host already owns the number, abort:
-                // the anon socket is already ended and its temp dir removed
-                // by the handover above, so only the attempt record remains
-                // to clean up, exactly like the !verified abort.
-                // DB timeout is 'unknown', NOT 'other host owns it'.
-                // Retry unknown up to 90s while attempt stays
-                // 'promoting'; abort only on proven other owner.
-                const { claimWithRetry } = require('./lib/qrClaimRetry');
-                const claim = await claimWithRetry(() => claimSessionHostState(realNumber, HOST_ID), { deadlineMs: 90000 });
-                if (claim.state !== 'owned') {
-                    xmdLog(`QR promotion aborted for ${realNumber} — claim ${claim.state} after ${claim.attempts} attempts`, 'warning');
-                    a.status = 'error';
-                    setTimeout(() => qrAnon.delete(attemptId), 60 * 1000);
+                // Synchronously reacquire the lock in the canonical path
+                // before yielding to another in-process operation.
+                const started = await xmdPair(realNumber, null, 'code', { restoreOnly: true });
+                if (started.state === 'retryable') queueSessionReconnect(realNumber);
+                else if (started.state !== 'started' && started.state !== 'already_connected') {
+                    await finishDead('error');
                     return;
                 }
-                markPendingFreshPair(realNumber);
-                xmdPair(realNumber, null).catch((e) => console.error('[QR] promote pair error:', e.message));
                 const waitOpen = setInterval(() => {
-                    const s = sessionStatus.get(realNumber);
-                    if (s && s.status === 'connected') { a.status = 'connected'; a.phase = 'connected'; clearInterval(waitOpen); }
+                    if (getConnectionStatus(realNumber).isConnected) {
+                        qrRetention.finish(attemptId, 'connected');
+                        clearInterval(waitOpen);
+                        clearTimeout(waitOpenDeadline);
+                    }
                 }, 500);
-                setTimeout(() => {
+                const waitOpenDeadline = setTimeout(() => {
                     clearInterval(waitOpen);
-                    if (a.status !== 'connected') a.status = 'error';
+                    qrRetention.finish(attemptId, 'error');
                 }, 120000);
-                setTimeout(() => qrAnon.delete(attemptId), 5 * 60 * 1000);
             }
             if (update.connection === 'close' && a.status === 'pending') {
                 const lastDisconnect = update.lastDisconnect;
@@ -3112,6 +2460,7 @@ async function startQrPair(attemptId, reqNumber) {
                     a.scanned = true;
                     reconnects += 1;
                     xmdLog(`QR attempt ${attemptId}: post-scan restart (${reconnects}/${MAX_RECONNECTS}) — reconnecting from same auth dir`, 'info');
+                    closeSocketCaches(conn);
                     try { conn.ev.removeAllListeners(); } catch (e) {}
                     try { conn.end(undefined); } catch (e) {}
                     try { if (cur && cur.saveCreds) await cur.saveCreds(); } catch (e) {}
@@ -3137,6 +2486,7 @@ async function startQrPair(attemptId, reqNumber) {
                 if (reconnects < MAX_RECONNECTS) {
                     reconnects += 1;
                     xmdLog(`QR attempt ${attemptId}: transient close (${statusCode}) — retry ${reconnects}/${MAX_RECONNECTS}`, 'warning');
+                    closeSocketCaches(conn);
                     try { conn.ev.removeAllListeners(); } catch (e) {}
                     try { conn.end(undefined); } catch (e) {}
                     await delayMs(2000 * reconnects);
@@ -3155,28 +2505,32 @@ router.get('/qr-new', async (req, res) => {
     const attemptId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     const reqNumber = (req.query.number || '').replace(/[^0-9]/g, '');
     qrAnon.set(attemptId, { qr: null, at: 0, status: 'pending', number: null, createdAt: Date.now(), conn: null, phase: 'qr_pending', scanned: false, promoting: false, reqNumber: reqNumber || null });
-    setTimeout(() => {
+    const entry = qrAnon.get(attemptId);
+    entry.expiryTimer = setTimeout(() => {
         const a = qrAnon.get(attemptId);
-        if (a && a.status === 'pending' && !a.scanned && !a.promoting && a.phase === 'qr_pending') {
-            a.status = 'expired';
-            try { if (a.conn) a.conn.end(undefined); } catch (e) {}
+        if (a === entry && a.status === 'pending' && !a.scanned && !a.promoting && a.phase === 'qr_pending') {
+            void a.expire?.('expired');
         }
     }, 5 * 60 * 1000);
+    entry.expiryTimer.unref();
     stashDeployPicks(req, reqNumber);
     try {
         await startQrPair(attemptId, reqNumber);
         res.json({ status: 'ok', id: attemptId });
     } catch (e) {
+        await entry.expire?.('error');
         qrAnon.delete(attemptId);
         res.status(500).json({ error: 'qr_start_failed' });
     }
 });
 
 router.get('/qr-img', async (req, res) => {
-    const a = qrAnon.get(req.query.id || '');
-    if (!a || !a.qr) return res.status(404).json({ error: 'no_qr' });
+    const id = req.query.id || '';
+    const qr = qrRetention.image(id);
+    if (!qr) return res.status(404).json({ error: 'no_qr' });
     try {
-        const buf = await QRCode.toBuffer(a.qr, { width: 320, margin: 2 });
+        const buf = await QRCode.toBuffer(qr, { width: 320, margin: 2 });
+        if (qrRetention.image(id) !== qr) return res.status(404).json({ error: 'no_qr' });
         res.set({
             'Content-Type': 'image/png',
             'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -3197,13 +2551,37 @@ router.get('/code-for-qr', async (req, res) => {
         if (!num) return res.status(400).json({ status: 'error', message: 'Number required' });
         const conn = activeSockets.get(num);
         if (!conn) return res.json({ status: 'no_session' });
-        if (conn.authState?.creds?.registered) return res.json({ status: 'already_connected' });
+        if (hasRegisteredAuth(conn.authState?.creds)) {
+            return res.json({ status: getConnectionStatus(num).isConnected ? 'already_connected' : 'connection_in_progress' });
+        }
+        if (conn.ws?.isClosed === true) return res.json({ status: 'no_session' });
         const raw = await conn.requestPairingCode(num, nextXmdPairCode());
         const code = raw?.match(/.{1,4}/g)?.join('-') || raw;
         return res.json({ status: 'code', code });
     } catch (e) {
         return res.json({ status: 'error', message: e.message });
     }
+});
+
+
+// TEST pair gateway (2026-12-19): mounted only when explicitly enabled on test1.
+router.post('/internal/test-pair/:action', async (req, res) => {
+    const { createTestPairBoundary } = require('./lib/test-pair-boundary');
+    const { createTestPairAdapter } = require('./lib/test-pair-adapter');
+    const dbsession = require('./lib/dbsession');
+    const mockRes = () => { const r={body:null,statusCode:200}; r.status=(c)=>{r.statusCode=c;return r;}; r.json=(b)=>{r.body=b;return r;}; r.send=(b)=>{r.body=b;return r;}; return r; };
+    if (!global.__testPairAdapter) global.__testPairAdapter = createTestPairAdapter({
+        dbsession,
+        startCode: async (number) => { const r=mockRes(); await xmdPair(number, r, 'code', { explicitRepair:true, reserveHost:true }); return r.body?.code || r.body?.pairCode || null; },
+        startQr: async (attemptId, number) => { qrAnon.set(attemptId,{qr:null,at:0,status:'pending',number:null,createdAt:Date.now(),conn:null,phase:'qr_pending',scanned:false,promoting:false,reqNumber:number||null}); await startQrPair(attemptId, number||''); },
+        readStatus: async (a) => { const q=qrAnon.get(a.generation); if(q){ if(q.status==='connected'||q.number) return 'linked'; if(q.status==='expired'||q.status==='error') return 'expired'; return 'pending'; } if(a.number && getConnectionStatus(a.number).isConnected) return 'linked'; return 'pending'; },
+        readQr: async (a) => { const qr=qrRetention.image(a.generation); if(!qr) return null; return QRCode.toBuffer(qr,{width:320,margin:2}); },
+        logout: async (number) => { await finalizeLogout(number, null, { deleteCreds:true, notifySite:false }); },
+    });
+    const adapter = global.__testPairAdapter;
+    const handle = createTestPairBoundary({ enabled: process.env.XMD_TEST_PAIR_ENABLED==='true', appName: process.env.HEROKU_APP_NAME || HOST_ID, getToken: () => process.env.SESSION_MANAGEMENT_TOKEN, adapter });
+    const out = await handle({ method:req.method, action:req.params.action, authorization:req.headers.authorization, body:req.body });
+    res.status(out.status).set(out.headers); return Buffer.isBuffer(out.body) ? res.send(out.body) : res.json(out.body);
 });
 
 // Public command catalog for the website's Commands page (Ahmed's
@@ -3225,18 +2603,7 @@ router.get('/commands', (req, res) => {
 // Admin pair data (Ahmed's order 2026-12-01): read-only list of the
 // pair-event outbox for the admin panel's Pair Data section. Owner key
 // required; never returns credentials or session material.
-router.get('/pair-events', async (req, res) => {
-    if (req.query.key !== 'xmd_owner_2024') {
-        return res.status(403).json({ status: 'error', message: 'forbidden' });
-    }
-    try {
-        const db = require('./lib/dbsession.js');
-        const rows = await db.listPairEvents(req.query.limit || 200);
-        return res.json({ status: 'success', count: rows.length, events: rows });
-    } catch (e) {
-        return res.status(500).json({ status: 'error', message: e.message });
-    }
-});
+router.get('/pair-events', (_req, res) => res.status(403).json({ error: 'forbidden' }));
 
 router.get('/qr-status', (req, res) => {
     const a = qrAnon.get(req.query.id || '');
@@ -3244,60 +2611,23 @@ router.get('/qr-status', (req, res) => {
     res.json({ status: a.status, number: a.number, already: !!a.already, phase: a.phase || 'qr_pending', scanned: !!a.scanned });
 });
 
-router.get('/status', async (req, res) => {
-    const { number } = req.query;
-    if (!number) {
-        const list = Array.from(activeSockets.keys()).map(n => {
-            const s = getConnectionStatus(n);
-            const status = sessionStatus.get(n) || { status: 'unknown' };
-            return { 
-                number: n, 
-                status: s.isConnected ? 'connected' : 'disconnected',
-                sessionStatus: status.status,
-                connectionTime: s.connectionTime, 
-                uptime: `${s.uptime} seconds`,
-                pairCode: status.pairCode || null
-            };
-        });
-        return res.json({ totalActive: activeSockets.size, connections: list });
-    }
+router.get('/status', (req, res) => {
+    if (!Object.hasOwn(req.query || {}, 'number')) return res.json({ totalActive: activeSockets.size });
+    if (!res.locals.sessionOwnerVerified) return res.status(403).json({ error: 'forbidden' });
+    const number = req.query.number.replace(/[^0-9]/g, '');
     const s = getConnectionStatus(number);
-    const status = sessionStatus.get(number.replace(/[^0-9]/g, '')) || { status: 'unknown' };
-    res.json({ 
-        number, 
-        isConnected: s.isConnected, 
-        connectionTime: s.connectionTime, 
-        uptime: `${s.uptime} seconds`,
-        sessionStatus: status.status,
-        pairCode: status.pairCode || null
-    });
+    return res.json({ isConnected: s.isConnected, sessionStatus: s.status });
 });
 
 router.get('/disconnect', async (req, res) => {
-    const { number, key } = req.query;
-    if (!number) return res.status(400).json({ error: 'Number required' });
-    
-    const isOwnerReq = OWNER_NUMBER.some(on => number.includes(on));
-    if (!isOwnerReq && key !== 'xmd_owner_2024') {
-        return res.status(403).json({ 
-            error: '🔒 This command is for the bot owner only.',
-            tip: 'Add ?key=xmd_owner_2024 to bypass'
-        });
-    }
-    
-    const n = number.replace(/[^0-9]/g, '');
-    if (!activeSockets.has(n)) return res.status(404).json({ error: 'Not found' });
+    if (!res.locals.sessionOwnerVerified) return res.status(403).json({ error: 'forbidden' });
+    const n = req.query.number.replace(/[^0-9]/g, '');
+    if (!activeSockets.has(n)) return res.status(404).json({ error: 'not_found' });
     try {
-        const socket = activeSockets.get(n);
-        await socket.ws.close();
-        socket.ev.removeAllListeners();
-        activeSockets.delete(n);
-        socketCreationTime.delete(n);
-        sessionStatus.delete(n);
-        await deleteSessionFromGitHub(n);
-        res.json({ status: 'success', message: 'Disconnected' });
-    } catch (e) {
-        res.status(500).json({ error: 'Failed to disconnect' });
+        await finalizeLogout(n, null, { deleteCreds: true, notifySite: false });
+        return res.json({ status: 'success', message: 'Disconnected' });
+    } catch {
+        return res.status(500).json({ error: 'request_failed' });
     }
 });
 
@@ -3309,20 +2639,17 @@ router.get('/disconnect', async (req, res) => {
 // on THIS host (claiming it first); /release stops the socket and
 // hands the number back to the pool.
 // ============================================
-function hostPoolKeyOk(number, key) {
-    const isOwnerReq = OWNER_NUMBER.some(on => number.includes(on));
-    return isOwnerReq || key === 'xmd_owner_2024';
-}
-
 // /disconnect's teardown minus the credential delete.
-async function teardownSocketOnly(n) {
+async function teardownSocketOnly(n, preserveCapture = false) {
+    cancelSessionReconnect(n);
     const socket = activeSockets.get(n);
     if (!socket) return false;
-    try { await socket.ws.close(); } catch (e) {}
-    try { socket.ev.removeAllListeners(); } catch (e) {}
+    stopSocketRuntime(n, socket, preserveCapture);
+    try { socket.ev.removeAllListeners(); } catch {}
     activeSockets.delete(n);
     socketCreationTime.delete(n);
     sessionStatus.delete(n);
+    try { socket.end(undefined); } catch {}
     return true;
 }
 
@@ -3363,6 +2690,8 @@ function finalizeLogout(n, sourceSocket, { deleteCreds = true, notifySite = true
             return { state: 'fenced' };
         }
         const socket = sourceSocket || current || null;
+        cancelSessionReconnect(n);
+        if (socket) stopSocketRuntime(n, socket);
         let outcome = socket ? 'logged_out' : 'local_removed';
         if (socket && !skipProtocolLogout) {
             // Register the close wait BEFORE calling logout.
@@ -3466,7 +2795,6 @@ async function recordPairEvent(conn, number) {
         pairedAt: new Date().toISOString(),
     };
     const ok = await enqueuePairEvent(payload);
-    console.log(`[PairLog] Enqueued pair event for ${number} (host ${HOST_ID})`);
     if (ok) flushPairEvents().catch(() => {});
 }
 
@@ -3488,8 +2816,8 @@ async function flushPairEvents() {
                     body: JSON.stringify(row.payload),
                     signal: AbortSignal.timeout(5000),
                 });
-                if (res.ok) { await markPairEventDelivered(row.event_id); console.log(`[PairLog] Delivered pair event ${row.event_id} (HTTP ${res.status})`); }
-                else { await bumpPairEventAttempt(row.event_id); console.log(`[PairLog] Webhook rejected pair event ${row.event_id} (HTTP ${res.status}) — will retry`); }
+                if (res.ok) await markPairEventDelivered(row.event_id);
+                else await bumpPairEventAttempt(row.event_id);
             } catch (e) {
                 await bumpPairEventAttempt(row.event_id).catch(() => {});
             }
@@ -3499,21 +2827,13 @@ async function flushPairEvents() {
 setInterval(() => { flushPairEvents().catch(() => {}); }, 60_000);
 
 router.get('/pause', async (req, res) => {
-    const { number, key } = req.query;
-    if (!number) return res.status(400).json({ error: 'Number required' });
-    if (!hostPoolKeyOk(number, key)) {
-        return res.status(403).json({
-            error: '🔒 This command is for the bot owner only.',
-            tip: 'Add ?key=xmd_owner_2024 to bypass'
-        });
-    }
-    const n = number.replace(/[^0-9]/g, '');
+    if (!res.locals.sessionOwnerVerified) return res.status(403).json({ error: 'forbidden' });
+    const n = req.query.number.replace(/[^0-9]/g, '');
     try {
+        if (!(await setSessionHostStatus(n, 'paused'))) {
+            return res.status(503).json({ error: 'Failed to persist pause' });
+        }
         const wasActive = await teardownSocketOnly(n);
-        // Persistent pause: the assignment row keeps the number but is
-        // marked 'paused', so this host's boot restore skips it after a
-        // restart — an in-memory stop alone would silently resurrect it.
-        await setSessionHostStatus(n, 'paused');
         return res.json({ status: 'success', state: wasActive ? 'paused' : 'already_paused' });
     } catch (e) {
         return res.status(500).json({ error: 'Failed to pause' });
@@ -3521,17 +2841,27 @@ router.get('/pause', async (req, res) => {
 });
 
 router.get('/resume', async (req, res) => {
-    const { number, key } = req.query;
-    if (!number) return res.status(400).json({ error: 'Number required' });
-    if (!hostPoolKeyOk(number, key)) {
-        return res.status(403).json({
-            error: '🔒 This command is for the bot owner only.',
-            tip: 'Add ?key=xmd_owner_2024 to bypass'
-        });
-    }
-    const n = number.replace(/[^0-9]/g, '');
-    if (activeSockets.has(n)) return res.json({ status: 'success', state: 'already_connected' });
+    if (!res.locals.sessionOwnerVerified) return res.status(403).json({ error: 'forbidden' });
+    const n = req.query.number.replace(/[^0-9]/g, '');
     try {
+        const socket = activeSockets.get(n);
+        const previous = sessionStatus.get(n);
+        if (socket || previous?.restoreRequired) {
+            const label = previous?.status;
+            if (isSocketConnected(socket, label)) return res.json({ status: 'success', state: 'already_connected' });
+            if (socket && (label !== 'connected' || socket.ws?.isClosed !== true)) {
+                return res.json({ status: 'success', state: 'connecting' });
+            }
+            // The locked start path can recover a closed socket without changing its assignment.
+            const result = await xmdPair(n, null, 'code', { restoreOnly: true });
+            if (result.state === 'not_owned') return res.status(409).json({ error: 'not_owned' });
+            if (result.state === 'no_stored_session') return res.status(404).json({ error: 'no_session' });
+            if (result.state === 'already_connected') return res.json({ status: 'success', state: result.state });
+            if (result.state === 'started' || result.state === 'connection_in_progress') {
+                return res.json({ status: 'success', state: 'connecting' });
+            }
+            return res.status(503).json({ error: 'temporarily_unavailable' });
+        }
         const existing = await getSessionFromGitHub(n);
         if (!existing) return res.status(404).json({ error: 'no_session' });
         // Anti-steal: a number owned by ANOTHER host is never claimed
@@ -3546,7 +2876,7 @@ router.get('/resume', async (req, res) => {
         // status back to 'running' (undoing a persistent /pause).
         await claimSessionHost(n, HOST_ID);
         const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
-        xmdPair(n, mockRes).catch((e) => xmdLog(`Resume failed for ${n}: ${e.message}`, 'error'));
+        xmdPair(n, mockRes, 'code', { restoreOnly: true }).catch((e) => xmdLog(`Resume failed for ${n}: ${e.message}`, 'error'));
         return res.json({ status: 'success', state: 'connecting' });
     } catch (e) {
         return res.status(500).json({ error: 'Failed to resume' });
@@ -3554,15 +2884,8 @@ router.get('/resume', async (req, res) => {
 });
 
 router.get('/release', async (req, res) => {
-    const { number, key } = req.query;
-    if (!number) return res.status(400).json({ error: 'Number required' });
-    if (!hostPoolKeyOk(number, key)) {
-        return res.status(403).json({
-            error: '🔒 This command is for the bot owner only.',
-            tip: 'Add ?key=xmd_owner_2024 to bypass'
-        });
-    }
-    const n = number.replace(/[^0-9]/g, '');
+    if (!res.locals.sessionOwnerVerified) return res.status(403).json({ error: 'forbidden' });
+    const n = req.query.number.replace(/[^0-9]/g, '');
     try {
         await teardownSocketOnly(n);
         await releaseSessionHost(n);
@@ -3577,15 +2900,8 @@ router.get('/release', async (req, res) => {
 // site sends its own "logged out" notification, so the webhook
 // stays silent here to avoid a confusing double message.
 router.get('/logout', async (req, res) => {
-    const { number, key } = req.query;
-    if (!number) return res.status(400).json({ error: 'Number required' });
-    if (!hostPoolKeyOk(number, key)) {
-        return res.status(403).json({
-            error: '🔒 This command is for the bot owner only.',
-            tip: 'Add ?key=xmd_owner_2024 to bypass'
-        });
-    }
-    const n = number.replace(/[^0-9]/g, '');
+    if (!res.locals.sessionOwnerVerified) return res.status(403).json({ error: 'forbidden' });
+    const n = req.query.number.replace(/[^0-9]/g, '');
     try {
         const r = await finalizeLogout(n, null, { deleteCreds: true, notifySite: false });
         return res.json({ status: 'success', state: r.state });
@@ -3594,31 +2910,87 @@ router.get('/logout', async (req, res) => {
     }
 });
 
-router.get('/active', (req, res) => {
-    // Only genuinely connected bots count as live (pairing sockets included
-    // in activeSockets used to inflate this — live bug 2026-11-25).
-    const numbers = Array.from(activeSockets.keys()).filter((n) => (sessionStatus.get(n) || {}).status === 'connected');
-    res.json({ count: numbers.length, numbers });
+router.get('/active', (_req, res) => {
+    let count = 0;
+    for (const n of activeSockets.keys()) {
+        if (sessionStatus.get(n)?.status === 'connected') count++;
+    }
+    return res.json({ count });
+});
+
+// AHMED X Ban Checker app (TEST ONLY, owner order 2026-12-16).
+// Honest check only: WhatsApp registered hai ya nahi (onWhatsApp).
+// Permanent/temporary ban ka koi official signal nahi milta — fake
+// claim nahi. Number kahin store/log nahi hota. Rate limit per IP.
+const _banCheckHits = new Map();
+router.get('/ban-checker', (req, res) => res.sendFile(path.join(__dirname, 'ban-checker.html')));
+// AHMED XMD live uptime page (TEST ONLY, owner order 2026-12-16):
+// asal live web page — seconds har lamha chalte hain, stats har 2s
+// server se fresh aate hain. Koi fake number nahi.
+router.get('/uptime', (req, res) => res.sendFile(path.join(__dirname, 'uptime.html')));
+router.get('/uptime-stats', (req, res) => {
+    try {
+        const botsLive = Array.from(activeSockets.keys()).filter((n) => (sessionStatus.get(n) || {}).status === 'connected').length;
+        res.set('Cache-Control', 'no-store');
+        res.json(require('./lib/uptime-card').gatherStats({ botsLive }));
+    } catch (e) { res.status(500).json({ error: 'stats_failed' }); }
+});
+router.get('/ban-checker-manifest.json', (req, res) => res.sendFile(path.join(__dirname, 'ban-checker-manifest.json')));
+router.get('/ban-checker-sw.js', (req, res) => res.sendFile(path.join(__dirname, 'ban-checker-sw.js')));
+router.get('/ban-check', async (req, res) => {
+    try {
+        const ip = String(req.headers['x-forwarded-for'] || req.ip || 'unknown').split(',')[0].trim();
+        const now = Date.now();
+        const hits = (_banCheckHits.get(ip) || []).filter((t) => now - t < 60000);
+        if (hits.length >= 10) return res.status(429).json({ status: 'rate_limited' });
+        hits.push(now);
+        _banCheckHits.set(ip, hits);
+        if (_banCheckHits.size > 5000) _banCheckHits.clear();
+
+        const num = String(req.query.number || '').replace(/\D/g, '');
+        if (num.length < 7 || num.length > 15) return res.status(400).json({ status: 'invalid_number' });
+
+        // Koi connected bot socket chahiye onWhatsApp ke liye.
+        let sock = null;
+        for (const [n, s] of activeSockets.entries()) {
+            if ((sessionStatus.get(n) || {}).status === 'connected' && s && typeof s.onWhatsApp === 'function') { sock = s; break; }
+        }
+        if (!sock) return res.json({ status: 'engine_offline' });
+
+        const withTimeout = (p, ms) => Promise.race([
+            Promise.resolve(p).catch(() => null),
+            new Promise((r) => setTimeout(() => r(null), ms)),
+        ]);
+        const result = await withTimeout(sock.onWhatsApp(num), 15000);
+        const hit = Array.isArray(result) ? result[0] : result;
+        if (!hit || typeof hit.exists !== 'boolean') return res.json({ status: 'check_failed' });
+        if (!hit.exists) return res.json({ status: 'not_on_whatsapp' });
+
+        const jid = hit.jid || `${num}@s.whatsapp.net`;
+        const [dp, st] = await Promise.all([
+            withTimeout(sock.profilePictureUrl(jid, 'image'), 6000),
+            withTimeout(sock.fetchStatus(jid), 6000),
+        ]);
+        const about = st && st.status ? String(st.status).slice(0, 80) : null;
+        return res.json({ status: 'active', profilePicture: !!dp, about });
+    } catch (e) {
+        return res.json({ status: 'check_failed' });
+    }
 });
 
 router.get('/ram', (req, res) => {
     const m = process.memoryUsage();
-    // RAM round 2 evidence (2026-12-05): anti-delete/edit capture
-    // store counters — stored/skipped/dropped for the gated legacy
-    // store, plus the live facade _msgCache sizes.
     let antiCapture = null;
     try {
-        let entries = 0, stored = 0, skipped = 0, dropped = 0, facadeCached = 0;
-        for (const st of _msgStoresByNumber.values()) {
-            entries += st.entryCount();
-            stored += st.stats.stored; skipped += st.stats.skipped; dropped += st.stats.dropped;
+        let entries = 0, stored = 0, skipped = 0, dropped = 0;
+        for (const socket of activeSockets.values()) {
+            const st = captureStoreForSocket(socket);
+            entries += st.messages.size;
+            stored += st.stats.stored;
+            skipped += st.stats.skipped;
+            dropped += st.stats.dropped;
         }
-        const adapter = require('./lib/xmd-adapter');
-        for (const n of activeSockets.keys()) {
-            const f = adapter.getFacade(n);
-            if (f && f._msgCache) facadeCached += f._msgCache.size;
-        }
-        antiCapture = { entries, stored, skipped, dropped, facadeCached };
+        antiCapture = { entries, stored, skipped, dropped, facadeCached: entries };
     } catch (e) {}
     res.json({
         status: 'success',
@@ -3626,7 +2998,7 @@ router.get('/ram', (req, res) => {
         heapUsedMb: Math.round(m.heapUsed / 1048576),
         heapTotalMb: Math.round(m.heapTotal / 1048576),
         activeSessions: activeSockets.size,
-        boundedCaches: _boundedCaches.length,
+        boundedCaches: _boundedCaches.size,
         antiCapture
     });
 });
@@ -3637,41 +3009,10 @@ router.get('/ping', (req, res) => res.json({
     activeSessions: activeSockets.size
 }));
 
-router.get('/users', async (req, res) => {
-    try {
-        const allUsers = Array.from(activeSockets.keys());
-        const userDetails = [];
-
-        for (const user of allUsers) {
-            const socket = activeSockets.get(user);
-            const userJid = jidNormalizedUser(socket.user.id);
-            const status = sessionStatus.get(user) || { status: 'unknown' };
-            userDetails.push({
-                number: user,
-                jid: userJid,
-                isAdmin: false,
-                status: status.status,
-                pairCode: status.pairCode || null
-            });
-        }
-
-        return res.json({
-            status: 'success',
-            data: {
-                totalUsers: allUsers.length,
-                users: userDetails,
-                timestamp: new Date().toISOString()
-            }
-        });
-    } catch (error) {
-        xmdLog(`Users error: ${error.message}`, 'error');
-        return res.status(500).json({
-            status: 'error',
-            message: 'Failed to get users',
-            error: error.message
-        });
-    }
-});
+router.get('/users', (_req, res) => res.json({
+    status: 'success',
+    data: { totalUsers: activeSockets.size },
+}));
 // ============================================
 // 🚀 FORCE CODE - COMPLETELY FIXED WITH SESSION SAVE
 // ============================================
@@ -3757,7 +3098,7 @@ router.get('/force-code', async (req, res) => {
         // ============================================
 
         const pairMode = await resolvePairMode(sanitizedNumber);
-        const conn = makeWASocket({
+        const conn = makeLightSocket({
             auth: {
                 creds: state.creds,
                 // RAM round 2 (2026-12-05): ONE bounded cache layer —
@@ -3768,13 +3109,13 @@ router.get('/force-code', async (req, res) => {
                 keys: dbBackedKeys ? signalStore : makeBoundedKeyStore(signalStore, 3000),
             },
             printQRInTerminal: false,
-            logger: pino({ level: 'silent' }),
+            logger: makeSocketLogger(),
             emitOwnEvents: false,
             fireInitQueries: true,
             markOnlineOnConnect: true,
             browser: (state.creds && (state.creds.registered || (state.creds.me && state.creds.account))) ? ['Mac OS', 'Android', '13'] : ['Mac OS', 'Safari', '10.15.7'], // Android shift restored 2026-12-03 (see xmdPair note)
             ...(pairMode === 'android' ? { companionMode: 'android' } : {}),
-            ...lightSocketOptions(),
+            
         });
         if (pairMode === 'android') persistPairMode(sanitizedNumber, pairMode);
         wrapSocketI18n(conn, sanitizedNumber);
@@ -3818,7 +3159,7 @@ router.get('/force-code', async (req, res) => {
             }
         });
 
-        await delay(2000);
+        await waitPairReady(conn);
 
         // ============================================
         // STEP 5: GET PAIRING CODE
@@ -3846,6 +3187,10 @@ router.get('/force-code', async (req, res) => {
                 
             } catch (error) {
                 xmdLog(`❌ Attempt ${attempts} failed: ${error.message}`, 'error');
+                // Baileys 7.2.0 throws the server's real refusal (7.0.1
+                // swallowed it): a rate-overlimit refusal only gets
+                // longer if we keep hammering — stop and surface it.
+                if (/overlimit/i.test(error.message || '')) break;
                 if (attempts < maxAttempts) {
                     await delay(3000);
                 }
@@ -4008,11 +3353,9 @@ router.get('/check-session', async (req, res) => {
         }
 
         const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        const status = sessionStatus.get(sanitizedNumber) || { status: 'unknown' };
-        // isActive means a genuinely LIVE bot — never mere socket presence
-        // (a pairing socket sits in activeSockets from the first second and
-        // faked "connected" on the pair page, live bug 2026-11-25).
-        const isActive = activeSockets.has(sanitizedNumber) && status.status === 'connected';
+        const status = sessionStatus.get(sanitizedNumber) || {};
+        const connection = getConnectionStatus(sanitizedNumber);
+        const isActive = connection.isConnected;
 
         let hasGitHubSession = false;
         try {
@@ -4028,7 +3371,7 @@ router.get('/check-session', async (req, res) => {
             data: {
                 number: sanitizedNumber,
                 isActive,
-                sessionStatus: status.status,
+                sessionStatus: connection.status,
                 pairCode: status.pairCode || null,
                 hasGitHubSession,
                 hasLocalSession,
@@ -4055,11 +3398,9 @@ router.get('/pair-status', async (req, res) => {
         }
 
         const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        const status = sessionStatus.get(sanitizedNumber) || { status: 'new_user' };
-        // isActive means a genuinely LIVE bot — never mere socket presence
-        // (a pairing socket sits in activeSockets from the first second and
-        // faked "connected" on the pair page, live bug 2026-11-25).
-        const isActive = activeSockets.has(sanitizedNumber) && status.status === 'connected';
+        const status = sessionStatus.get(sanitizedNumber) || {};
+        const connection = getConnectionStatus(sanitizedNumber, 'new_user');
+        const isActive = connection.isConnected;
 
         let hasGitHubSession = false;
         try {
@@ -4074,11 +3415,13 @@ router.get('/pair-status', async (req, res) => {
             status: 'success',
             data: {
                 number: sanitizedNumber,
-                status: status.status,
-                sessionStatus: status.status,
+                status: connection.status,
+                sessionStatus: connection.status,
                 isActive,
                 hasGitHubSession,
                 hasLocalSession,
+                lastActive: status.lastActive || null,
+                everOpened: !!status.everOpened,
                 pairCode: status.pairCode || null,
                 canPair: !isActive,
                 canForce: !isActive,
@@ -5117,70 +4460,78 @@ router.get('/react', async (req, res) => {
 // 🚀 AUTO RECONNECT FROM GITHUB
 // ============================================
 
-async function autoReconnectFromGitHub() {
+async function restoreHostSessions(attempt = 0) {
+    if (sessionShuttingDown) return;
     try {
-        xmdLog('Attempting auto-reconnect from database...', 'info');
+        const primary = process.env.PRIMARY_HOST === '1';
+        // Keep the existing store selection and public DB interface.
+        // An empty legacy result can also mean an unavailable store.
         const numbers = await getAllSessionsFromGitHub();
-        if (!numbers.length) { xmdLog('No sessions in database', 'info'); return; }
-        for (const number of numbers) {
-            // Host pool: restore only numbers THIS host owns — two hosts
-            // restoring the same number would fight over one session.
-            // Unassigned numbers are adopted by the primary host alone
-            // (atomically reserved first, then restored); other hosts
-            // skip them. Numbers the site paused stay down across
-            // restarts: their row says so.
-            const hostRow = await getSessionHostRow(number);
-            if (hostRow && hostRow.host_id !== HOST_ID) {
-                xmdLog(`Skipping ${number} — owned by host ${hostRow.host_id}`, 'info');
-                continue;
-            }
-            if (!hostRow) {
-                if (process.env.PRIMARY_HOST === '1') {
-                    const claimed = await claimSessionHostIfFree(number, HOST_ID);
-                    if (!claimed) {
-                        xmdLog(`Skipping ${number} — another host reserved it during boot`, 'info');
-                        continue;
-                    }
-                } else {
-                    xmdLog(`Skipping ${number} — unassigned and this is not the primary host`, 'info');
-                    continue;
-                }
-            } else if (hostRow.status === 'paused') {
-                xmdLog(`Skipping ${number} — paused (persistent, via /pause)`, 'info');
-                continue;
-            }
-            if (!activeSockets.has(number)) {
-                xmdLog(`🔄 Auto-reconnecting ${number}...`, 'info');
-                const mockRes = { headersSent: false, send: () => {}, json: () => {}, status: () => mockRes, setHeader: () => {} };
-                await xmdPair(number, mockRes);
-                await delay(2000);
-            }
+        if (!numbers.length) {
+            if (attempt < 3) queueHostRestore(attempt + 1);
+            return;
         }
-        xmdLog('Auto-reconnect completed', 'success');
-    } catch (e) {
-        xmdLog(`autoReconnectFromGitHub error: ${e.message}`, 'error');
+        const limit = Math.max(1, Math.min(4, Number.parseInt(process.env.XMD_BOOT_CONCURRENCY, 10) || 2));
+        let enrolled = 0;
+        await runBounded(numbers, limit, async (number) => {
+            if (sessionShuttingDown || activeSockets.has(number)) return;
+            try {
+                const row = await getSessionHostRow(number);
+                if (row && !mayRestore(row, HOST_ID)) return;
+                if (!row) {
+                    // Claim only if the existing store confirms a free
+                    // slot; never adopt another host's known assignment.
+                    if (!primary || !(await claimSessionHostIfFree(number, HOST_ID))) return;
+                    if (!mayRestore(await getSessionHostRow(number), HOST_ID)) return;
+                }
+                enrolled++;
+                const result = await xmdPair(number, null, 'code', { restoreOnly: true });
+                if (result.state === 'retryable') queueSessionReconnect(number);
+            } catch {
+                if (attempt < 3) queueHostRestore(attempt + 1);
+            }
+        });
+        xmdLog(`Host restore pass processed ${enrolled} enrolled sessions`, 'info');
+    } catch {
+        xmdLog('Host restore storage unavailable; retrying', 'warning');
+        if (attempt < 3) queueHostRestore(attempt + 1);
     }
 }
 
-setTimeout(async () => { try { await require('./lib/restore-import').maybeRestore(); } catch (_) {} autoReconnectFromGitHub(); }, 3000);
+let hostRestoreTimer = null;
+function queueHostRestore(attempt) {
+    if (sessionShuttingDown || hostRestoreTimer) return;
+    const wait = Math.min(60000, 3000 * (2 ** Math.min(attempt, 6))) + Math.floor(Math.random() * 1000);
+    hostRestoreTimer = setTimeout(() => {
+        hostRestoreTimer = null;
+        void restoreHostSessions(attempt);
+    }, wait);
+    hostRestoreTimer.unref();
+}
+queueHostRestore(0);
 
-// ============================================
-// 🧹 CLEANUP
-// ============================================
-
-process.on('exit', () => {
-    activeSockets.forEach((socket, number) => {
-        try { socket.ws.close(); } catch (_) {}
-        activeSockets.delete(number);
-        socketCreationTime.delete(number);
-        sessionStatus.delete(number);
-    });
-    const sessionDir = path.join(__dirname, 'session');
-    if (fs.existsSync(sessionDir)) fs.emptyDirSync(sessionDir);
-});
-
-process.on('uncaughtException', (err) => {
-    xmdLog(`Uncaught exception: ${err.message}`, 'error');
+async function drainSessionRuntime(exitCode) {
+    if (sessionShuttingDown) return;
+    sessionShuttingDown = true;
+    clearTimeout(hostRestoreTimer);
+    clearInterval(memoryGuard);
+    for (const n of reconnectTimers.keys()) cancelSessionReconnect(n);
+    const cutoff = setTimeout(() => process.exit(exitCode), 20_000);
+    try {
+        const shim = require('./lib/xmd-shim');
+        const scheduled = shim.stopAllScheduleRunners?.();
+        await Promise.allSettled([scheduled]);
+        await Promise.allSettled([...activeSockets.keys()].map(teardownSocketOnly));
+    } finally {
+        clearTimeout(cutoff);
+        process.exit(exitCode);
+    }
+}
+process.once('SIGTERM', () => { void drainSessionRuntime(0); });
+process.once('SIGINT', () => { void drainSessionRuntime(0); });
+process.once('uncaughtException', () => {
+    xmdLog('Uncaught process error; draining before restart', 'error');
+    void drainSessionRuntime(1);
 });
 
 // ============================================

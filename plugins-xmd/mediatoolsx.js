@@ -105,6 +105,57 @@ function mediaTarget(ctx, msg) {
   return null
 }
 
+// Legal watch providers for .movie (owner order 2026-12-15): TMDB
+// watch/providers only — legal platforms, never download sources.
+// Pakistan first; US fallback is labelled so it is not misleading.
+function providerNames(list, cap = 6) {
+  const seen = new Map()
+  const names = []
+  const sorted = [...(Array.isArray(list) ? list : [])].sort(
+    (a, b) => (a?.display_priority ?? 999) - (b?.display_priority ?? 999)
+  )
+  for (const p of sorted) {
+    const name = String(p?.provider_name || '').trim()
+    if (!name) continue
+    const at = seen.get(name.toLowerCase())
+    if (at !== undefined) {
+      // keep the properly-cased spelling of a duplicate
+      if (names[at] === names[at].toLowerCase() && name !== name.toLowerCase()) names[at] = name
+      continue
+    }
+    if (names.length >= cap) break
+    seen.set(name.toLowerCase(), names.length)
+    names.push(name)
+  }
+  return names
+}
+function watchProviderLines(results) {
+  const groups = [
+    ['flatrate', '📺 *Stream:*'],
+    ['free', '🆓 *Free:*'],
+    ['ads', '🆓 *Free (ads):*'],
+    ['rent', '🎟️ *Rent:*'],
+    ['buy', '🛒 *Buy:*'],
+  ]
+  for (const region of ['PK', 'US']) {
+    const r = results?.[region]
+    if (!r) continue
+    const lines = []
+    for (const [key, label] of groups) {
+      const names = providerNames(r[key])
+      if (names.length) lines.push(`${label} ${names.join(', ')}`)
+    }
+    if (!lines.length) continue
+    const head =
+      region === 'PK'
+        ? '🇵🇰 *Where to Watch (Pakistan):*'
+        : '🌍 *Where to Watch (US — not listed for Pakistan):*'
+    if (r.link) lines.push(`🔗 *Watch:* ${r.link}`)
+    return [head, ...lines]
+  }
+  return ['📺 *Where to Watch:* No legal streaming provider found yet']
+}
+
 const commands = [
   {
     pattern: 'emix',
@@ -310,7 +361,7 @@ const commands = [
     pattern: 'movie',
     aliases: ['mp4moviez', 'film', 'moviez', 'mp4m', 'searchmovie', 'movies'],
     fromMe: false,
-    desc: 'movie details from TMDB',
+    desc: 'movie details + legal where to watch (TMDB)',
     usage: '.movie <movie name>',
     type: 'search',
     handler: async (sock, msg, args, ctx) => {
@@ -347,6 +398,22 @@ const commands = [
           `👥 *Actors:* ${actors || '—'}`,
         ]
         if (trailer) lines.push(`▶️ *Trailer:* https://youtu.be/${trailer.key}`)
+        // Legal providers (owner order 2026-12-15): separate bounded
+        // fetch — if it fails, the movie card still sends as before.
+        let watchLines
+        try {
+          const pRes = await fetch(
+            `https://api.themoviedb.org/3/movie/${hit.id}/watch/providers?api_key=${key}`,
+            { signal: AbortSignal.timeout(15000) }
+          )
+          if (!pRes.ok) throw new Error(`providers HTTP ${pRes.status}`)
+          const pData = await pRes.json().catch(() => null)
+          watchLines = watchProviderLines(pData?.results)
+        } catch (e) {
+          console.error('[MOVIE-PROVIDERS]', String(e?.message || e))
+          watchLines = ['📺 *Where to Watch:* Not available right now']
+        }
+        lines.push('', ...watchLines)
         lines.push('', `📖 *Plot:* ${String(d.overview || '—').slice(0, 600)}`)
         const text = box('𝐌𝐎𝐕𝐈𝐄', lines)
         if (d.poster_path) {
@@ -487,4 +554,4 @@ const commands = [
   },
 ]
 
-module.exports = { commands }
+module.exports = { commands, watchProviderLines }

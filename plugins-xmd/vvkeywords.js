@@ -3,7 +3,7 @@
 /*
  * AHMED XMD — .addkeyword / .removekeyword / .vvkeywords
  * (owner order 2026-12-05: the keyword system rebuilt on OUR
- * engine — Arslan's version in plugins/view-once.js kept its words
+ * engine — the older hook in plugins/view-once.js kept its words
  * in a RAM array that died on every restart, and its opener
  * downloaded from the quoted copy and leaked raw errors like
  * "Unsupported media type!" into the chat.)

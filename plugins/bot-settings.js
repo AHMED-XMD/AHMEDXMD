@@ -23,6 +23,25 @@ function xmdBox(title, lines) {
     return `${XMD_BANNER}\n┌──── *${t}* ────┐\n${lines.join('\n')}\n└──────────────┘\n${XMD_FOOTER}`;
 }
 const OWNER_ONLY = '🔒 This command is for the bot owner only.';
+const SETTINGS_UNAVAILABLE = 'Settings are temporarily unavailable. Please try again.';
+async function privateSetting({ isOwner, reply, args, botNumber }, key, title, icon, command) {
+    if (!isOwner) return reply(OWNER_ONLY);
+    if (!botNumber) return reply(SETTINGS_UNAVAILABLE);
+    const facade = getFacade(botNumber);
+    if ((await facade.load()) !== true) return reply(SETTINGS_UNAVAILABLE);
+    const status = args?.[0]?.toLowerCase();
+    if (status !== 'on' && status !== 'off') {
+        return reply(xmdBox(title, [
+            `│ ◦ ${icon} *Status:* ${facade.settings[key] === true ? 'ON' : 'OFF'}`,
+            '│',
+            `│ ◦ *Use:* .${command} on / .${command} off`
+        ]));
+    }
+    if (!(await facade.setPrivateAutomation(key, status === 'on'))) {
+        return reply(SETTINGS_UNAVAILABLE);
+    }
+    return reply(xmdBox(title, [`│ ◦ ${icon} *Status:* ${status === 'on' ? 'ON' : 'OFF'}`]));
+}
 // ============================================
 
 // ============================================
@@ -40,19 +59,17 @@ xmd({
     category: "settings",
     react: "📌",
     filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply("*Access Denied!*");
-
-    if (!args[0]) {
-        return reply(`📌 Current mode: *${config.MODE || 'public'}*\n\nUsage: .mode private/public/groups/inbox`);
-    }
-
-    const mode = args[0].toLowerCase();
-    if (["private", "public", "groups", "inbox"].includes(mode)) {
-        config.MODE = mode;
-        return reply(`✅ Bot mode set to *${mode.toUpperCase()}*`);
-    }
-    return reply("❌ Invalid mode. Use: private, public, groups, inbox");
+}, async (_sock, _mek, _m, { args, isOwner, reply, botNumber }) => {
+    if (!isOwner) return reply(OWNER_ONLY);
+    if (!botNumber) return reply(SETTINGS_UNAVAILABLE);
+    const facade = getFacade(botNumber);
+    if ((await facade.load()) !== true) return reply(SETTINGS_UNAVAILABLE);
+    const value = args?.[0]?.toLowerCase();
+    const usage = 'Usage: .mode private/public/groups/inbox';
+    if (!value) return reply(`📌 Current mode: *${facade.settings.mode === 'self' ? 'private' : facade.settings.mode}*\n\n${usage}`);
+    if (!['private', 'self', 'public', 'groups', 'inbox'].includes(value)) return reply('❌ Invalid mode. ' + usage);
+    if (!(await facade.setCommandMode(value === 'private' ? 'self' : value))) return reply(SETTINGS_UNAVAILABLE);
+    return reply(`✅ Bot mode set to *${(value === 'self' ? 'private' : value).toUpperCase()}*`);
 });
 
 // ============================================
@@ -117,7 +134,7 @@ xmd({
 // ============================================
 // 👁️ AUTO SEEN — REMOVED (owner order 2026-12-05, Batch 8):
 // .autoseen deleted; auto status view lives in our own system
-// (.autostatus, per-number facade setting autoStatusView).
+// (.autostatus, per-number facade setting autoStatusViewOptIn).
 // ============================================
 
 // ============================================
@@ -170,23 +187,7 @@ xmd({
     category: "settings",
     react: "📖",
     filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply(OWNER_ONLY);
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) {
-        return reply(xmdBox('AUTO READ', [
-            `│ ◦ 📖 *Status:* ${config.READ_MESSAGE === 'true' ? 'ON' : 'OFF'}`,
-            '│',
-            '│ ◦ *Use:* .read on / .read off'
-        ]));
-    }
-
-    config.READ_MESSAGE = status === "on" ? "true" : "false";
-    return reply(xmdBox('AUTO READ', [
-        `│ ◦ 📖 *Status:* ${status === "on" ? 'ON' : 'OFF'}`
-    ]));
-});
+}, async (_sock, _mek, _m, ctx) => privateSetting(ctx, 'autoReadMessages', 'AUTO READ', '📖', 'read'));
 // ============================================
 // HEART REACT
 // ============================================
@@ -225,23 +226,7 @@ xmd({
     category: "settings",
     react: "📢",
     filename: __filename
-}, async (xmd, mek, m, { args, isOwner, reply }) => {
-    if (!isOwner) return reply(OWNER_ONLY);
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) {
-        return reply(xmdBox('STATUS REPLY', [
-            `│ ◦ 📢 *Status:* ${config.AUTO_STATUS_REPLY === 'true' ? 'ON' : 'OFF'}`,
-            '│',
-            '│ ◦ *Use:* .statusreply on / .statusreply off'
-        ]));
-    }
-
-    config.AUTO_STATUS_REPLY = status === "on" ? "true" : "false";
-    return reply(xmdBox('STATUS REPLY', [
-        `│ ◦ 📢 *Status:* ${status === "on" ? 'ON' : 'OFF'}`
-    ]));
-});
+}, async (_sock, _mek, _m, ctx) => privateSetting(ctx, 'autoStatusReply', 'STATUS REPLY', '📢', 'statusreply'));
 
 // ============================================
 // 🤖 ANTI BOT (Group)
@@ -307,22 +292,27 @@ xmd({
     category: "settings",
     react: "📋",
     filename: __filename
-}, async (xmd, mek, m, { isOwner, reply }) => {
+}, async (xmd, mek, m, { isOwner, reply, botNumber }) => {
     if (!isOwner) return reply("*Access Denied!*");
+    if (!botNumber) return reply(SETTINGS_UNAVAILABLE);
+    const facade = getFacade(botNumber);
+    if ((await facade.load()) !== true) return reply(SETTINGS_UNAVAILABLE);
 
+    const s = facade.settings;
+    const onOff = value => value === true ? "ON" : "OFF";
     const list = `┌─── ❖ *𝐒𝐄𝐓𝐓𝐈𝐍𝐆𝐒* ❖ ───┐
-│ 🔧 *Prefix:* ${config.PREFIX || '.'}
-│ 📌 *Mode:* ${config.MODE || 'public'}
-│ ⌨️ *Auto Typing:* ${config.AUTO_TYPING || 'off'}
-│ 🟢 *Always Online:* ${config.ALWAYS_ONLINE || 'off'}
-│ 🎙️ *Auto Recording:* ${config.AUTO_RECORDING || 'off'}
-│ 👁️ *Auto Seen:* ${config.AUTO_STATUS_SEEN || 'off'}
-│ ❤️ *Status React:* ${config.AUTO_STATUS_REACT || 'off'}
-│ 📖 *Auto Read:* ${config.READ_MESSAGE || 'off'}
+│ 🔧 *Prefix:* ${s.prefix === '' ? '(none)' : s.prefix}
+│ 📌 *Mode:* ${s.mode}
+│ ⌨️ *Auto Typing:* ${onOff(s.autoTyping)}
+│ 🟢 *Always Online:* ${onOff(s.alwaysOnline)}
+│ 🎙️ *Auto Recording:* ${onOff(s.autoRecording)}
+│ 👁️ *Auto Seen:* ${facade.settings.autoStatusViewOptIn === true ? 'ON' : 'OFF'}
+│ ❤️ *Status React:* ${onOff(s.autoStatusReact)}
+│ 📖 *Auto Read:* ${facade.settings.autoReadMessages === true ? 'ON' : 'OFF'}
 │ 🚫 *Anti Bad Word:* ${config.ANTI_BAD_WORD || 'off'}
-│ ❤️ *Auto React:* ${config.AUTO_REACT || 'off'}
+│ ❤️ *Auto React:* ${onOff(s.autoReact)}
 │ *Heart React:* ${config.HEART_REACT || 'off'}
-│ 📢 *Status Reply:* ${config.AUTO_STATUS_REPLY || 'off'}
+│ 📢 *Status Reply:* ${facade.settings.autoStatusReply === true ? 'ON' : 'OFF'}
 │ 🚫 *Anti Link:* ${config.ANTI_LINK || 'off'}
 │ 🤖 *Anti Bot:* ${antibotAction || 'off'}
 └━━━━━━━━━━━━━━━━━━━━━━━━┘

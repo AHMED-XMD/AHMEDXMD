@@ -89,10 +89,10 @@ index 6553f97..f952c86 100644
          });
          this.inflightLIDLookups = new Map();
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
-index 0676915..a706452 100644
+index 73b1d68..f0a46f3 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
 +++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-recv.js
-@@ -1998,7 +1998,12 @@ export const makeMessagesRecvSocket = (config) => {
+@@ -2241,7 +2241,12 @@ export const makeMessagesRecvSocket = (config) => {
                          // downstream message handling. The server already moved
                          // on; missing an ack on a closed socket is benign.
                          if (!retrySent && ws.isOpen) {
@@ -107,10 +107,10 @@ index 0676915..a706452 100644
                      }
                  }
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
-index 7474e93..a659592 100644
+index b382ec4..aada900 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
 +++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
-@@ -1653,6 +1653,9 @@ export const makeMessagesSocket = (config, pendingMessageAcks = new Map(), newsl
+@@ -1729,6 +1729,9 @@ export const makeMessagesSocket = (config, pendingMessageAcks = new Map(), newsl
          else if (message.groupInviteMessage) {
              return 'url';
          }

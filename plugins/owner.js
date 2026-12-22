@@ -20,7 +20,7 @@ const { runtime, sleep } = require('../lib/functions');
 // ============================================
 const DEV_INFO = {
     name: "AHMED X",
-    number: "923714628395",
+    number: "923216479192",
     channel: "https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W",
     group: "https://whatsapp.com/channel/0029VbBm71D2975HgGcaZ53W",
     github: "https://github.com/AHMED-XMD",

@@ -639,7 +639,6 @@ module.exports = {
       ['yeet', 'yeet', (s, t) => `@${digits(s)} yeeted @${digits(t)}`],
       ['tableflip', 'tableflip', (s, t) => `@${digits(s)} flipped a table at @${digits(t)}`],
       ['cry', 'cry', (s, t) => `@${digits(s)} started crying because of @${digits(t)}`],
-      ['angry', 'angry', (s, t) => `@${digits(s)} is angry at @${digits(t)}`],
       ['bored', 'bored', (s, t) => `@${digits(s)} is bored of @${digits(t)}`],
       ['sleep', 'sleep', (s, t) => `@${digits(s)} fell asleep because of @${digits(t)}`],
       ['shrug', 'shrug', (s, t) => `@${digits(s)} shrugged at @${digits(t)}`],

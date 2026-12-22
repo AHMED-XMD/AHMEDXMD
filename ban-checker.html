@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0B">
+<title>AHMED X — Ban Checker</title>
+<link rel="manifest" href="ban-checker-manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23C6FF3E'/%3E%3Ctext x='50' y='70' font-size='58' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%230A0A0B'%3EX%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{--bg:#0A0A0B;--card:#141416;--card2:#1B1B1E;--lime:#C6FF3E;--text:#F5F5F2;--muted:#9A9AA3;--border:#26262B;--red:#FF5C5C;--amber:#FFB340;--green:#3DDC84}
+  body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px}
+  .phone{width:100%;max-width:400px;background:linear-gradient(180deg,#101012,#0A0A0B);border:1px solid var(--border);border-radius:36px;padding:26px 22px 30px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .logo{width:46px;height:46px;border-radius:14px;background:var(--lime);display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-weight:700;font-size:22px;color:#0A0A0B}
+  .brand h1{font-family:'Space Grotesk';font-size:21px;letter-spacing:.02em}
+  .brand h1 span{color:var(--lime)}
+  .brand p{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .hero{margin:22px 0 18px}
+  .hero h2{font-family:'Space Grotesk';font-size:27px;line-height:1.18}
+  .hero h2 em{font-style:normal;color:var(--lime)}
+  .hero p{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:8px}
+  label{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .input-row{display:flex;gap:10px;margin-top:9px}
+  .cc{width:86px;background:var(--card2);border:1px solid var(--border);border-radius:16px;color:var(--text);font-size:16px;font-weight:600;text-align:center;padding:15px 6px;outline:none}
+  .num{flex:1;background:var(--card2);border:1px solid var(--border);border-radius:16px;color:var(--text);font-size:17px;font-weight:600;letter-spacing:.04em;padding:15px 16px;outline:none;min-width:0}
+  .num:focus,.cc:focus{border-color:var(--lime)}
+  .num::placeholder{color:#55555E;font-weight:500}
+  .check{width:100%;margin-top:14px;background:var(--lime);color:#0A0A0B;border:none;border-radius:16px;padding:17px;font-size:16px;font-weight:700;font-family:'Space Grotesk';cursor:pointer;letter-spacing:.02em}
+  .check:active{transform:scale(.985)}
+  .check:disabled{opacity:.55}
+  .install{width:100%;margin-top:10px;background:transparent;color:var(--lime);border:1px solid var(--border);border-radius:16px;padding:13px;font-size:14px;font-weight:700;font-family:'Space Grotesk';cursor:pointer;display:none}
+  .result{margin-top:20px;border-radius:20px;padding:20px;display:none;border:1px solid var(--border);background:var(--card)}
+  .result.show{display:block;animation:pop .35s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .result .icon{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;margin-bottom:12px}
+  .result h3{font-family:'Space Grotesk';font-size:19px;margin-bottom:6px}
+  .result p{color:var(--muted);font-size:13.5px;line-height:1.6}
+  .result .meta{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:grid;gap:8px;font-size:13px}
+  .result .meta div{display:flex;justify-content:space-between;gap:12px}
+  .result .meta span{color:var(--muted)}
+  .result .meta b{text-align:right;word-break:break-word}
+  .r-green .icon{background:rgba(61,220,132,.14);color:var(--green)}
+  .r-red .icon{background:rgba(255,92,92,.14);color:var(--red)}
+  .r-amber .icon{background:rgba(255,179,64,.14);color:var(--amber)}
+  .spinner{width:20px;height:20px;border:3px solid rgba(10,10,11,.25);border-top-color:#0A0A0B;border-radius:50%;display:inline-block;vertical-align:-4px;margin-right:8px;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .note{margin-top:22px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:15px 16px;font-size:12.5px;color:var(--muted);line-height:1.65}
+  .note b{color:var(--text)}
+  .footer{margin-top:24px;text-align:center;color:#55555E;font-size:12px;letter-spacing:.06em}
+  .footer b{color:var(--lime);font-family:'Space Grotesk'}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="brand">
+    <div class="logo">X</div>
+    <div>
+      <h1>AHMED <span>X</span></h1>
+      <p>Ban Checker</p>
+    </div>
+  </div>
+
+  <div class="hero">
+    <h2>Number check karo,<br><em>sach wala status</em> pao.</h2>
+    <p>WhatsApp number dalo, hum bataenge number WhatsApp par registered hai ya nahi.</p>
+  </div>
+
+  <label>WhatsApp Number</label>
+  <div class="input-row">
+    <input class="cc" id="cc" value="+92" maxlength="5" inputmode="tel">
+    <input class="num" id="num" type="tel" inputmode="tel" placeholder="3XX XXXXXXX" maxlength="15">
+  </div>
+  <button class="check" id="checkBtn">Check Number</button>
+  <button class="install" id="installBtn">📲 App Install Karo</button>
+
+  <div class="result" id="result"></div>
+
+  <div class="note">
+    <b>Sach wali baat:</b> WhatsApp ban permanent hai ya temporary, is ka koi official signal bahir nahi milta. Is liye app jhoota ban claim nahi karegi — sirf wahi batayegi jo asal mein check ho sakta hai: number registered hai ya nahi. Agar number banned ho to WhatsApp khud app mein bata deta hai.
+  </div>
+
+  <div class="footer">POWERED BY <b>AHMED X</b></div>
+</div>
+
+<script>
+// Same-origin when served by the test bot; standalone file falls back to it.
+const API_BASE = location.protocol.startsWith('http') && location.hostname.includes('herokuapp')
+  ? '' : 'https://ahmedxmd-test1-f97050d095aa.herokuapp.com';
+
+const $ = id => document.getElementById(id);
+
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function show(cls, icon, title, body, meta){
+  const el = $('result');
+  el.className = 'result show ' + cls;
+  el.innerHTML = '<div class="icon">' + icon + '</div><h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' +
+    (meta && meta.length ? '<div class="meta">' + meta.map(m =>
+      '<div><span>' + esc(m[0]) + '</span><b>' + esc(m[1]) + '</b></div>').join('') + '</div>' : '');
+}
+
+async function doCheck(){
+  const cc = $('cc').value.replace(/\D/g,'');
+  let n = $('num').value.replace(/\D/g,'').replace(/^0+/,'');
+  const full = cc + n;
+  if (full.length < 7 || full.length > 15) {
+    show('r-amber','?','Number Theek Se Dalo','Country code ke saath pura number dalo, maslan +92 3XX XXXXXXX.',[]);
+    return;
+  }
+  const btn = $('checkBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Check ho raha hai…';
+  $('result').className = 'result';
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 30000);
+    const r = await fetch(API_BASE + '/ban-check?number=' + encodeURIComponent(full), { signal: ctrl.signal });
+    clearTimeout(t);
+    const d = await r.json().catch(() => ({}));
+    const shown = '+' + full;
+    if (d.status === 'active') {
+      const meta = [['Number', shown], ['WhatsApp Account','Active']];
+      if (d.profilePicture) meta.push(['Profile Picture','Yes']);
+      if (d.about) meta.push(['About', d.about]);
+      show('r-green','✓','Number Registered Hai',
+        'Ye number WhatsApp par active hai, ban ka koi signal nahi.', meta);
+    } else if (d.status === 'not_on_whatsapp') {
+      show('r-red','✕','Number WhatsApp Par Nahi',
+        'Ye number WhatsApp par registered nahi mila. Ho sakta hai banned ho, delete ho gaya ho, ya kabhi registered hi na ho — WhatsApp permanent/temporary ban nahi batata.',
+        [['Number', shown], ['WhatsApp Account','Not Found']]);
+    } else if (d.status === 'engine_offline') {
+      show('r-amber','?','Check Engine Abhi Off Hai',
+        'Abhi check karne wala bot connected nahi hai. Thodi der baad dobara try karo.',
+        [['Number', shown]]);
+    } else if (r.status === 429) {
+      show('r-amber','?','Thoda Ruko','Bohat zyada check ho gaye hain. Ek minute baad dobara try karo.',[['Number', shown]]);
+    } else {
+      show('r-amber','?','Status Confirm Nahi Hua',
+        'WhatsApp ne jawab nahi diya. Thodi der baad dobara try karo.', [['Number', shown]]);
+    }
+  } catch (e) {
+    show('r-amber','?','Status Confirm Nahi Hua',
+      'Check mukammal nahi ho saka. Internet check karke dobara try karo.', []);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Check Number';
+  }
+}
+$('checkBtn').addEventListener('click', doCheck);
+$('num').addEventListener('keydown', e => { if (e.key === 'Enter') doCheck(); });
+
+// PWA install
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $('installBtn').style.display = 'block';
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $('installBtn').style.display = 'none';
+});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('ban-checker-sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

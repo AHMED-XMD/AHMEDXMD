@@ -101,28 +101,9 @@ async function handleAntiDelete(conn, updates, store, botNumber) {
                     
                     if (!deletedMsgId || !deletedMsgJid) continue;
                     
-                    // 🔥 FIXED: Try multiple ways to get deleted message
-                    let deletedMsg = null;
-                    
-                    // Method 1: From store
-                    if (store && store.messages && store.messages[deletedMsgJid]) {
-                        deletedMsg = store.messages[deletedMsgJid].find(
-                            m => m.key && m.key.id === deletedMsgId
-                        );
-                    }
-                    
-                    // Method 2: From global cache
-                    if (!deletedMsg && global.messageCache) {
-                        deletedMsg = global.messageCache.get(deletedMsgId);
-                    }
-                    
-                    // Method 3: From store.loadMessage
-                    if (!deletedMsg && store && typeof store.loadMessage === 'function') {
-                        try {
-                            deletedMsg = await store.loadMessage(deletedMsgJid, deletedMsgId);
-                        } catch (e) {}
-                    }
-                    
+                    // The shared socket store owns capture for this session.
+                    const deletedMsg = await store?.loadMessage?.(deletedMsgJid, deletedMsgId);
+
                     if (!deletedMsg || !deletedMsg.message) {
                         console.log(`[AntiDelete] ⚠️ Could not retrieve message: ${deletedMsgId}`);
                         continue;

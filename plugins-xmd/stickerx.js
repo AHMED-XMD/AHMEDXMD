@@ -31,20 +31,33 @@ function runFfmpeg(args) {
  * (which decodes animated WebP) and re-encoded as an image
  * sequence. Null on failure; temp files always cleaned up.
  */
+// Bound the animation before allocating raw frames. At most two decoded
+// videos run at once across sessions on this process.
+const { animationPlan } = require('../lib/animation-budget')
+let activeConversions = 0
 async function webpToMp4(buf) {
-  const meta = await sharp(buf, { animated: true }).metadata().catch(() => null)
-  const pages = meta?.pages || 1
-  if (!meta || pages <= 1) return null
+  if (!Buffer.isBuffer(buf) || buf.length > 5 * 1024 * 1024 || activeConversions >= 2) return null
+  activeConversions++
+  try {
+    return await convertWebpAnimation(buf)
+  } finally {
+    activeConversions--
+  }
+}
+async function convertWebpAnimation(buf) {
+  const meta = await sharp(buf, { limitInputPixels: 16_000_000 }).metadata().catch(() => null)
+  const plan = animationPlan(meta)
+  if (!plan) return null
   const delays = Array.isArray(meta.delay) && meta.delay.length ? meta.delay : [100]
   const avgDelay = delays.reduce((a, b) => a + b, 0) / delays.length
   const fps = Math.min(30, Math.max(5, Math.round(1000 / Math.max(avgDelay, 20))))
-  const pageHeight = meta.pageHeight || meta.height
-  const width = meta.width
-  const { data, info } = await sharp(buf, { animated: true })
+  const { width, pageHeight, frameCount } = plan
+  const { data, info } = await sharp(buf, { pages: frameCount, limitInputPixels: 16_000_000 })
     .raw()
     .toBuffer({ resolveWithObject: true })
   const frameBytes = width * pageHeight * info.channels
-  const frameCount = Math.min(pages, 150)
+  if (info.width !== width || ![1, 2, 3, 4].includes(info.channels) ||
+      data.length !== frameBytes * frameCount) return null
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xmd-mp4-'))
   try {
     for (let i = 0; i < frameCount; i++) {

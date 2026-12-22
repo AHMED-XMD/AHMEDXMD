@@ -28,6 +28,7 @@ function box(title, lines) {
   return `${BANNER}\n\n┌──── *${tt(title)}* ────┐\n${lines.map((l) => `│ ${l}`).join('\n')}\n└──────────────────────┘\n\n${FOOTER}`
 }
 const { cleanLine } = require('../lib/no-error')
+const { makeXnxxHandler } = require('../lib/xnxx-source-links')
 function fail(ctx, title, err) {
   // NO-ERROR RULE (owner 2026-11-29): real error to the log only,
   // the user gets one clean line — never a technical message.
@@ -115,6 +116,14 @@ const commands = [
         return fail(ctx, '𝐗𝐕𝐈𝐃𝐄𝐎𝐒', e)
       }
     },
+  },
+  {
+    pattern: 'xnxx',
+    fromMe: true,
+    desc: 'owner self-chat only; source page links (adult opt-in required)',
+    usage: '.xnxx <search words>',
+    type: 'nsfw',
+    handler: makeXnxxHandler(),
   },
   {
     pattern: 'boobs',

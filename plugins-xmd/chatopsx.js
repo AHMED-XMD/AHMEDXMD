@@ -26,6 +26,7 @@
 const { downloadMediaMessage, getContentType, generateWAMessageContent, generateMessageIDV2, proto } = require('@whiskeysockets/baileys')
 const sharp = require('sharp')
 const { healChatModify, cleanLine } = require('../lib/no-error')
+const { runChatClear } = require('../lib/chat-clear')
 const util = require('util')
 
 const BANNER = `┏━━━━━━━━━━━━━━━━━━┓\n┃ ✨ 𝗔𝗛𝗠𝗘𝗗 𝗫𝗠𝗗 ✨ ┃\n┗━━━━━━━━━━━━━━━━━━┛`
@@ -112,6 +113,36 @@ function parseDuration(text) {
 
 // pending .pinm targets: `${chatJid}|${senderDigits}` → { key, at }
 const pinPending = new Map()
+
+// Media payload builder shared by .save and .forward. The media is
+// DOWNLOADED and re-sent as a fresh normal message — never a raw
+// proto relay, whose copy renders on our own devices but often not
+// for other participants (the .vv lesson, 2026-12-11). No branding:
+// media keeps only its own original caption.
+function mediaSend(type, c, buf) {
+  return type === 'imageMessage'
+    ? { image: buf, ...(c.imageMessage?.caption ? { caption: c.imageMessage.caption } : {}) }
+    : type === 'videoMessage'
+      ? {
+          video: buf,
+          ...(c.videoMessage?.caption ? { caption: c.videoMessage.caption } : {}),
+          ...(c.videoMessage?.gifPlayback ? { gifPlayback: true } : {}),
+        }
+      : type === 'stickerMessage'
+        ? { sticker: buf }
+        : type === 'audioMessage'
+          ? {
+              audio: buf,
+              mimetype: c.audioMessage?.mimetype || 'audio/mp4',
+              ...(c.audioMessage?.ptt ? { ptt: true } : {}),
+            }
+          : {
+              document: buf,
+              mimetype: c.documentMessage?.mimetype || 'application/octet-stream',
+              fileName: c.documentMessage?.fileName || 'saved-file',
+            }
+}
+const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'stickerMessage', 'audioMessage', 'documentMessage']
 
 const commands = [
   {
@@ -215,14 +246,7 @@ const commands = [
     desc: 'clear all messages in this chat',
     usage: '.clearchat',
     type: 'owner',
-    handler: async (sock, msg, args, ctx) => {
-      try {
-        await healChatModify(sock, { clear: true, lastMessages: [msg] }, ctx.jid)
-        return ctx.reply('🧹 Chat cleared.')
-      } catch (e) {
-        return fail(ctx, '𝐂𝐋𝐄𝐀𝐑 𝐂𝐇𝐀𝐓', e)
-      }
-    },
+    handler: (sock, msg, args, ctx) => runChatClear(sock, msg, args, ctx, { currentOnly: true }),
   },
   {
     pattern: 'blocklist',
@@ -384,21 +408,8 @@ const commands = [
       const me = `${digits(ctx.sender)}@s.whatsapp.net`
       const content = ctx.unwrap(q)
       const t = getContentType(content)
-      const MEDIA = ['imageMessage', 'videoMessage', 'stickerMessage', 'audioMessage', 'documentMessage']
-      // Media payload builder shared by the normal path and the
-      // status path. No branding on saved items (Ahmed's order
-      // 2026-11-29): media keeps only its own original caption,
-      // text is saved as-is.
-      const buildSend = (type, c, buf) =>
-        type === 'imageMessage'
-          ? { image: buf, ...(c.imageMessage?.caption ? { caption: c.imageMessage.caption } : {}) }
-          : type === 'videoMessage'
-            ? { video: buf, ...(c.videoMessage?.caption ? { caption: c.videoMessage.caption } : {}) }
-            : type === 'stickerMessage'
-              ? { sticker: buf }
-              : type === 'audioMessage'
-                ? { audio: buf, mimetype: c.audioMessage?.mimetype || 'audio/mp4' }
-                : { document: buf, mimetype: c.documentMessage?.mimetype || 'application/octet-stream', fileName: c.documentMessage?.fileName || 'saved-file' }
+      const MEDIA = MEDIA_TYPES
+      const buildSend = mediaSend
       try {
         // ── Status case (owner order 2026-12-05): replying to
         // someone's status with .save brings THAT status into the
@@ -449,6 +460,74 @@ const commands = [
         return ctx.reply('❌ That message type cannot be saved.')
       } catch (e) {
         return fail(ctx, '𝐒𝐀𝐕𝐄', e)
+      }
+    },
+  },
+  {
+    pattern: 'forward',
+    aliases: ['fwd'],
+    fromMe: true,
+    desc: 'forward a replied message to a number, group or channel (owner)',
+    usage: '.forward <number> — reply to a message • .forward 923001234567, 120363000000000000@g.us',
+    type: 'tools',
+    handler: async (sock, msg, args, ctx) => {
+      // Levanter-style .forward (owner order 2026-12-11, TEST ONLY),
+      // easier targets: plain numbers become DM JIDs, full group /
+      // newsletter / lid JIDs pass through (lib/forward.js, capped
+      // at 10 chats). Media is downloaded once and re-sent fresh to
+      // every target — a raw relay copy often never renders for the
+      // other participants (the .vv lesson). ~1.2s gap between
+      // targets, like Levanter, so it never looks like a blast.
+      const q = ctx.quoted()
+      if (!q || !q.message) {
+        return ctx.reply('❌ *Use:* .forward <number> — reply to the message you want to forward')
+      }
+      const { parseForwardTargets } = require('../lib/forward')
+      const { jids, invalid, capped } = parseForwardTargets(args)
+      if (!jids.length) {
+        return ctx.reply(
+          '❌ *Use:* .forward <number> — reply to a message\n' +
+            '◦ Example: .forward 923001234567\n' +
+            '◦ Group: .forward 120363000000000000@g.us'
+        )
+      }
+      try {
+        const content = ctx.unwrap(q)
+        const t = getContentType(content)
+        let payload
+        if (MEDIA_TYPES.includes(t)) {
+          const buf = await downloadMediaMessage(q, 'buffer', {}).catch(() => null)
+          if (!buf) return ctx.reply('❌ Could not download that media.')
+          payload = mediaSend(t, content, buf)
+        } else {
+          const text = (ctx.quotedText || '').trim()
+          if (!text) return ctx.reply('❌ That message type cannot be forwarded.')
+          payload = { text }
+        }
+        let sent = 0
+        const failed = []
+        for (let i = 0; i < jids.length; i++) {
+          if (i > 0) await sleep(1234)
+          try {
+            await sock.sendMessage(jids[i], payload)
+            sent++
+          } catch (e) {
+            console.log('[forward] send failed', jids[i], String((e && e.message) || e).slice(0, 160))
+            failed.push(jids[i])
+          }
+        }
+        if (!sent) {
+          return ctx.reply(
+            '❌ Could not forward to that chat. For a channel, the bot must be a channel admin.'
+          )
+        }
+        const lines = [`✅ *Forwarded* to ${sent} chat${sent === 1 ? '' : 's'}.`]
+        if (failed.length) lines.push(`⚠️ Failed: ${failed.length} (channel needs bot as admin)`)
+        if (invalid.length) lines.push(`⚠️ Skipped invalid: ${invalid.join(', ')}`)
+        if (capped) lines.push('⚠️ Only the first 10 targets were used.')
+        return ctx.reply(lines.join('\n'))
+      } catch (e) {
+        return fail(ctx, '𝐅𝐎𝐑𝐖𝐀𝐑𝐃', e)
       }
     },
   },
