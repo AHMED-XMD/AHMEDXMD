@@ -661,6 +661,29 @@ const processedMessages = new Set();
 // 🔥 FIX: SESSION STATUS TRACKING (ADDED)
 // ============================================
 const sessionStatus = new Map();
+// AHMED-XMD pair-counting fix restored (owner order 2026-12-23, lost in
+// the 2026-12-23 live rollout; original 2026-12-12): a FRESH pairing
+// never reaches 'open' with a pairing status — WhatsApp closes the
+// pairing socket with 515 (restartRequired) right after registration,
+// the reconnect enters xmdPair as a restore ('reconnecting'), and QR
+// promotion also enters as a restore. So the freshPair gate
+// (pre-open status paired/qr_pairing) never fires: no pair-log card,
+// counting stops while bots keep pairing. Marker: set when a NEW
+// pairing actually starts (code issued / QR mode / QR promotion),
+// consumed on the first 'open' within 30 min. Bounded: stale markers
+// are swept on set.
+const pendingFreshPair = new Map(); // number -> ts pairing started
+function markPendingFreshPair(n) {
+    const now = Date.now();
+    for (const [k, ts] of pendingFreshPair) if (now - ts > 30 * 60 * 1000) pendingFreshPair.delete(k);
+    pendingFreshPair.set(String(n), now);
+}
+function takePendingFreshPair(n) {
+    const ts = pendingFreshPair.get(String(n));
+    if (!ts) return false;
+    pendingFreshPair.delete(String(n));
+    return Date.now() - ts <= 30 * 60 * 1000;
+}
 const lastInboundAt = new Map(); // number -> ts of last inbound upsert (stuck-session detection, owner order 2026-12-02)
 const _keyImportAt = new Map(); // number -> ts of last signal-key file import
 const _keyImportedId = new Map(); // number -> myAppStateKeyId already mirrored to Postgres
@@ -1369,6 +1392,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
         if (!isRegistered) {
             xmdLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             if (mode === 'qr') {
+                markPendingFreshPair(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, {
                     status: 'qr_pairing',
                     lastActive: Date.now(),
@@ -1381,6 +1405,7 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
             } else try {
                 await waitPairReady(conn);
                 const code = await conn.requestPairingCode(sanitizedNumber, nextXmdPairCode());
+                markPendingFreshPair(sanitizedNumber);
                 xmdLog('Pairing code issued', 'success');
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'paired', 
@@ -1471,7 +1496,9 @@ async function xmdPair(number, res = null, mode = 'code', opts = {}) {
                 // to THIS host, so claim it before any other host's boot
                 // restore can pick it up. Plain reconnects skip this and
                 // keep their existing owner.
-                if (stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) {
+                const freshPair = !!((stMode && (stMode.status === 'paired' || stMode.status === 'qr_pairing') && !stMode.everOpened) || takePendingFreshPair(sanitizedNumber));
+                if (freshPair) xmdLog(`[PairLog] Fresh pairing opened for ${sanitizedNumber} — recording pair event`, 'info');
+                if (freshPair) {
                     claimSessionHost(sanitizedNumber, HOST_ID).catch(() => {});
                     // Admin pair log (owner ask 2026-11-27): record the
                     // FRESH pairing in the Postgres outbox — reconnects
@@ -2408,6 +2435,7 @@ async function startQrPair(attemptId, reqNumber) {
                 } finally {
                     releasePromotion();
                 }
+                markPendingFreshPair(realNumber);
                 // Synchronously reacquire the lock in the canonical path
                 // before yielding to another in-process operation.
                 const started = await xmdPair(realNumber, null, 'code', { restoreOnly: true });
@@ -2556,6 +2584,7 @@ router.get('/code-for-qr', async (req, res) => {
         }
         if (conn.ws?.isClosed === true) return res.json({ status: 'no_session' });
         const raw = await conn.requestPairingCode(num, nextXmdPairCode());
+        markPendingFreshPair(num);
         const code = raw?.match(/.{1,4}/g)?.join('-') || raw;
         return res.json({ status: 'code', code });
     } catch (e) {
@@ -2795,6 +2824,7 @@ async function recordPairEvent(conn, number) {
         pairedAt: new Date().toISOString(),
     };
     const ok = await enqueuePairEvent(payload);
+    console.log(`[PairLog] Enqueued pair event for ${number} (host ${HOST_ID})`);
     if (ok) flushPairEvents().catch(() => {});
 }
 
@@ -2816,8 +2846,8 @@ async function flushPairEvents() {
                     body: JSON.stringify(row.payload),
                     signal: AbortSignal.timeout(5000),
                 });
-                if (res.ok) await markPairEventDelivered(row.event_id);
-                else await bumpPairEventAttempt(row.event_id);
+                if (res.ok) { await markPairEventDelivered(row.event_id); console.log(`[PairLog] Delivered pair event ${row.event_id} (HTTP ${res.status})`); }
+                else { await bumpPairEventAttempt(row.event_id); console.log(`[PairLog] Webhook rejected pair event ${row.event_id} (HTTP ${res.status}) — will retry`); }
             } catch (e) {
                 await bumpPairEventAttempt(row.event_id).catch(() => {});
             }
